@@ -27,6 +27,9 @@ for editor,project in [('electric',{'version':2,'items':[],'busbars':[],'project
  check(req(a,'api/project-support.php',{**payload,'revision':3},ac)[0]==409,'new customer changes protected')
  check(req(u,'api/my-projects.php',{'action':'delete_selected','projects':[{'id':pid,'revision':4}]},uc)[0]==200,'customer deletion supported')
  check(req(a,'api/project-support.php?id='+str(rid))[0]==404,'deleted project cannot be edited through old support link')
+ code,sent=req(a,'api/project-requests.php?id='+str(rid))
+ check(code==200 and sent['project_id']==pid and sent['revision']==1 and sent['project']==opened['project'],'submitted version remains available for review after customer deletion')
+ check(req(u,'api/project-requests.php?id='+str(rid))[0]==403,'only administrators can read the submitted review copy')
 # Existing review requests also open in CAD for administrator correction.
 _,d=req(u,'api/my-projects.php',{'action':'save','editor':'solar','name':'Review only','project':{'version':1,'planes':[]}},uc);pid=d['meta']['id']
 req(u,'api/my-projects.php',{'action':'request','id':pid,'revision':1},uc)
