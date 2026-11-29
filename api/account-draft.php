@@ -77,7 +77,7 @@ if ($changingPassword) {
     if ($password === '' || strlen($password)>1024 || str_contains($password, chr(0))) {
         respond(400, ['error'=>'invalid_current_password']);
     }
-    if (!is_string($newPassword) || strlen($newPassword)<16 || strlen($newPassword)>72 || str_contains($newPassword, chr(0))) {
+    if (!is_string($newPassword) || $newPassword === '' || strlen($newPassword)>72 || str_contains($newPassword, chr(0))) {
         respond(422, ['error'=>'invalid_new_password']);
     }
 } elseif (strlen($email)>254 || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($password)>1024 || $password==='') {

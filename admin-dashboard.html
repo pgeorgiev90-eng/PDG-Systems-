@@ -41,7 +41,7 @@ body:has(.pdg-admin-shell){background:#f2f6fc;color:#182a47}
   <h2 id="admin-password-title">Смяна на паролата</h2>
   <form id="admin-password-form" method="dialog">
     <label>Текуща парола <input name="current_password" type="password" autocomplete="current-password" maxlength="1024" required autofocus></label>
-    <label>Нова парола <input name="new_password" type="password" autocomplete="new-password" minlength="16" maxlength="72" required></label>
+    <label>Нова парола <input name="new_password" type="password" autocomplete="new-password" maxlength="72" required></label>
     <label>Потвърди новата парола <input name="confirm_password" type="password" autocomplete="new-password" maxlength="72" required></label>
     <p id="admin-password-status" role="status"></p>
     <div class="line">
@@ -85,7 +85,7 @@ passwordForm.onsubmit = async event => {
   } catch (error) {
     const errors = new Map([
       ['invalid_current_password', 'Текущата парола е грешна.'],
-      ['invalid_new_password', 'Новата парола трябва да е поне 16 знака и най-много 72 байта.'],
+      ['invalid_new_password', 'Въведи нова парола до 72 байта.'],
       ['password_unchanged', 'Избери парола, различна от текущата.'],
       ['authentication_required', 'Влез отново в админ панела.'],
       ['invalid_request', 'Презареди страницата и опитай отново.'],
