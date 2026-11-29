@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="admin-crm.css">
   <script src="account-session-guard.js?v=20261108-isolation-1" defer></script>
   <script src="admin-crm.js" defer></script>
-  <script src="admin-price-history.js" defer></script>
+  <script src="admin-price-history.js?v=20261129-status-1" defer></script>
 </head>
 <body>
   <div class="pdg-admin-shell">
@@ -20,6 +20,27 @@
         </div>
       </header>
       <p id="price-status" role="status">Проверка на достъпа…</p>
+      <section class="panel" id="price-progress" hidden>
+        <h2>Асистенти и обход</h2>
+        <p id="price-run-status" role="status">Зареждане на състоянието…</p>
+        <ul id="price-workers"></ul>
+        <p id="price-last-pilot"></p>
+      </section>
+      <section class="panel" id="price-positions" hidden>
+        <h2>Позиция на твоята цена</h2>
+        <p id="price-market-summary" role="status"></p>
+        <p>№ 1 означава най-ниска цена сред потвърдените налични оферти. Сравнението е без доставка и с една оферта на магазин.</p>
+        <label for="price-search">Търси по име или код</label>
+        <input id="price-search" type="search">
+        <div class="scroll">
+          <table>
+            <thead><tr><th>Артикул</th><th>Твоя цена</th><th>Най-ниска конкурентна</th><th>Позиция</th></tr></thead>
+            <tbody id="price-ranks"></tbody>
+          </table>
+        </div>
+        <p id="price-ranks-count"></p>
+        <button type="button" id="price-more" hidden>Покажи още</button>
+      </section>
       <section class="panel" id="price-panel" hidden>
         <label for="price-product">Артикул от каталога</label>
         <select id="price-product"></select>
