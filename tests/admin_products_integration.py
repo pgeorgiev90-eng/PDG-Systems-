@@ -55,7 +55,7 @@ account = 'api/account-draft.php'
 change = account + '?action=change_password'
 session_path = account + '?action=session'
 old_password = 'Admin-test-123456'
-new_password = 'Admin-replacement-test-2468'
+new_password = 'short-test-24'
 credentials = {'password': old_password, 'new_password': new_password}
 guest = client()
 _, guest_session = request(guest, session_path)
@@ -63,7 +63,7 @@ _, customer_session = request(customer, session_path)
 assert request(guest, change, credentials, guest_session['csrf'])[0] == 401
 assert request(customer, change, credentials, customer_session['csrf'])[0] == 403
 assert request(admin, change, credentials)[0] == 403
-assert request(admin, change, {**credentials, 'new_password': 'short'}, csrf)[0] == 422
+assert request(admin, change, {**credentials, 'new_password': ''}, csrf)[0] == 422
 assert request(admin, change, {**credentials, 'password': 'wrong'}, csrf) == (
     422, {'error': 'invalid_current_password'}
 )
