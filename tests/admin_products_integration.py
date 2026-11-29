@@ -71,6 +71,21 @@ position = overview['positions'][0]
 assert (int(position['position']), int(position['competitors']), int(position['tied'])) == (2, 2, 1), position
 print('PASS: price progress, private access, rank, tied prices and one offer per merchant')
 
+price_start = 'api/admin-price-history.php?view=start'
+assert request(client(), price_start, {'scope':'all'})[0] == 401
+assert request(admin, price_start, {'scope':'all'})[0] == 403
+assert request(admin, price_start, {'scope':'unknown'}, csrf)[0] == 422
+assert request(admin, price_start, {'scope':'all'}, csrf)[0] == 409
+run(['php', '-r', r"""
+$db=new PDO('mysql:host=127.0.0.1;dbname=pdg_test;charset=utf8mb4','root','test-root-password',
+    [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
+$db->exec("UPDATE pdg_price_job SET status='failed',lease_expires_at=NULL WHERE id=2");
+"""], check=True)
+status, queued = request(admin, price_start, {'scope':'one','product_id':product_id}, csrf)
+assert status == 202 and queued['total'] == 1, queued
+assert request(admin, price_start, {'scope':'all'}, csrf)[0] == 409
+print('PASS: authenticated manual run, CSRF and duplicate run protection')
+
 filters = 'api/admin-catalog-filters.php'
 assert request(client(), filters)[0] == 401
 assert request(customer, filters)[0] == 403
