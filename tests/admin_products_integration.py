@@ -1,5 +1,9 @@
 from admin_overview_security import admin, client, customer, login, request
 
+for account, destination in [(admin, 'admin-dashboard.html'), (customer, 'my-projects.php'),
+                             (client(), 'auth.html?next=my-projects.php')]:
+    with account.open('http://127.0.0.1:8199/my-projects.php') as page:
+        assert page.geturl() == 'http://127.0.0.1:8199/' + destination
 endpoint = 'api/admin-products-draft.php'
 assert request(client(), endpoint)[0] == 401
 assert request(customer, endpoint)[0] == 403

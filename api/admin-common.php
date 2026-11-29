@@ -42,5 +42,5 @@ function pdg_account_session(bool $adminOnly, ?string $loginPage = null): array 
     $csrf=$_SERVER['HTTP_X_CSRF_TOKEN']??'';
     if(!is_string($csrf)||!isset($_SESSION['csrf'])||!hash_equals($_SESSION['csrf'],$csrf))pdg_answer(403,['error'=>'invalid_request']);
   }
-  return [$db,$id];
+  return [$db,$id,$user['role']];
 }
