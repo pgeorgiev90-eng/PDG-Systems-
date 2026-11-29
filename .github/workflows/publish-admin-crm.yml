@@ -35,6 +35,9 @@ jobs:
         run: |
           php -l api/account-draft.php
           php -l api/admin-overview.php
+          php -l api/admin-price-history.php
+          php -l api/price-monitor-pilot-data.php
+          node --check admin-price-history.js
           php -l api/admin-products-draft.php
           php -l api/admin-catalog-filters.php
           php -l api/catalog-facets.php
@@ -75,7 +78,9 @@ jobs:
           import ftplib,ssl,os,io,urllib.request,urllib.error,hashlib,re,json
           from pathlib import Path
           paths=['api/account-draft.php','api/admin-products-draft.php','api/admin-catalog-filters.php','api/catalog-facets.php','catalog-app.js','catalog.html','admin-products.js','admin-crm.css','admin-crm.js','api/admin-overview.php','admin-orders.js','admin-orders.html','admin-products-draft.html','admin-electric.html','admin-growth.html','admin-dashboard.html']
-          new={'api/admin-catalog-filters.php','admin-products.js','admin-crm.css','admin-crm.js','api/admin-overview.php'}
+          price_files=['api/price-monitor-pilot-data.php','api/admin-price-history.php','admin-price-history.js','admin-price-history.html']
+          paths=price_files+paths
+          new={'api/admin-catalog-filters.php','admin-products.js','admin-crm.css','admin-crm.js','api/admin-overview.php',*price_files}
           root='https://pdgsystems.bg/'
           with urllib.request.urlopen(root+'?admin-before='+os.environ['GITHUB_SHA'],timeout=40) as r: public_before=hashlib.sha256(r.read()).hexdigest()
           backup=Path('production-backup');backup.mkdir(exist_ok=True)
@@ -95,14 +100,14 @@ jobs:
               uploaded_catalog=io.BytesIO()
               ftp.retrbinary('RETR catalog.html',uploaded_catalog.write)
               assert uploaded_catalog.getvalue()==Path('catalog.html').read_bytes()
-          for p in ['catalog-app.js','admin-products-draft.html','admin-products.js','admin-dashboard.html','admin-crm.css','admin-crm.js','admin-orders.html']:
+          for p in ['catalog-app.js','admin-products-draft.html','admin-products.js','admin-dashboard.html','admin-crm.css','admin-crm.js','admin-orders.html','admin-price-history.html','admin-price-history.js']:
               with urllib.request.urlopen(root+p+'?release='+os.environ['GITHUB_SHA'],timeout=40) as r:assert r.read()==Path(p).read_bytes(),p
           asset=re.search(r'catalog-app\.js(?:\?[^"\s]+)?',Path('catalog.html').read_text()).group()
           with urllib.request.urlopen(root+'catalog.html?release='+os.environ['GITHUB_SHA'],timeout=40) as r:
               assert ('src="'+asset+'"').encode() in r.read(),'Catalog loaded a different script version'
           with urllib.request.urlopen(root+'api/catalog-facets.php?release='+os.environ['GITHUB_SHA'],timeout=40) as r:
               assert isinstance(json.load(r)['filter_settings'],dict),'Catalog filter settings missing'
-          for endpoint in ['api/admin-overview.php','api/admin-products-draft.php','api/admin-catalog-filters.php']:
+          for endpoint in ['api/admin-overview.php','api/admin-products-draft.php','api/admin-catalog-filters.php','api/admin-price-history.php?product_id=859']:
               try:urllib.request.urlopen(root+endpoint,timeout=40)
               except urllib.error.HTTPError as e:assert e.code==401,(endpoint,e.code)
               else:raise AssertionError('Administrator endpoint exposed: '+endpoint)
