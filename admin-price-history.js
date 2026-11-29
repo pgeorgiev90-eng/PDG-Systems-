@@ -11,6 +11,10 @@
     dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Sofia',
   });
   let request = 0;
+  let catalog = [];
+  let overview = null;
+  const pageSize = 25;
+  let visibleCount = pageSize;
 
   async function get(url) {
     const response = await fetch(url, { credentials: 'same-origin', cache: 'no-store' });
@@ -25,6 +29,82 @@
 
   function time(value) {
     return date.format(new Date(value.replace(' ', 'T') + 'Z'));
+  }
+
+  function renderProgress(data) {
+    const run = data.run;
+    const message = !run ? 'В момента няма активен обход.'
+      : Number(run.running) ? 'Асистентите обхождат каталога.'
+      : Number(run.waiting) ? 'Има чакащи задачи. В момента няма отчетен активен асистент.'
+      : 'Последният обход приключи.';
+    const counts = run ? ' Готови ' + run.completed + ' от ' + run.total + ' · Чакат ' + run.waiting
+      + ' · В ход ' + run.running + ' · Грешки ' + run.failed : '';
+    byId('price-run-status').textContent = message + counts;
+    const workers = byId('price-workers');
+    workers.replaceChildren();
+    for (const worker of data.workers) {
+      const item = document.createElement('li');
+      item.textContent = worker.assigned_to + ' · Проверява ' + worker.product;
+      workers.append(item);
+    }
+    if (!data.workers.length) {
+      const item = document.createElement('li');
+      item.textContent = 'Асистент 1 и Асистент 2 · Няма отчетени активни задачи';
+      workers.append(item);
+    }
+    if (data.pilot) {
+      byId('price-last-pilot').textContent = 'Пилотен обход · ' + time(data.pilot.checked_at)
+        + ' · ' + data.pilot.products + ' артикула · ' + data.pilot.candidates + ' кандидата.';
+    }
+  }
+
+  function renderPositions() {
+    if (!overview) return;
+    const ranks = new Map(overview.positions.map(row => [String(row.product_id), row]));
+    const first = overview.positions.filter(row => Number(row.position) === 1).length;
+    const tied = overview.positions.filter(row => Number(row.position) === 1 && Number(row.tied) > 0).length;
+    byId('price-market-summary').textContent = ranks.size
+      ? 'С позиция ' + ranks.size + ' от ' + catalog.length + ' · № 1 при ' + first
+        + ' · Споделено първо място при ' + tied
+      : 'Все още няма потвърдени сравними цени. Позицията ще се появи след проверка на офертите.';
+    const search = byId('price-search').value.trim().toLocaleLowerCase('bg');
+    const matched = catalog.filter(item => (item.name + ' ' + (item.code || '')).toLocaleLowerCase('bg').includes(search));
+    matched.sort((a, b) => Number(ranks.has(String(b.id))) - Number(ranks.has(String(a.id))));
+    const shown = matched.slice(0, visibleCount);
+    const tbody = byId('price-ranks');
+    tbody.replaceChildren();
+    for (const item of shown) {
+      const rank = ranks.get(String(item.id));
+      const row = tbody.insertRow();
+      const link = document.createElement('a');
+      link.href = '#price-panel';
+      link.textContent = item.name + (item.code ? ' · ' + item.code : '');
+      link.addEventListener('click', () => {
+        product.value = String(item.id);
+        load();
+      });
+      row.insertCell().append(link);
+      row.insertCell().textContent = money(item.price ?? null, 'EUR');
+      row.insertCell().textContent = rank ? money(rank.competitor_price, rank.currency) : '—';
+      row.insertCell().textContent = rank ? '№ ' + rank.position + ' от ' + (Number(rank.competitors) + 1)
+        + (Number(rank.tied) ? ' · Равна цена' : '') : 'За сравнение';
+    }
+    byId('price-ranks-count').textContent = shown.length + ' от ' + matched.length + ' артикула';
+    byId('price-more').hidden = shown.length >= matched.length;
+  }
+
+  async function loadOverview() {
+    try {
+      const next = await get('api/admin-price-history.php?view=overview');
+      const positionsChanged = !overview || JSON.stringify(overview.positions) !== JSON.stringify(next.positions);
+      overview = next;
+      renderProgress(overview);
+      if (positionsChanged) renderPositions();
+    } catch {
+      overview = null;
+      byId('price-run-status').textContent = 'Състоянието на обхода временно е недостъпно.';
+      byId('price-market-summary').textContent = 'Ценовите позиции временно са недостъпни.';
+    }
   }
 
   function renderHistory(history) {
@@ -112,7 +192,12 @@
       }
       document.querySelector('.pdg-admin-nav').hidden = false;
       const data = await get('api/admin-products-draft.php');
-      for (const item of data.products.filter(item => Number(item.active) === 1)) {
+      catalog = data.products.filter(item => Number(item.active) === 1);
+      byId('price-progress').hidden = false;
+      byId('price-positions').hidden = false;
+      loadOverview();
+      setInterval(() => { if (!document.hidden) loadOverview(); }, 15000);
+      for (const item of catalog) {
         product.add(new Option(item.name + (item.code ? ' · ' + item.code : ''), item.id));
       }
       if ([...product.options].some(option => option.value === '859')) product.value = '859';
@@ -128,5 +213,13 @@
   }
 
   product.addEventListener('change', load);
+  byId('price-search').addEventListener('input', () => {
+    visibleCount = pageSize;
+    renderPositions();
+  });
+  byId('price-more').addEventListener('click', () => {
+    visibleCount += pageSize;
+    renderPositions();
+  });
   start();
 })();

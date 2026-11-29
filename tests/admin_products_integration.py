@@ -1,3 +1,4 @@
+from subprocess import run
 from admin_overview_security import admin, client, customer, login, request
 
 for account, destination in [(admin, 'admin-dashboard.html'), (customer, 'my-projects.php'),
@@ -39,6 +40,36 @@ assert int(changed['product']['active']) == 1 and changed['fields'] == published
 status, public = request(client(), 'api/product-details.php?id=' + str(product_id))
 assert status == 200 and public['product']['description'] == 'Ново описание.', public
 print('PASS: authenticated catalog writes, drafts, publishing, fields and concurrent edit protection')
+
+price_overview = 'api/admin-price-history.php?view=overview'
+assert request(client(), price_overview)[0] == 401
+assert request(customer, price_overview)[0] == 403
+status, overview = request(admin, price_overview)
+assert status == 200 and overview['run'] is None and not overview['positions'], overview
+assert overview['pilot']['products'] == 3, overview
+
+run(['php', '-r', r"""
+$db=new PDO('mysql:host=127.0.0.1;dbname=pdg_test;charset=utf8mb4','root','test-root-password',
+    [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
+$db->exec(file_get_contents('api/migrations/price-monitor.sql'));
+$product=$db->query("SELECT id FROM products WHERE code='PDG-TEST-001'")->fetchColumn();
+$db->exec('INSERT INTO pdg_price_run(id) VALUES (1),(2)');
+$db->exec("INSERT INTO pdg_price_job(id,run_id,product_id,own_price,currency,status,assigned_to,lease_expires_at,completed_at)
+    VALUES (1,1,$product,87.15,'EUR','done',NULL,NULL,UTC_TIMESTAMP()),
+           (2,2,$product,87.15,'EUR','running','Асистент 1',UTC_TIMESTAMP()+INTERVAL 1 MINUTE,NULL)");
+$offer=$db->prepare("INSERT INTO pdg_price_offer(job_id,source_hash,merchant,source_url,price,currency,
+    availability,match_status,evidence,found_by,observed_at)
+    VALUES (1,UNHEX(SHA2(?,256)),?,'https://example.test/',?,'EUR','in_stock',?,'Fixture','Асистент 1',UTC_TIMESTAMP())");
+foreach ([['A1','A','80.00','confirmed'],['A2','A','82.00','confirmed'],
+          ['B1','B','87.15','confirmed'],['C1','C','10.00','review']] as $row) $offer->execute($row);
+"""], check=True)
+status, overview = request(admin, price_overview)
+assert status == 200 and int(overview['run']['running']) == 1, overview
+assert overview['workers'][0]['assigned_to'] == 'Асистент 1', overview
+assert len(overview['positions']) == 1, overview
+position = overview['positions'][0]
+assert (int(position['position']), int(position['competitors']), int(position['tied'])) == (2, 2, 1), position
+print('PASS: price progress, private access, rank, tied prices and one offer per merchant')
 
 filters = 'api/admin-catalog-filters.php'
 assert request(client(), filters)[0] == 401

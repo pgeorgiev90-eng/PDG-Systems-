@@ -41,6 +41,22 @@ chart(d.daily);const rows=$('crm-recent-orders');rows.replaceChildren();if(!d.or
 $('crm-overview-status').textContent=(d.unavailable.length?'Част от данните временно не са достъпни. ':'')+'Обновено: '+new Date(d.updated_at).toLocaleTimeString('bg-BG');
 }catch{if(requestId!==serial)return;for(const [key]of metrics)$('crm-metric-'+key).textContent='—';for(const key of ['orders','unread','projects'])badge(key,null);$('crm-attention').replaceChildren(make('p','Данните временно не са достъпни. Използвайте менюто за достъп до разделите.','crm-note'));$('crm-recent-orders').replaceChildren();chart(null);$('crm-overview-status').textContent='Общият преглед не може да се обнови. Опитайте отново.';}}
 for(const b of document.querySelectorAll('[data-period]'))b.addEventListener('click',()=>{period=b.dataset.period;for(const x of document.querySelectorAll('[data-period]'))x.setAttribute('aria-pressed',String(x===b));load();});$('crm-refresh').addEventListener('click',load);
-function start(){route();load();setInterval(()=>{if(!document.hidden&&view==='admin-overview')load();},60000);}
+const prices=make('div',undefined,'crm-attention-row'), priceText=make('div');
+const priceSummary=make('small','Зареждане на ценовите позиции…');
+const priceLink=make('a','Пазарен преглед');
+priceLink.href='admin-price-history.html#price-positions';
+priceText.append(make('b','Конкурентни цени'),priceSummary);
+prices.append(icon('tag'),priceText,priceLink);
+$('admin-overview').append(prices);
+async function loadPriceSummary(){
+  try {
+    const response=await fetch('api/admin-price-history.php?view=overview',{credentials:'same-origin',cache:'no-store'});
+    if(!response.ok)throw Error();
+    const {positions}=await response.json();
+    const first=positions.filter(row=>Number(row.position)===1).length;
+    priceSummary.textContent=positions.length?'№ 1 при '+first+' от '+positions.length+' сравними артикула.':'Все още няма потвърдени ценови позиции.';
+  }catch{priceSummary.textContent='Ценовите позиции временно са недостъпни.';}
+}
+function start(){route();load();loadPriceSummary();setInterval(()=>{if(!document.hidden&&view==='admin-overview'){load();loadPriceSummary();}},60000);}
 if($('app').hidden)window.addEventListener('pdg-admin-ready',start,{once:true});else start();
 })();
