@@ -24,6 +24,7 @@
     for(const roof of project.planes||[])for(const p of roof.panels||[])add(/^shop:/.test(p.model)?p.model:null,1,'Панел с ръчно въведен модел');
     if(project.offer?.inverter)add(project.offer.inverter,project.offer.inverterQty||1,'Инвертор');else unresolved.push('Не е избран каталожен инвертор');
     if(project.battery?.name)add(project.battery.id,project.battery.quantity,'Батерия');
+    if(project.battery?.name&&project.bms?.name)add(project.bms.id,project.bms.quantity,'BMS');
     for(const group of Object.values(project.equipment||{}))for(const item of group)add(item.id,item.quantity,item.name);
     for(const row of mounting.rows||[])add(row.id,row.qty,row.name);
     if(!(mounting.rows||[]).length)unresolved.push('Монтажната конструкция не е включена');

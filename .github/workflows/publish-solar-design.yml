@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/publish-solar-design.yml'
       - 'roof-cad.php'
+      - 'shopping-tools-core.js'
       - 'solar-cad-preview.html'
       - 'tests/solar_editor_test.js'
       - 'tests/solar_equipment_test.js'
@@ -123,7 +124,7 @@ jobs:
           import ftplib, ssl, os, hashlib, io, subprocess
           from pathlib import Path
           changed=set(subprocess.check_output(['git','diff','--name-only','HEAD^','HEAD'],text=True).splitlines())
-          allowed_files=['database/official-inverter-specs.json','api/official-inverters-bootstrap.php','api/product-details.php','database/intermetal-panels.json','database/cad-panels.json','api/cad-panels-bootstrap.php','api/schrack-shop-bootstrap.php','solar-panel-catalog.js','solar-project-start.js','solar-location.js','solar-project-format.js','solar-mounting-core.js','solar-mounting.js','solar-offer-core.js','solar-inverter-match.js','solar-offer.js','solar-offer-visuals.js','api/solar-yield.php','solar-cad-preview.html','roof-cad.php']
+          allowed_files=['database/official-inverter-specs.json','api/official-inverters-bootstrap.php','api/product-details.php','database/intermetal-panels.json','database/cad-panels.json','api/cad-panels-bootstrap.php','api/schrack-shop-bootstrap.php','solar-panel-catalog.js','solar-project-start.js','solar-location.js','solar-project-format.js','solar-mounting-core.js','solar-mounting.js','solar-offer-core.js','solar-inverter-match.js','solar-offer.js','solar-offer-visuals.js','api/solar-yield.php','shopping-tools-core.js','solar-cad-preview.html','roof-cad.php']
           expected={name:None for name in allowed_files if name in changed}
           import json,urllib.request
           if {'database/cad-panels.json','database/intermetal-panels.json'} & changed:
