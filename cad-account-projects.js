@@ -8,7 +8,24 @@ window.fetch=async function(input,options){const url=new URL(typeof input==='str
 const electric=url.pathname.endsWith('/electric-catalog.php');for(const p of data.products||data.product&&[data.product]||[]){const key=String(electric?p.sku:p.id),map=electric?prices.electric:prices.products,field=electric?'unitPrice':'price';if(frozen&&Object.prototype.hasOwnProperty.call(map,key))p[field]=map[key];else map[key]=p[field]??null;}
 if(electric){if(frozen&&prices.rates?.length)data.busbarRates=prices.rates;else prices.rates=data.busbarRates||[];}
 const headers=new Headers(response.headers);headers.delete('content-length');headers.delete('content-encoding');return new Response(JSON.stringify(data),{status:response.status,statusText:response.statusText,headers});};
-async function init(){const button=document.getElementById('save-account-project'),status=document.getElementById('account-project-status');if(!button||!status)return;const solar=button.dataset.editor==='solar',editor=solar?'solar':'electric',api=solar?window.PDGSolarEditor:window.PDGCad,nameField=document.getElementById(solar?'project-name':'project');if(!api?.restore||!api.project)return;
+function sharedProjectNotice(){
+  if(!params.has('support'))return null;
+  const dialog=document.createElement('dialog');
+  const notice=document.createElement('p');
+  notice.setAttribute('role','status');
+  notice.textContent='Зареждане на споделения чертеж…';
+  const back=document.createElement('a');
+  back.href='admin-dashboard.html#user-project-requests';
+  back.textContent='Към споделените проекти';
+  dialog.append(notice,back);
+  dialog.addEventListener('cancel',event=>event.preventDefault());
+  document.body.append(dialog);
+  if(dialog.showModal)dialog.showModal();else dialog.open=true;
+  return {error(text){notice.textContent=text;},close(){dialog.remove();}};
+}
+async function init(){const notice=sharedProjectNotice();
+if(notice&&!assistanceId){notice.error('Връзката към споделения проект е невалидна.');return;}
+const button=document.getElementById('save-account-project'),status=document.getElementById('account-project-status');if(!button||!status){notice?.error('Редакторът не успя да се зареди.');return;}const solar=button.dataset.editor==='solar',editor=solar?'solar':'electric',api=solar?window.PDGSolarEditor:window.PDGCad,nameField=document.getElementById(solar?'project-name':'project');if(!api?.restore||!api.project||!nameField){notice?.error('Редакторът не успя да се зареди.');return;}
 const profile=document.createElement('a');profile.href=assistanceId?'admin-dashboard.html#user-project-requests':'my-projects.php';profile.textContent=assistanceId?'Споделени проекти':'Моите проекти';profile.style.cssText='display:inline-block;padding:8px 12px;color:#1949c6;background:#fff;border:1px solid #ccd8e8;border-radius:8px;text-decoration:none;white-space:nowrap';button.before(profile);
 let current=null,session=null,busy=false,paused=false,dirty=false,last='',timer=null;window.addEventListener('pdg-account-invalidated',()=>{current=null;paused=true;dirty=false;clearTimeout(timer);button.disabled=true;});const originalProject=api.project,originalRestore=api.restore;
 api.project=function(){return {...originalProject.call(this),accountPrices:JSON.parse(JSON.stringify(prices))};};
@@ -20,10 +37,12 @@ const copyButton=document.createElement('button');copyButton.type='button';copyB
 button.onclick=()=>save(false,false);function changed(){if(!current||paused)return;dirty=true;clearTimeout(timer);if(assistanceId)return;timer=setTimeout(()=>save(false,true),2500);}for(const e of ['pdg-solar-change','pdg-cad-change'])window.addEventListener(e,changed);document.addEventListener('change',changed);document.addEventListener('input',changed);
 window.addEventListener('beforeunload',e=>{if(current&&(busy||dirty)){e.preventDefault();e.returnValue='';}});
 for(const id of [solar?'menu-new':null,solar?'import':'load'].filter(Boolean)){const el=document.getElementById(id);el?.addEventListener(id==='menu-new'?'click':'change',unlink,true);}
-try{const r=await nativeFetch('api/account-draft.php?action=session',{cache:'no-store',credentials:'same-origin'});session=await r.json();if(Number(document.documentElement.dataset.accountUser)&&Number(session.user?.id)!==Number(document.documentElement.dataset.accountUser))throw Error('Акаунтът е сменен. Отвори проекта от правилния профил.');if(!r.ok||!session.user)throw Error('Влез в профила си, за да записваш проекти.');const d=await boot;if(assistanceId&&session.user.role!=='admin')throw Error('Само администратор може да редактира споделен проект.');if(d){if(d.meta.editor!==editor)throw Error('Проектът е за другия CAD редактор.');if(d.meta.archived)throw Error('Проектът е архивиран. Възстанови го от „Моите проекти“.');current=d.meta;api.restore(d.project);nameField.value=d.meta.name;if(solar){window.PDGSolarEditor.open('cad');document.getElementById('welcome-panel').hidden=true;if(window.PDGSolarEditor.state().view!=='2d')window.PDGSolarEditor.toggle2d();}last=JSON.stringify(api.project());dirty=false;if(assistanceId){const details=document.createElement('section'),heading=document.createElement('strong'),problem=document.createElement('p');details.className='support-context';details.style.cssText='padding:12px 20px;background:#edf3ff;border-bottom:1px solid #ccd8e8;white-space:pre-wrap';heading.textContent='Помощ за '+d.support.email+' · '+d.meta.name;problem.textContent=d.support.problem||'Няма добавено описание на проблема.';details.append(heading,problem);document.querySelector('header').after(details);}message('Отворен от акаунта · версия '+current.revision+' · '+(frozen?'запазени цени':'текущи цени'));}
+try{const r=await nativeFetch('api/account-draft.php?action=session',{cache:'no-store',credentials:'same-origin'});session=await r.json();if(Number(document.documentElement.dataset.accountUser)&&Number(session.user?.id)!==Number(document.documentElement.dataset.accountUser))throw Error('Акаунтът е сменен. Отвори проекта от правилния профил.');if(!r.ok||!session.user)throw Error('Влез в профила си, за да записваш проекти.');const d=await boot;if(assistanceId&&session.user.role!=='admin')throw Error('Само администратор може да редактира споделен проект.');if(d){if(d.meta.editor!==editor)throw Error('Проектът е за другия CAD редактор.');if(d.meta.archived)throw Error('Проектът е архивиран. Възстанови го от „Моите проекти“.');api.restore(d.project);current=d.meta;nameField.value=d.meta.name;if(solar){window.PDGSolarEditor.open('cad');document.getElementById('welcome-panel').hidden=true;if(window.PDGSolarEditor.state().view!=='2d')window.PDGSolarEditor.toggle2d();}last=JSON.stringify(api.project());dirty=false;if(assistanceId){const details=document.createElement('section'),heading=document.createElement('strong'),problem=document.createElement('p');details.className='support-context';details.style.cssText='padding:12px 20px;background:#edf3ff;border-bottom:1px solid #ccd8e8;white-space:pre-wrap';heading.textContent='Помощ за '+d.support.email+' · '+d.meta.name;problem.textContent=d.support.problem||'Няма добавено описание на проблема.';details.append(heading,problem);document.querySelector('header').after(details);}notice?.close();message('Отворен от акаунта · версия '+current.revision+' · '+(frozen?'запазени цени':'текущи цени'));}
 else if(params.get('fresh')==='1'){api.restore(solar?{version:1,planes:[],offer:null}:{version:2,project:'Нов електрически проект',rows:3,modules:12,items:[],busbars:[],connections:[],mode:'din',cabinet:{sku:'',widthMm:600,heightMm:800,depthMm:260}});nameField.value=solar?'Нов соларен проект':'Нов електрически проект';unlink();}
 else message('Запази проекта, за да се появи в „Моите проекти“.');
-}catch(e){paused=true;button.disabled=true;message(e.message);}
+}catch(e){current=null;paused=true;button.disabled=true;message(e.message);notice?.error(e.message);}
 }
-if(document.readyState==='complete')init();else window.addEventListener('load',init,{once:true});
+// Inline and deferred editor modules finish installing their restore handlers at DOMContentLoaded.
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(init,0),{once:true});
+else setTimeout(init,0);
 })();
