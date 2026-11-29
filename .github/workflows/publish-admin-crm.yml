@@ -1,10 +1,10 @@
 name: Test and publish approved CRM admin design
 on:
   pull_request:
-    paths: ['admin-crm.*', 'admin-products*', 'api/admin-products-draft.php','api/admin-catalog-filters.php','api/catalog-facets.php','catalog-app.js','catalog.html', 'tests/admin_*', '.github/workflows/publish-admin-crm.yml']
+    paths: ['admin-dashboard.html', 'api/account-draft.php', 'admin-crm.*', 'admin-products*', 'api/admin-products-draft.php','api/admin-catalog-filters.php','api/catalog-facets.php','catalog-app.js','catalog.html', 'tests/admin_*', '.github/workflows/publish-admin-crm.yml']
   push:
     branches: [main]
-    paths: ['admin-crm.*', 'admin-products*', 'api/admin-products-draft.php','api/admin-catalog-filters.php','api/catalog-facets.php','catalog-app.js','catalog.html', 'api/admin-overview.php', '.github/workflows/publish-admin-crm.yml']
+    paths: ['admin-dashboard.html', 'api/account-draft.php', 'admin-crm.*', 'admin-products*', 'api/admin-products-draft.php','api/admin-catalog-filters.php','api/catalog-facets.php','catalog-app.js','catalog.html', 'api/admin-overview.php', '.github/workflows/publish-admin-crm.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -33,6 +33,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Syntax and authenticated overview integration
         run: |
+          php -l api/account-draft.php
           php -l api/admin-overview.php
           php -l api/admin-products-draft.php
           php -l api/admin-catalog-filters.php
@@ -73,7 +74,7 @@ jobs:
         run: |
           import ftplib,ssl,os,io,urllib.request,urllib.error,hashlib,re,json
           from pathlib import Path
-          paths=['api/admin-products-draft.php','api/admin-catalog-filters.php','api/catalog-facets.php','catalog-app.js','catalog.html','admin-products.js','admin-crm.css','admin-crm.js','api/admin-overview.php','admin-orders.js','admin-orders.html','admin-products-draft.html','admin-electric.html','admin-growth.html','admin-dashboard.html']
+          paths=['api/account-draft.php','api/admin-products-draft.php','api/admin-catalog-filters.php','api/catalog-facets.php','catalog-app.js','catalog.html','admin-products.js','admin-crm.css','admin-crm.js','api/admin-overview.php','admin-orders.js','admin-orders.html','admin-products-draft.html','admin-electric.html','admin-growth.html','admin-dashboard.html']
           new={'api/admin-catalog-filters.php','admin-products.js','admin-crm.css','admin-crm.js','api/admin-overview.php'}
           root='https://pdgsystems.bg/'
           with urllib.request.urlopen(root+'?admin-before='+os.environ['GITHUB_SHA'],timeout=40) as r: public_before=hashlib.sha256(r.read()).hexdigest()
