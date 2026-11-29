@@ -60,11 +60,27 @@ if ($action === 'logout') {
     setcookie(session_name(), '', ['expires'=>time()-3600,'path'=>'/','secure'=>true,'httponly'=>true,'samesite'=>'Lax']);
     respond(200, ['ok'=>true]);
 }
-if ($action !== 'login') respond(404, ['error'=>'not_found']);
+$changingPassword = $action === 'change_password';
+if (!$changingPassword && $action !== 'login') respond(404, ['error'=>'not_found']);
 $input = json_decode(file_get_contents('php://input'), true);
-$email = is_array($input) && is_string($input['email'] ?? null) ? trim($input['email']) : '';
-$password = is_array($input) && is_string($input['password'] ?? null) ? $input['password'] : '';
-if (strlen($email)>254 || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($password)>1024 || $password==='') {
+$email = is_string($input['email'] ?? null) ? trim($input['email']) : '';
+$password = is_string($input['password'] ?? null) ? $input['password'] : '';
+if ($changingPassword) {
+    $userId = (int)($_SESSION['user']['id'] ?? 0);
+    $loginAt = (int)($_SESSION['login_at'] ?? 0);
+    $lastActivity = (int)($_SESSION['last_activity'] ?? 0);
+    if (!$userId || !$loginAt || !$lastActivity || time()-$lastActivity>1800 || time()-$loginAt>43200) {
+        respond(401, ['error'=>'authentication_required']);
+    }
+    if (($_SESSION['user']['role'] ?? '') !== 'admin') respond(403, ['error'=>'forbidden']);
+    $newPassword = $input['new_password'] ?? null;
+    if ($password === '' || strlen($password)>1024 || str_contains($password, chr(0))) {
+        respond(400, ['error'=>'invalid_current_password']);
+    }
+    if (!is_string($newPassword) || strlen($newPassword)<16 || strlen($newPassword)>72 || str_contains($newPassword, chr(0))) {
+        respond(422, ['error'=>'invalid_new_password']);
+    }
+} elseif (strlen($email)>254 || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($password)>1024 || $password==='') {
     respond(400, ['error'=>'invalid_credentials']);
 }
 try {
@@ -75,8 +91,9 @@ try {
     $pdo = new PDO('mysql:host='.($settings['host']??'localhost').';dbname='.($settings['database']??'').';charset=utf8mb4',
         $settings['username']??'', $settings['password']??'',
         [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC, PDO::ATTR_EMULATE_PREPARES=>false]);
-    // Per-IP fixed window. Account lookup and counter update are serialized.
-    $key=hash('sha256', (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
+    // Use a fixed window per IP for login and per account for password changes.
+    $identifier = $changingPassword ? 'password-change:'.$userId : (string)($_SERVER['REMOTE_ADDR'] ?? 'unknown');
+    $key = hash('sha256', $identifier);
     $pdo->beginTransaction();
     $stmt=$pdo->prepare("INSERT INTO pdg_login_attempts (identifier_hash,window_start,attempt_count) VALUES (?,NOW(),0) ON DUPLICATE KEY UPDATE identifier_hash=VALUES(identifier_hash)");
     $stmt->execute([$key]);
@@ -91,6 +108,23 @@ try {
     }
     $stmt=$pdo->prepare('UPDATE pdg_login_attempts SET attempt_count=attempt_count+1 WHERE identifier_hash=?');
     $stmt->execute([$key]); $pdo->commit();
+    if ($changingPassword) {
+        $stmt = $pdo->prepare('SELECT email,password_hash,role,is_active FROM pdg_users WHERE id=?');
+        $stmt->execute([$userId]);
+        $user = $stmt->fetch();
+        if (!$user || $user['role'] !== 'admin' || (int)$user['is_active'] !== 1 || pdg_is_demo_account($user['email'])) {
+            respond(403, ['error'=>'forbidden']);
+        }
+        if (!password_verify($password, $user['password_hash'])) respond(422, ['error'=>'invalid_current_password']);
+        if (password_verify($newPassword, $user['password_hash'])) respond(422, ['error'=>'password_unchanged']);
+
+        $stmt = $pdo->prepare("UPDATE pdg_users SET password_hash=? WHERE id=? AND BINARY password_hash=? AND is_active=1 AND role='admin'");
+        $stmt->execute([password_hash($newPassword, PASSWORD_DEFAULT), $userId, $user['password_hash']]);
+        if ($stmt->rowCount() !== 1) respond(409, ['error'=>'account_changed']);
+        session_regenerate_id(true);
+        $_SESSION['last_activity'] = time();
+        respond(200, ['ok'=>true]);
+    }
     $stmt=$pdo->prepare('SELECT id,email,password_hash,role,is_active FROM pdg_users WHERE email=? LIMIT 1');
     $stmt->execute([$email]); $user=$stmt->fetch();
     $dummy='$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi.';

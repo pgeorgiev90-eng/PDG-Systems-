@@ -1,4 +1,4 @@
-from admin_overview_security import admin, client, customer, request
+from admin_overview_security import admin, client, customer, login, request
 
 endpoint = 'api/admin-products-draft.php'
 assert request(client(), endpoint)[0] == 401
@@ -50,3 +50,33 @@ assert request(client(), 'api/catalog-facets.php')[1]['filter_settings'][categor
 assert request(admin, filters, {**settings, 'facet_keys': None}, csrf)[0] == 200
 assert category not in request(client(), 'api/catalog-facets.php')[1]['filter_settings']
 print('PASS: private filter settings, public ordering metadata and restoring defaults')
+
+account = 'api/account-draft.php'
+change = account + '?action=change_password'
+session_path = account + '?action=session'
+old_password = 'Admin-test-123456'
+new_password = 'Admin-replacement-test-2468'
+credentials = {'password': old_password, 'new_password': new_password}
+guest = client()
+_, guest_session = request(guest, session_path)
+_, customer_session = request(customer, session_path)
+assert request(guest, change, credentials, guest_session['csrf'])[0] == 401
+assert request(customer, change, credentials, customer_session['csrf'])[0] == 403
+assert request(admin, change, credentials)[0] == 403
+assert request(admin, change, {**credentials, 'new_password': 'short'}, csrf)[0] == 422
+assert request(admin, change, {**credentials, 'password': 'wrong'}, csrf) == (
+    422, {'error': 'invalid_current_password'}
+)
+assert request(admin, change, credentials, csrf) == (200, {'ok': True})
+assert request(admin, 'api/admin-overview.php')[0] == 200
+
+_, guest_session = request(guest, session_path)
+assert request(guest, account + '?action=login', {
+    'email': 'admin@example.test', 'password': old_password,
+}, guest_session['csrf'])[0] == 401
+updated_admin = login('admin@example.test', new_password)
+_, updated_session = request(updated_admin, session_path)
+assert request(updated_admin, change, {
+    'password': new_password, 'new_password': old_password,
+}, updated_session['csrf'])[0] == 200
+print('PASS: administrator password change requires CSRF and current password, and updates login')
