@@ -165,8 +165,10 @@ def scan(worker, job):
     name = str(job["name"])
     found = MODEL_CODE.search(name)
     identity = found.group(0) if found else code
-    endpoint = os.environ.get("PDG_SEARXNG_URL", "http://127.0.0.1:13888")
-    candidates = discover(identity if found or identity.upper() in name.upper() else "", name, searx_url=endpoint)
+    endpoint = os.environ.get("PDG_SEARXNG_URL", "http://127.0.0.1:13888").strip()
+    token = os.environ.get("BRAVE_SEARCH_API_KEY", "").strip()
+    candidates = discover(identity if found or identity.upper() in name.upper() else "",
+                          name, token=token, searx_url=endpoint)
     ordered = sorted(candidates, key=lambda item: bool(identity and identity.lower() in item["title"].lower()), reverse=True)
     domains = set()
     for candidate in ordered:
