@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 from urllib.parse import urlencode, urlsplit, urlunsplit
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 
@@ -45,19 +46,43 @@ def discover(code, name, token="", searx_url=""):
     # Catalog identifiers should be treated as text in the search query.
     identity = " ".join(identity.replace('"', "").split())[:280]
     term = f'"{identity}" цена -site:{FIRST_PARTY_HOST}'
-    headers = {"Accept": "application/json"}
+    if not searx_url and not token:
+        raise ValueError("Configure PDG_SEARXNG_URL or BRAVE_SEARCH_API_KEY")
     if searx_url:
-        endpoint = searx_url.rstrip("/") + "/search"
-        parameters = {"q": term, "language": "bg", "format": "json"}
-    else:
-        endpoint = SEARCH_ENDPOINT
-        parameters = {"q": term, "country": "BG", "search_lang": "bg", "count": 15}
+        try:
+            payload = search_json(searx_url.rstrip("/") + "/search",
+                                  {"q": term, "language": "bg", "format": "json"})
+            if payload.get("results") or not payload.get("unresponsive_engines"):
+                return list(candidates(payload))[:15]
+            raise OSError("SearXNG returned no results and reported unavailable search engines")
+        except (OSError, ValueError) as error:
+            if not token:
+                raise
+            try:
+                return brave_candidates(term, token)
+            except HTTPError as fallback_error:
+                raise OSError(f"SearXNG failed and Brave Search returned HTTP {fallback_error.code}") from error
+            except (OSError, ValueError) as fallback_error:
+                raise OSError("SearXNG and Brave Search both failed") from fallback_error
+    return brave_candidates(term, token)
+
+
+def search_json(endpoint, parameters, token=""):
+    headers = {"Accept": "application/json"}
+    if token:
         headers["X-Subscription-Token"] = token
     request = Request(endpoint + "?" + urlencode(parameters), headers=headers)
     with urlopen(request, timeout=20) as response:
         payload = json.load(response)
-    if searx_url and not payload.get("results") and payload.get("unresponsive_engines"):
-        raise OSError("SearXNG returned no results and reported unavailable search engines")
+    if not isinstance(payload, dict):
+        raise ValueError("Invalid search response")
+    return payload
+
+
+def brave_candidates(term, token):
+    payload = search_json(SEARCH_ENDPOINT,
+                          {"q": term, "country": "BG", "search_lang": "bg", "count": 15},
+                          token)
     return list(candidates(payload))[:15]
 
 
