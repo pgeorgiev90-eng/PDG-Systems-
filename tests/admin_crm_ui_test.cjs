@@ -2,12 +2,25 @@ const {chromium}=require('playwright'),fs=require('fs'),assert=require('node:ass
 (async()=>{const browser=await chromium.launch({headless:true,...(process.env.PDG_CHROMIUM?{executablePath:process.env.PDG_CHROMIUM}:{})});
 for(const width of [1440,390]){const page=await browser.newPage({viewport:{width,height:1000}});let period='today',passwordChange;const errors=[];page.on('pageerror',e=>errors.push(e.message));
 await page.route('https://pdg.test/**',async route=>{const url=new URL(route.request().url()),path=url.pathname.slice(1);
-if(path.startsWith('api/')){let d={};if(path==='api/account-draft.php'&&url.searchParams.get('action')==='change_password'){
+if(path.startsWith('api/')){let d={};if(path==='api/admin-ops.php')d={queue:[],state:{orders:[],tasks:[],deliveries:[],notes:[]}};
+else if(path==='api/account-draft.php'&&url.searchParams.get('action')==='change_password'){
   passwordChange={csrf:route.request().headers()['x-csrf-token'],body:route.request().postDataJSON()};
   d={ok:true};
 }else if(path==='api/account-draft.php')d={user:{id:1,email:'admin@example.test',role:'admin'},csrf:'test'};else if(path==='api/admin-products-draft.php')d={products:[]};else if(path==='api/admin-users.php')d={users:[]};else if(path==='api/admin-stats.php')d={today:0,month:0,live:[],daily:[],popular:[]};else if(path==='api/enquiry-inbox.php')d={unread:2,enquiries:[],csrf:'test'};else if(path==='api/cad-projects.php')d={projects:[],more:false};else if(path==='api/admin-site-metrics.php')d={events:[],categories:[],products:[]};else if(path==='api/project-requests.php')d={requests:[]};else if(path==='api/admin-overview.php'){period=url.searchParams.get('period');d={metrics:{orders:3,unread:2,visits:248,clicks:86,registrations:5,projects:1},pending:3,orders:[{id:1,order_number:'TEST-1',customer_name:'<img src=x onerror=alert(1)>',status:'new',currency:'EUR',total_cents:12000}],daily:Array.from({length:7},(_,i)=>({day:'2026-11-'+String(i+5).padStart(2,'0'),total:10+i})),unavailable:[],updated_at:new Date().toISOString()};}return route.fulfill({json:d});}
 if(path==='app-install.js')return route.fulfill({body:''});if(fs.existsSync(path)&&fs.statSync(path).isFile())return route.fulfill({path});return route.fulfill({status:404,body:''});});
 await page.goto('https://pdg.test/admin-dashboard.html');await page.locator('#crm-metric-orders').filter({hasText:'3'}).waitFor();assert.equal(await page.locator('.crm-metric').count(),6);assert.equal(await page.locator('#admin-overview').isVisible(),true);assert.equal(await page.locator('#admin-inbox').isVisible(),false);assert.equal(await page.locator('#crm-recent-orders img').count(),0);
+if(width===1440){
+  const ops=page.locator('#pdg-ops-panel');
+  await page.locator('#pdg-ops-toggle').click();
+  await ops.getByRole('button',{name:'Виж пример'}).click();
+  const table=ops.locator('.ops-block').filter({hasText:'Приоритети днес'});
+  await table.getByText('Екип 1').waitFor();
+  assert.equal(await table.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(28, 39, 52)');
+  assert.equal(await table.getByText('Екип 1').evaluate(el=>getComputedStyle(el).color),'rgb(237, 242, 248)');
+  await ops.getByRole('button',{name:'Обекти',exact:true}).click();
+  await ops.locator('.ops-order-card').first().waitFor();
+  await page.locator('#pdg-ops-toggle').click();
+}
 await page.getByRole('button',{name:'7 дни',exact:true}).click();await page.waitForFunction(()=>document.querySelector('[data-period=week]').getAttribute('aria-pressed')==='true');assert.equal(period,'week');
 await page.screenshot({path:'/tmp/admin-crm-'+width+'.png',fullPage:false});
 if(width===390){assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,'mobile must not overflow');await page.getByRole('button',{name:'Още',exact:true}).click();assert.equal(await page.locator('body').evaluate(e=>e.classList.contains('crm-menu-open')),true);}

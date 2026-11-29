@@ -5,6 +5,33 @@ body{margin:0;background:#071722;color:#eef8f7;font:15px/1.5 system-ui}main{max-
 #admin-password-dialog::backdrop{background:#14294e80}
 #admin-password-form{display:grid;gap:12px}
 #admin-password-form label{display:grid;gap:4px}
+@media (min-width:761px){
+  #pdg-ops-panel{min-width:0;padding:clamp(18px,2vw,30px)}
+  #pdg-ops-content{min-width:0;grid-template-columns:minmax(0,1fr);gap:16px}
+  #pdg-ops-panel :is(h2,h3,.ops-metric strong){color:var(--crm-text)}
+  #pdg-ops-panel :is(.ops-block,.ops-controls details,.ops-metric,.ops-lane){
+    min-width:0;background:#1c2734;border-color:#405064;color:var(--crm-text)
+  }
+  #pdg-ops-panel .ops-block{padding:16px 18px}
+  #pdg-ops-panel :is(.ops-empty,.ops-metric span,#pdg-ops-status,.ops-order-card small,.ops-order-card span){color:#c5d1df}
+  #pdg-ops-panel .ops-metric{padding:14px 18px}
+  #pdg-ops-panel .ops-metric strong{color:var(--crm-mint)}
+  #pdg-ops-panel .ops-tag,#pdg-ops-panel .ops-preview{background:#20483e;color:#c0f5e2}
+  #pdg-ops-panel .ops-warn{background:#49391e!important;border-color:#816839;color:#ffe0a1}
+  #pdg-ops-panel .ops-warn :is(strong,span){color:#ffe0a1}
+  #pdg-ops-panel .ops-block table{font-size:14px}
+  #pdg-ops-panel .ops-block th{background:#15202c;color:#c5d1df;font-weight:650}
+  #pdg-ops-panel .ops-block td{color:var(--crm-text)}
+  #pdg-ops-panel .ops-block tbody tr:hover{background:#243346}
+  #pdg-ops-panel .ops-scroll td button{text-align:left;white-space:normal}
+  #pdg-ops-panel .ops-lane-count{background:#304154;color:var(--crm-text)}
+  #pdg-ops-panel .ops-lane-waiting{border-top:3px solid #deb166}
+  #pdg-ops-panel .ops-lane-ready{border-top:3px solid #65c8a6}
+  #pdg-ops-panel .ops-lane-preparing{border-top:3px solid #82b8e8}
+  #pdg-ops-panel .ops-order-card{background:#15202c;color:var(--crm-text);border-color:#4c6175}
+  #pdg-ops-panel .ops-order-card:hover{background:#243346;border-color:var(--crm-mint)}
+  #pdg-ops-panel .ops-order-card[aria-pressed=true] :is(small,span){color:#123b31}
+}
 </style><link rel="stylesheet" href="light-theme.css?v=20261105"><style>
 body:has(.pdg-admin-shell){background:#f2f6fc;color:#182a47}
 .pdg-admin-head{display:flex;justify-content:space-between;gap:12px;padding:16px 24px;background:#fff;border-bottom:1px solid #d6e0ef;color:#425674}
