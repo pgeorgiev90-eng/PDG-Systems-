@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="bg">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Конкурентни цени | PDG Systems</title>
+  <link rel="stylesheet" href="admin-crm.css">
+  <script src="account-session-guard.js?v=20261108-isolation-1" defer></script>
+  <script src="admin-crm.js" defer></script>
+  <script src="admin-price-history.js" defer></script>
+</head>
+<body>
+  <div class="pdg-admin-shell">
+    <nav class="pdg-admin-nav" aria-label="Администрация" hidden></nav>
+    <main>
+      <header class="crm-top">
+        <div>
+          <p class="crm-eyebrow">PDGSYSTEMS.BG / АДМИНИСТРАЦИЯ</p>
+          <h1>Конкурентни цени</h1>
+        </div>
+      </header>
+      <p id="price-status" role="status">Проверка на достъпа…</p>
+      <section class="panel" id="price-panel" hidden>
+        <label for="price-product">Артикул от каталога</label>
+        <select id="price-product"></select>
+        <h2>Ценова история</h2>
+        <p>Цени без доставка. Конкурентната цена е най-ниската потвърдена оферта в наличност за същата валута.</p>
+        <p id="price-summary"></p>
+        <div class="scroll">
+          <table>
+            <thead><tr><th>Обход</th><th>Твоя цена</th><th>Конкурент</th><th>Разлика</th></tr></thead>
+            <tbody id="price-observations"></tbody>
+          </table>
+        </div>
+        <h2>Оферти от последния обход</h2>
+        <ul id="price-offers"></ul>
+        <h2>Кандидати от пилотния обход</h2>
+        <p id="price-pilot-status"></p>
+        <ul id="price-candidates"></ul>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
