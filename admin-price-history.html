@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="admin-crm.css">
   <script src="account-session-guard.js?v=20261108-isolation-1" defer></script>
   <script src="admin-crm.js" defer></script>
-  <script src="admin-price-history.js?v=20261129-status-1" defer></script>
+  <script src="admin-price-history.js?v=20261129-launch-1" defer></script>
 </head>
 <body>
   <div class="pdg-admin-shell">
@@ -44,6 +44,12 @@
       <section class="panel" id="price-panel" hidden>
         <label for="price-product">Артикул от каталога</label>
         <select id="price-product"></select>
+        <div class="line">
+          <button type="button" id="price-start-one" disabled>Провери избрания артикул</button>
+          <button type="button" id="price-start-all" disabled>Провери целия каталог</button>
+        </div>
+        <p id="price-estimate"></p>
+        <p id="price-launch-status" role="status"></p>
         <h2>Ценова история</h2>
         <p>Цени без доставка. Конкурентната цена е най-ниската потвърдена оферта в наличност за същата валута.</p>
         <p id="price-summary"></p>
@@ -55,7 +61,7 @@
         </div>
         <h2>Оферти от последния обход</h2>
         <ul id="price-offers"></ul>
-        <h2>Кандидати от пилотния обход</h2>
+        <h2>Намерени страници</h2>
         <p id="price-pilot-status"></p>
         <ul id="price-candidates"></ul>
       </section>

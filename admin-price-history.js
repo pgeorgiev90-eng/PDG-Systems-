@@ -15,6 +15,10 @@
   let overview = null;
   const pageSize = 25;
   let visibleCount = pageSize;
+  let csrf = '';
+  let starting = false;
+  const startOne = byId('price-start-one');
+  const startAll = byId('price-start-all');
 
   async function get(url) {
     const response = await fetch(url, { credentials: 'same-origin', cache: 'no-store' });
@@ -29,6 +33,61 @@
 
   function time(value) {
     return date.format(new Date(value.replace(' ', 'T') + 'Z'));
+  }
+
+  function duration(seconds) {
+    const minutes = Math.max(1, Math.ceil(seconds / 60));
+    if (minutes < 60) return 'около ' + minutes + ' мин';
+    return 'около ' + Math.floor(minutes / 60) + ' ч ' + (minutes % 60) + ' мин';
+  }
+
+  function renderEstimate() {
+    const run = overview?.run;
+    const busy = Boolean(run && (Number(run.waiting) || Number(run.running)));
+    startOne.disabled = starting || busy || !overview || !product.value;
+    startAll.disabled = starting || busy || !overview || !Number(overview.active_products);
+    if (!overview) return;
+    const seconds = Number(overview.seconds_per_item) || 40;
+    const count = Number(overview.active_products);
+    const basis = overview.seconds_per_item ? 'По последните измерени задачи.' : 'Начална оценка от 40 сек. на артикул.';
+    byId('price-estimate').textContent = 'Избран артикул · ' + duration(seconds)
+      + ' | Целият каталог (' + count + ') · ' + duration(seconds * Math.ceil(count / 2))
+      + ' при двама асистенти. ' + basis;
+    if (busy) {
+      const remaining = Number(run.waiting) + Number(run.running);
+      byId('price-run-status').textContent += ' · Остават ' + duration(seconds * Math.ceil(remaining / 2));
+    }
+  }
+
+  async function startCrawl(scope) {
+    if (starting) return;
+    starting = true;
+    startOne.disabled = true;
+    startAll.disabled = true;
+    const notice = byId('price-launch-status');
+    notice.textContent = 'Изпращане на задачата…';
+    try {
+      const response = await fetch('api/admin-price-history.php?view=start', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
+        body: JSON.stringify({ scope, product_id: product.value }),
+      });
+      if (response.status === 409) {
+        notice.textContent = 'Вече има започнат обход.';
+      } else if (!response.ok) {
+        throw new Error(String(response.status));
+      } else {
+        const run = await response.json();
+        notice.textContent = 'Обход № ' + run.run_id + ' е добавен в опашката · ' + run.total + ' артикула.';
+      }
+      await loadOverview();
+    } catch {
+      notice.textContent = 'Обходът не можа да стартира. Опитай отново.';
+    } finally {
+      starting = false;
+      if (overview) renderProgress(overview);
+      renderEstimate();
+    }
   }
 
   function renderProgress(data) {
@@ -97,13 +156,18 @@
     try {
       const next = await get('api/admin-price-history.php?view=overview');
       const positionsChanged = !overview || JSON.stringify(overview.positions) !== JSON.stringify(next.positions);
+      const jobsFinished = overview?.run && next.run && (overview.run.completed !== next.run.completed
+        || overview.run.failed !== next.run.failed);
       overview = next;
       renderProgress(overview);
       if (positionsChanged) renderPositions();
+      renderEstimate();
+      if (jobsFinished) load();
     } catch {
       overview = null;
       byId('price-run-status').textContent = 'Състоянието на обхода временно е недостъпно.';
       byId('price-market-summary').textContent = 'Ценовите позиции временно са недостъпни.';
+      renderEstimate();
     }
   }
 
@@ -142,7 +206,12 @@
     }
   }
 
-  function renderPilot(pilot) {
+  function renderPilot(pilot, latest) {
+    if (latest?.error_text) {
+      pilotStatus.textContent = 'Последната проверка завърши с грешка · ' + time(latest.checked_at) + ' · ' + latest.error_text;
+      return;
+    }
+    if (latest) pilot = { ...latest, model: 'Последен обход' };
     if (!pilot) {
       pilotStatus.textContent = 'Този артикул не е включен в пилотния обход.';
       return;
@@ -176,7 +245,7 @@
       if (serial !== request) return;
       renderHistory(data.history);
       renderOffers(data.offers);
-      renderPilot(data.pilot);
+      renderPilot(data.pilot, data.latest);
       status.textContent = '';
     } catch {
       if (serial === request) status.textContent = 'Историята временно е недостъпна.';
@@ -190,17 +259,18 @@
         status.textContent = 'Необходим е администраторски вход.';
         return;
       }
+      csrf = session.csrf;
       document.querySelector('.pdg-admin-nav').hidden = false;
       const data = await get('api/admin-products-draft.php');
       catalog = data.products.filter(item => Number(item.active) === 1);
       byId('price-progress').hidden = false;
       byId('price-positions').hidden = false;
-      loadOverview();
       setInterval(() => { if (!document.hidden) loadOverview(); }, 15000);
       for (const item of catalog) {
         product.add(new Option(item.name + (item.code ? ' · ' + item.code : ''), item.id));
       }
       if ([...product.options].some(option => option.value === '859')) product.value = '859';
+      loadOverview();
       if (!product.options.length) {
         status.textContent = 'Няма активни артикули в каталога.';
         return;
@@ -213,6 +283,9 @@
   }
 
   product.addEventListener('change', load);
+  product.addEventListener('change', () => { if (overview) renderProgress(overview); renderEstimate(); });
+  startOne.addEventListener('click', () => startCrawl('one'));
+  startAll.addEventListener('click', () => startCrawl('all'));
   byId('price-search').addEventListener('input', () => {
     visibleCount = pageSize;
     renderPositions();

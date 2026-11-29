@@ -1,10 +1,10 @@
 name: Test and publish approved CRM admin design
 on:
   pull_request:
-    paths: ['admin-dashboard.html', 'api/account-draft.php', 'admin-crm.*', 'admin-products*', 'api/admin-products-draft.php','api/admin-catalog-filters.php','api/catalog-facets.php','catalog-app.js','catalog.html', 'tests/admin_*', '.github/workflows/publish-admin-crm.yml']
+    paths: ['admin-dashboard.html', 'api/account-draft.php', 'admin-crm.*', 'admin-products*', 'admin-price-history.*', 'api/admin-price-history.php', 'api/admin-products-draft.php','api/admin-catalog-filters.php','api/catalog-facets.php','catalog-app.js','catalog.html', 'tests/admin_*', '.github/workflows/publish-admin-crm.yml']
   push:
     branches: [main]
-    paths: ['admin-dashboard.html', 'api/account-draft.php', 'admin-crm.*', 'admin-products*', 'api/admin-products-draft.php','api/admin-catalog-filters.php','api/catalog-facets.php','catalog-app.js','catalog.html', 'api/admin-overview.php', '.github/workflows/publish-admin-crm.yml']
+    paths: ['admin-dashboard.html', 'api/account-draft.php', 'admin-crm.*', 'admin-products*', 'admin-price-history.*', 'api/admin-price-history.php', 'api/admin-products-draft.php','api/admin-catalog-filters.php','api/catalog-facets.php','catalog-app.js','catalog.html', 'api/admin-overview.php', '.github/workflows/publish-admin-crm.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -107,7 +107,7 @@ jobs:
               assert ('src="'+asset+'"').encode() in r.read(),'Catalog loaded a different script version'
           with urllib.request.urlopen(root+'api/catalog-facets.php?release='+os.environ['GITHUB_SHA'],timeout=40) as r:
               assert isinstance(json.load(r)['filter_settings'],dict),'Catalog filter settings missing'
-          for endpoint in ['api/admin-overview.php','api/admin-products-draft.php','api/admin-catalog-filters.php','api/admin-price-history.php?product_id=859']:
+          for endpoint in ['api/admin-overview.php','api/admin-products-draft.php','api/admin-catalog-filters.php','api/admin-price-history.php?product_id=859','api/admin-price-history.php?view=overview','api/admin-price-history.php?view=worker']:
               try:urllib.request.urlopen(root+endpoint,timeout=40)
               except urllib.error.HTTPError as e:assert e.code==401,(endpoint,e.code)
               else:raise AssertionError('Administrator endpoint exposed: '+endpoint)
