@@ -34,7 +34,10 @@ with ftplib.FTP_TLS(context=ssl.create_default_context(),timeout=60) as ftp:
                 assert text in html,text
         for route, name in [('pdg-ops/', 'pdg-ops/index.html'), ('pdg-ops/page.css', 'pdg-ops/page.css')]:
             with urllib.request.urlopen(base+route+'?release='+os.environ['GITHUB_SHA'],timeout=45) as response:
-                assert response.read()==Path(name).read_bytes(), route
+                body = response.read()
+                assert body == Path(name).read_bytes(), route
+                if route == 'pdg-ops/':
+                    assert 'От самостоятелен изпълнител до фирма с няколко екипа' in body.decode('utf-8'), route
         print('PASS: homepage, PDG OPS and enquiry form assets published')
     except Exception:
         for name in reversed(published):

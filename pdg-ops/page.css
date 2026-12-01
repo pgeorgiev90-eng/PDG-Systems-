@@ -70,6 +70,10 @@
 .ops-section { padding-block: clamp(34px, 6vw, 66px); }
 .ops-section h2 { margin: 0 0 12px; font-size: clamp(25px, 4vw, 38px); line-height: 1.18; letter-spacing: -.025em; }
 .ops-intro { max-width: 68ch; margin: 0 0 24px; color: #435471; }
+.ops-audience-copy { max-width: 74ch; color: #435471; }
+.ops-audience-copy p { margin: 0 0 14px; }
+.ops-audience-copy p:last-child { margin-bottom: 0; }
+.ops-audience-copy strong { color: #101d3a; }
 .ops-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr)); gap: 14px; }
 .ops-grid article { border: 1px solid #dce6f3; border-radius: 12px; padding: 18px; }
 .ops-section h3 { margin: 0 0 6px; font-size: 1.1rem; }
