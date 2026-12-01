@@ -6,6 +6,7 @@ on:
     paths:
       - .github/workflows/publish-homepage.yml
       - index.html
+      - pdg-ops/**
       - electrical-panels.html
       - photovoltaic-systems.html
       - solax-support.html
@@ -128,11 +129,19 @@ jobs:
           import io
           from pathlib import Path
 
-          paths = ('electrical-panels.html', 'photovoltaic-systems.html', 'solax-support.html', 'electrical-busbar-core.js', 'electrical-busbar.js', 'electrical-connections.js', 'electrical-device-face.js', 'electrical-cad-design.css', 'electrical-catalog.js', 'electrical-dwg-data.js', 'electrical-dwg-worker.js', 'electrical-dwg-import.js', 'api/enquiry-inbox.php', 'api/admin-site-metrics.php', 'api/site-metrics-common.php', 'api/site-metrics.php', 'site-metrics.js', 'site-metrics.css', 'store.js', 'cart.html', 'catalog.html', 'product.html', 'catalog-sections.js', 'assets/pdg-systems-logo.svg', 'cart.html', 'product.html', 'catalog.html', 'profile-preview.html', 'admin-orders.html', 'admin-preview.html', 'admin-products-draft.html', 'setup-admin-draft.html', 'maps-designer.html', 'roof-editor.html', 'legacy-editor.html', 'assets/shop-solar-components.webp', 'assets/shop-electrical-equipment.webp', 'assets/shop-cables-accessories.webp', 'shop.html', 'assets/solar-cad-homepage.webp', 'assets/electric-cad-homepage.webp', 'pdg-helper.js', 'api/admin-common.php', 'api/cad-projects.php', 'cad-account-projects.js', 'admin-workspace.js', 'admin-dashboard.html', 'api/cad-page-access.php', 'api/account-draft.php', 'api/registration-draft.php', 'auth.html', 'account-draft.html', 'verify-account.html', 'electrical-cad.php', 'solar-cad.webmanifest', 'roof-cad.html', 'electrical-cad.html', 'api/contact-enquiries.php', 'contact-enquiries.js', 'admin-electric.js', 'admin-electric.html', 'index.html')
+          paths = ('electrical-panels.html', 'photovoltaic-systems.html', 'solax-support.html', 'electrical-busbar-core.js', 'electrical-busbar.js', 'electrical-connections.js', 'electrical-device-face.js', 'electrical-cad-design.css', 'electrical-catalog.js', 'electrical-dwg-data.js', 'electrical-dwg-worker.js', 'electrical-dwg-import.js', 'api/enquiry-inbox.php', 'api/admin-site-metrics.php', 'api/site-metrics-common.php', 'api/site-metrics.php', 'site-metrics.js', 'site-metrics.css', 'store.js', 'cart.html', 'catalog.html', 'product.html', 'catalog-sections.js', 'assets/pdg-systems-logo.svg', 'cart.html', 'product.html', 'catalog.html', 'profile-preview.html', 'admin-orders.html', 'admin-preview.html', 'admin-products-draft.html', 'setup-admin-draft.html', 'maps-designer.html', 'roof-editor.html', 'legacy-editor.html', 'assets/shop-solar-components.webp', 'assets/shop-electrical-equipment.webp', 'assets/shop-cables-accessories.webp', 'shop.html', 'assets/solar-cad-homepage.webp', 'assets/electric-cad-homepage.webp', 'pdg-helper.js', 'api/admin-common.php', 'api/cad-projects.php', 'cad-account-projects.js', 'admin-workspace.js', 'admin-dashboard.html', 'api/cad-page-access.php', 'api/account-draft.php', 'api/registration-draft.php', 'auth.html', 'account-draft.html', 'verify-account.html', 'electrical-cad.php', 'solar-cad.webmanifest', 'roof-cad.html', 'electrical-cad.html', 'api/contact-enquiries.php', 'contact-enquiries.js', 'admin-electric.js', 'admin-electric.html', 'pdg-ops/page.css', 'pdg-ops/index.html', 'index.html')
           with ftplib.FTP_TLS(context=ssl.create_default_context(), timeout=35) as ftp:
               ftp.connect(os.environ['FTP_HOST'], 21)
               ftp.login(os.environ['FTP_USER'], os.environ['FTP_PASSWORD'])
               ftp.prot_p()
+              try:
+                  ftp.cwd('/pdg-ops')
+              except ftplib.error_perm as error:
+                  if not str(error).startswith('550'):
+                      raise
+                  ftp.mkd('/pdg-ops')
+              finally:
+                  ftp.cwd('/')
               # Save every existing remote file before replacing any file.
               backup = Path('production-backup')
               backup.mkdir(exist_ok=True)
@@ -141,7 +150,7 @@ jobs:
                   try:
                       ftp.retrbinary(f'RETR /{path}', saved.write)
                   except ftplib.error_perm as error:
-                      if str(error).startswith('550') and path in ('electrical-panels.html', 'photovoltaic-systems.html', 'solax-support.html'):
+                      if str(error).startswith('550') and path in ('electrical-panels.html', 'photovoltaic-systems.html', 'solax-support.html', 'pdg-ops/page.css', 'pdg-ops/index.html'):
                           continue
                       raise
                   target = backup / path
@@ -173,7 +182,7 @@ jobs:
         run: |
           import hashlib, os, urllib.request
           from pathlib import Path
-          for path in ('electrical-panels.html', 'photovoltaic-systems.html', 'solax-support.html', 'index.html'):
+          for path in ('electrical-panels.html', 'photovoltaic-systems.html', 'solax-support.html', 'index.html', 'pdg-ops/index.html', 'pdg-ops/page.css'):
               with urllib.request.urlopen('https://pdgsystems.bg/'+path+'?release='+os.environ['GITHUB_SHA'], timeout=40) as response:
                   assert response.status == 200
                   assert hashlib.sha256(response.read()).digest() == hashlib.sha256(Path(path).read_bytes()).digest(), path

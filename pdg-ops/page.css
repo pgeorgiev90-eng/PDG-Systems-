@@ -1,0 +1,93 @@
+.ops-page {
+  margin: 0;
+  background: #fff;
+  color: #101d3a;
+  font: 16px/1.6 system-ui, sans-serif;
+}
+.ops-page *, .ops-page *::before, .ops-page *::after { box-sizing: border-box; }
+.ops-page .wrap { max-width: 1200px; margin-inline: auto; padding-inline: clamp(18px, 3vw, 36px); }
+.ops-page .top { border-bottom: 1px solid #d7e3e9; }
+.ops-page .top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 76px; }
+.ops-page .brand img { display: block; width: clamp(128px, 17vw, 190px); height: auto; }
+.ops-page .top .nav { display: flex; gap: clamp(10px, 1.4vw, 20px); }
+.ops-page .top .nav a { white-space: nowrap; text-decoration: none; }
+.ops-page .top .nav a[aria-current="page"] { color: #1046ef; font-weight: 750; }
+.ops-page a:focus-visible, .ops-page summary:focus-visible, .ops-page button:focus-visible {
+  outline: 3px solid #1046ef;
+  outline-offset: 3px;
+}
+.ops-page .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #1046ef;
+  border-radius: 8px;
+  padding: 10px 16px;
+  min-height: 44px;
+  text-align: center;
+  text-decoration: none;
+  font-weight: 700;
+}
+.ops-page .btn.primary { color: #fff; background: #1046ef; }
+.ops-page .btn.outline { color: #133cb9; background: #fff; }
+.ops-page .btn.primary:hover { background: #1138bb; }
+.ops-page .btn.outline:hover { background: #f0f5ff; }
+.ops-hero { background: linear-gradient(122deg, #f3f7ff, #dceafa); }
+.ops-page .ops-hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: clamp(28px, 5vw, 68px);
+  align-items: center;
+  padding-block: clamp(42px, 7vw, 86px);
+}
+.ops-hero h1 { margin: 0; font-size: clamp(48px, 7vw, 82px); line-height: 1.05; letter-spacing: -.05em; }
+.ops-subtitle { margin: 12px 0; font-size: clamp(21px, 3vw, 30px); line-height: 1.28; font-weight: 750; }
+.ops-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
+.ops-example {
+  background: #fff;
+  border: 1px solid #cad9f0;
+  border-radius: 16px;
+  padding: clamp(16px, 3vw, 28px);
+  box-shadow: 0 16px 40px #19345614;
+}
+.ops-example-label { margin: 0 0 4px; color: #526382; font-size: .88rem; }
+.ops-example h2 { margin: 0; font-size: clamp(19px, 2.2vw, 25px); }
+.ops-example ul { list-style: none; margin: 15px 0 0; padding: 0; }
+.ops-example li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 10px 0;
+  border-top: 1px solid #e5ecf6;
+}
+.ops-example p:last-child { margin-bottom: 0; color: #526382; }
+.ops-status { padding: 2px 9px; border-radius: 20px; font-size: .8rem; }
+.ops-status.done { background: #ddf5e8; color: #185d3d; }
+.ops-status.waiting { background: #fcefd7; color: #744700; }
+.ops-status.planned { background: #e8efff; color: #233f83; }
+.ops-section { padding-block: clamp(34px, 6vw, 66px); }
+.ops-section h2 { margin: 0 0 12px; font-size: clamp(25px, 4vw, 38px); line-height: 1.18; letter-spacing: -.025em; }
+.ops-intro { max-width: 68ch; margin: 0 0 24px; color: #435471; }
+.ops-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr)); gap: 14px; }
+.ops-grid article { border: 1px solid #dce6f3; border-radius: 12px; padding: 18px; }
+.ops-section h3 { margin: 0 0 6px; font-size: 1.1rem; }
+.ops-grid p, .ops-steps p { margin: 0; color: #435471; }
+.ops-flow { background: #f0f5ff; scroll-margin-top: 22px; }
+.ops-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr)); gap: 18px 30px; padding-left: 1.5rem; }
+.ops-steps li { padding-left: 4px; }
+.ops-steps li::marker { color: #1046ef; font-weight: 750; }
+.ops-faq { max-width: 78ch; }
+.ops-faq details { border-bottom: 1px solid #dce6f3; }
+.ops-faq summary { cursor: pointer; min-height: 44px; padding: 10px 0; font-weight: 700; }
+.ops-faq details p { margin: 0 0 14px; color: #435471; }
+.ops-faq a, .ops-footer a { color: #133cb9; }
+.ops-enquiry { background: #eaf2fe; }
+.ops-enquiry p { max-width: 70ch; }
+.ops-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding-block: 20px; }
+@media (max-width: 900px) {
+  .ops-page .top nav.site-navigation { display: none; }
+  .ops-page .top nav.site-navigation.is-open { display: flex; }
+  .ops-page .ops-hero-grid { grid-template-columns: minmax(0, 1fr); }
+}

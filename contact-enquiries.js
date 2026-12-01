@@ -1,6 +1,10 @@
 (() => {
     const form = document.getElementById('contactForm');
     if (!form) return;
+    if (new URLSearchParams(location.search).get('enquiry') === 'pdg-ops') {
+        const message = form.elements.namedItem('message');
+        if (!message.value.trim()) message.value = 'Запитване за демо на PDG OPS\nДейност на фирмата: \nБрой потребители: \nКакво искате да проследявате: ';
+    }
     document.querySelectorAll('[data-panel-enquiry]').forEach(link => link.addEventListener('click', () => {
         document.getElementById('panel-projects-dialog')?.close();
         const message = form.elements.namedItem('message');
