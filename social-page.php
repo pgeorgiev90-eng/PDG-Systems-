@@ -56,7 +56,9 @@ try {
             if(is_numeric($p['price'])&&(float)$p['price']>0) {
                 $gross=number_format(round((float)$p['price']*1.2,2),2,',',' ').' € с ДДС';
                 $template=pdg_seo_fill($template,'vat',pdg_social_escape($gross));
-                $description=pdg_seo_excerpt($p['name'].' – цена '.$gross.'. Технически характеристики. '.$description);
+                $priceDescription = $p['name'].' – цена '.$gross.'. Технически характеристики.';
+                if ($description !== '' && !str_contains($description, $p['name'])) $priceDescription .= ' '.$description;
+                $description = pdg_seo_excerpt($priceDescription);
             }
             // Read existing operations only; metadata requests never initialize commerce tables.
             $operations=[];
@@ -128,9 +130,19 @@ try {
             $q->execute([$value]);
             if ($q->fetchColumn()) { $params[$key] = $value; $label = $value; }
         }
+        $categoryMeta = [
+            'inverters' => ['Соларни инвертори', 'Еднофазни, трифазни и хибридни соларни инвертори. Сравнете модели по марка, мощност, MPPT входове и съвместимост с батерии.'],
+            'batteries' => ['Батерии за фотоволтаици', 'Нисковолтови и високоволтови батерии за фотоволтаици. Сравнете капацитет, работно напрежение и съвместимост с инвертор и BMS.'],
+            'panels' => ['Фотоволтаични панели', 'Сравнете фотоволтаични панели по мощност, размери и електрически параметри. Вижте цени и характеристики на конкретните модели.'],
+            'bms' => ['BMS модули за батерии', 'BMS модули за управление на батерии. Проверете работното напрежение, тока и съвместимостта с батерийния модул и инвертора.']
+        ];
         if ($label !== '') {
             $data['title'] = $label.' | PDG Systems';
             $data['description'] = $label.' — продуктов каталог на PDG Systems. Разгледайте оборудването, техническите характеристики и снимките и изпратете запитване.';
+            if (isset($categoryMeta[$section]) && count($params) === 1) {
+                [$label, $data['description']] = $categoryMeta[$section];
+                $data['title'] = $label.' | PDG Systems';
+            }
             $data['url'] = $base.'catalog.html?'.http_build_query($params, '', '&', PHP_QUERY_RFC3986);
         }
         // Crawlable category navigation and bounded product directory, independent of JS.
@@ -174,6 +186,19 @@ try {
             'mounting'=>'Изберете крепежите според вида покрив, монтажната система и конкретните размери. Еднакъв код може да има различни варианти; проверете наименованието на артикула.'
         ];
         $text=$intro[$section]??'Разгледайте артикулите по производител, каталожен код и характеристики. Наличностите и сроковете без въведени данни се потвърждават преди поръчка.';
+        $equipmentLinks = [
+            'inverters' => ['batteries'=>'Батерии за фотоволтаици', 'panels'=>'Фотоволтаични панели'],
+            'batteries' => ['inverters'=>'Соларни инвертори', 'bms'=>'BMS модули', 'battery_accessories'=>'Аксесоари за батерии'],
+            'panels' => ['mounting'=>'Конструкции и крепежи', 'inverters'=>'Соларни инвертори'],
+            'bms' => ['batteries'=>'Батерии за фотоволтаици', 'battery_accessories'=>'Аксесоари за батерии']
+        ];
+        if (isset($equipmentLinks[$section])) {
+            $directory .= '<nav class="tools-panel" aria-label="Свързани категории"><ul>';
+            foreach ($equipmentLinks[$section] as $slug => $caption) {
+                $directory .= '<li><a href="catalog.html?section='.$slug.'">'.pdg_social_escape($caption).'</a></li>';
+            }
+            $directory .= '</ul></nav>';
+        }
         $directory.='<p><a href="solar-cad.html">Планирайте фотоволтаици с PDG Solar CAD</a> · <a href="electric-cad.html">Планирайте табло с PDG Electric CAD</a></p>';
         $publicContent=$directory.'<section class="tools-panel"><h2>'.pdg_social_escape($label?:'Избор на оборудване').'</h2><p>'.pdg_social_escape($text).'</p><p><a href="shopping-tools.html#compare">Сравни продукти</a> · <a href="shopping-tools.html#quick-order">Бърза поръчка по кодове</a> · <a href="electrical-panels.html">Табла по поръчка</a> · <a href="photovoltaic-systems.html">Фотоволтаични системи</a></p></section>';
     }

@@ -29,6 +29,7 @@
         if(!token){const r=await fetch('api/quick-order.php',{cache:'no-store'});if(!r.ok)throw Error('service_unavailable');token=await r.json();}
         const r=await fetch('api/quick-order.php',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':token.csrf},body:JSON.stringify({request_key:token.request_key,product_id:Number(product.id),quantity,unit_cents:Math.round(Number(product.price)*100),name:fields.name.value,phone:fields.phone.value,notes:fields.notes.value,website:fields.website.value,acknowledge:check.checked})});
         const data=await r.json();if(!r.ok)throw Error(data.error);
+        window.PDGTrackOrder?.(data.order_number);
         form.hidden=true;status.textContent='Получихме поръчка '+data.order_number+'. Ще се свържем с вас за потвърждение на наличността, доставката и крайната сума.';
         button.disabled=true;button.textContent='Поръчката е изпратена';
       }catch(err){const messages={price_changed:'Цената е променена. Презаредете продукта, за да видите актуалната цена.',product_unavailable:'Количеството или продуктът не са налични за поръчка. Свържете се с нас.',try_later:'Достигнат е лимитът за заявки. Опитайте по-късно.',invalid_customer:'Проверете името и телефонния номер.',request_expired:'Заявката е изтекла. Опитайте отново.'};status.textContent=messages[err.message]||'Поръчката не е потвърдена. Опитайте отново — повторното изпращане няма да я дублира.';if(err.message==='request_expired')token=null;}

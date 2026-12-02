@@ -29,7 +29,14 @@ assistant_page = 'ai-asistent.html'
 assistant_only = assistant_page in changed and changed <= {
     assistant_page, 'index.html', 'scripts/publish_sales_seo.py'
 }
-if assistant_only:
+catalog_audit_paths = (
+    'site-metrics.js', 'store.js', 'quick-order.js', 'product.html', 'catalog.html',
+    'cart.html', 'shop.html', 'solax-support.html', 'index.html', 'social-page.php',
+)
+catalog_audit = 'shop.html' in changed and 'social-page.php' in changed
+if catalog_audit:
+    paths = [path for path in catalog_audit_paths if path in changed]
+elif assistant_only:
     paths = [assistant_page, 'index.html']
 elif offer_only:
     paths = [offer_api, 'index.html']
@@ -43,6 +50,25 @@ def get(path):
         return r.read(),r.headers
 
 def verify():
+    if catalog_audit:
+        for path in paths:
+            if path.endswith('.js'):
+                assert get(path)[0] == Path(path).read_bytes(), path
+        home = get('')[0].decode()
+        assert 'Фотоволтаични системи и електрически табла по поръчка</h1>' in home
+        shop = get('shop.html')[0].decode()
+        assert 'Магазин за соларно оборудване и електроапаратура</h1>' in shop
+        for section in ('inverters', 'batteries', 'panels', 'bms'):
+            assert 'href="catalog.html?section='+section+'"' in home or section == 'bms'
+            url = 'catalog.html?section='+section
+            html = get(url)[0].decode()
+            assert 'aria-label="Свързани категории"' in html, section
+            assert 'rel="canonical" href="https://pdgsystems.bg/'+url+'"' in html, section
+        product = get('product.html?id=896')[0].decode()
+        assert 'quick-order.js?v=20261202' in product
+        assert 'priceCurrency":"EUR"' in product
+        assert 'store.js?v=20261202' in get('cart.html')[0].decode()
+        return
     if assistant_only:
         for path in (assistant_page, 'index.html'):
             assert get(path)[0] == Path(path).read_bytes(), path

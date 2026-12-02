@@ -4,6 +4,7 @@
     const params = new URLSearchParams(location.search);
     const page = location.pathname.split('/').pop();
     let source = 'direct';
+    const reportedOrders = new Set();
     function track(event, item = '') {
         if (preference() !== 'yes') return;
         fetch('api/site-metrics.php', {
@@ -33,6 +34,17 @@
         if (page === 'product.html' && /^[1-9][0-9]{0,9}$/.test(product)) track('product', product);
     }
     window.PDGTrack = track;
+    window.PDGTrackOrder = orderNumber => {
+        if (preference() !== 'yes' || typeof orderNumber !== 'string' || !orderNumber) return;
+        const key = 'pdg_metrics_order:' + orderNumber;
+        if (reportedOrders.has(key)) return;
+        try {
+            if (sessionStorage.getItem(key)) return;
+            sessionStorage.setItem(key, '1');
+        } catch {}
+        reportedOrders.add(key);
+        track('order');
+    };
     document.addEventListener('click', event => {
         if (event.target.closest('a[href^="tel:"]')) track('phone');
     });
