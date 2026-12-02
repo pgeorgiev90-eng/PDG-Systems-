@@ -37,7 +37,11 @@ with ftplib.FTP_TLS(context=ssl.create_default_context(),timeout=60) as ftp:
                 body = response.read()
                 assert body == Path(name).read_bytes(), route
                 if route == 'pdg-ops/':
-                    assert 'От самостоятелен изпълнител до фирма с няколко екипа' in body.decode('utf-8'), route
+                    page = body.decode('utf-8')
+                    assert all(marker in page for marker in (
+                        'От самостоятелен изпълнител до фирма с няколко екипа',
+                        'Цени на PDG OPS', '13 €', '20 €',
+                    )), route
         print('PASS: homepage, PDG OPS and enquiry form assets published')
     except Exception:
         for name in reversed(published):

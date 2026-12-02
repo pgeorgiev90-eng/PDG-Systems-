@@ -87,6 +87,9 @@
 .ops-faq summary { cursor: pointer; min-height: 44px; padding: 10px 0; font-weight: 700; }
 .ops-faq details p { margin: 0 0 14px; color: #435471; }
 .ops-faq a, .ops-footer a { color: #133cb9; }
+.ops-pricing { grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); }
+.ops-pricing .ops-price { margin: 6px 0 10px; }
+.ops-price strong { color: #133cb9; font-size: 1.65rem; }
 .ops-enquiry { background: #eaf2fe; }
 .ops-enquiry p { max-width: 70ch; }
 .ops-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding-block: 20px; }
