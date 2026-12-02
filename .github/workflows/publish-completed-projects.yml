@@ -1,0 +1,37 @@
+name: Publish completed projects
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/publish-completed-projects.yml
+      - zavarsheni-obekti.html
+      - completed-projects.css
+      - assets/projects/**
+      - scripts/publish_completed_projects.py
+permissions:
+  contents: read
+concurrency:
+  group: pdg-production-deploy
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require latest production source
+        run: test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+      - name: Publish project gallery and verify live pages
+        env:
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: python scripts/publish_completed_projects.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: completed-projects-backup-${{ github.sha }}
+          path: production-backup/
+          retention-days: 30
