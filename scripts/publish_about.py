@@ -42,6 +42,8 @@ with ftplib.FTP_TLS(context=ssl.create_default_context(),timeout=60) as ftp:
                         'От самостоятелен изпълнител до фирма с няколко екипа',
                         'Цени на PDG OPS', '13 €', '20 €',
                         'Един безплатен тестов месец', 'режим само за преглед',
+                        'Шаблони за работни поръчки', 'Чеклисти в задачите', 'Периодичен сервиз',
+                        'Протокол за клиента', 'Възлагане между фирми', 'Обща история на партньорската задача',
                     )), route
         print('PASS: homepage, PDG OPS and enquiry form assets published')
     except Exception:
