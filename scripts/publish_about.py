@@ -41,6 +41,7 @@ with ftplib.FTP_TLS(context=ssl.create_default_context(),timeout=60) as ftp:
                     assert all(marker in page for marker in (
                         'От самостоятелен изпълнител до фирма с няколко екипа',
                         'Цени на PDG OPS', '13 €', '20 €',
+                        'Един безплатен тестов месец', 'режим само за преглед',
                     )), route
         print('PASS: homepage, PDG OPS and enquiry form assets published')
     except Exception:
