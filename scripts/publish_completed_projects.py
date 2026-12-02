@@ -1,4 +1,4 @@
-"""Publish the homepage, photovoltaic service page and gallery over FTPS and retain existing sitemap URLs."""
+"""Publish the homepage, service pages and project galleries over FTPS and retain existing sitemap URLs."""
 
 from ftplib import FTP_TLS, error_perm
 from io import BytesIO
@@ -10,7 +10,8 @@ import xml.etree.ElementTree as ET
 
 BASE = "https://pdgsystems.bg/"
 GALLERY = "zavarsheni-obekti.html"
-SERVICE = "photovoltaic-systems.html"
+SERVICE_PAGES = ("photovoltaic-systems.html", "electrical-panels.html")
+PANEL_GALLERY = "panel-projects.html"
 SITEMAP = "sitemap.xml"
 ASSET_DIR = Path("assets/projects")
 BACKUP = Path("production-backup")
@@ -47,13 +48,13 @@ def add_gallery_to_sitemap(body):
 
 def publish(ftp):
     paths = sorted(str(path) for path in ASSET_DIR.glob("*.webp"))
-    paths += ["completed-projects.css", GALLERY, SERVICE, "index.html"]
+    paths += ["completed-projects.css", GALLERY, PANEL_GALLERY, *SERVICE_PAGES, "index.html"]
     original = {}
     for path in [*paths, SITEMAP]:
         try:
             original[path] = read_remote(ftp, path)
         except error_perm as error:
-            if path in ("index.html", SERVICE, SITEMAP) or not str(error).startswith("550"):
+            if path in ("index.html", *SERVICE_PAGES, SITEMAP) or not str(error).startswith("550"):
                 raise
             original[path] = None
         if original[path] is not None:
