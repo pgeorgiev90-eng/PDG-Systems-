@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="admin-crm.css">
   <script src="account-session-guard.js?v=20261108-isolation-1" defer></script>
   <script src="admin-crm.js" defer></script>
-  <script src="admin-price-history.js?v=20261203-restart-1" defer></script>
+  <script src="admin-price-history.js?v=20261203-checked-1" defer></script>
 </head>
 <body>
   <div class="pdg-admin-shell">
@@ -32,9 +32,11 @@
         <p>№ 1 означава най-ниска цена сред потвърдените налични оферти. Сравнението е без доставка и с една оферта на магазин.</p>
         <label for="price-search">Търси по име или код</label>
         <input id="price-search" type="search">
+        <label for="price-check-filter">Последен обход</label>
+        <select id="price-check-filter"><option value="all">Всички артикули</option><option value="done">Вече обходени</option><option value="failed">С грешка</option></select>
         <div class="scroll">
           <table>
-            <thead><tr><th>Артикул</th><th>Твоя цена</th><th>Най-ниска конкурентна</th><th>Позиция</th></tr></thead>
+            <thead><tr><th>Артикул</th><th>Статус от обхода</th><th>Твоя цена</th><th>Най-ниска конкурентна</th><th>Позиция</th></tr></thead>
             <tbody id="price-ranks"></tbody>
           </table>
         </div>
