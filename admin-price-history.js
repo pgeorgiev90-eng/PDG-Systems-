@@ -124,6 +124,7 @@
   function renderPositions() {
     if (!overview) return;
     const ranks = new Map(overview.positions.map(row => [String(row.product_id), row]));
+    const checked = new Map((overview.checked || []).map((row, index) => [String(row.product_id), { ...row, index }]));
     const first = overview.positions.filter(row => Number(row.position) === 1).length;
     const tied = overview.positions.filter(row => Number(row.position) === 1 && Number(row.tied) > 0).length;
     byId('price-market-summary').textContent = ranks.size
@@ -131,8 +132,18 @@
         + ' · Споделено първо място при ' + tied
       : 'Все още няма потвърдени сравними цени. Позицията ще се появи след проверка на офертите.';
     const search = byId('price-search').value.trim().toLocaleLowerCase('bg');
-    const matched = catalog.filter(item => (item.name + ' ' + (item.code || '')).toLocaleLowerCase('bg').includes(search));
-    matched.sort((a, b) => Number(ranks.has(String(b.id))) - Number(ranks.has(String(a.id))));
+    const mode = byId('price-check-filter').value;
+    const matched = catalog.filter(item => {
+      const result = checked.get(String(item.id));
+      return (item.name + ' ' + (item.code || '')).toLocaleLowerCase('bg').includes(search)
+        && (mode==='all' || (mode==='done' && result?.status==='done') || (mode==='failed' && result?.status==='failed'));
+    });
+    matched.sort((a, b) => {
+      const first = checked.get(String(a.id));
+      const second = checked.get(String(b.id));
+      if (first || second) return (first?.index ?? Infinity) - (second?.index ?? Infinity);
+      return Number(ranks.has(String(b.id))) - Number(ranks.has(String(a.id)));
+    });
     const shown = matched.slice(0, visibleCount);
     const tbody = byId('price-ranks');
     tbody.replaceChildren();
@@ -147,6 +158,10 @@
         load();
       });
       row.insertCell().append(link);
+      const result = checked.get(String(item.id));
+      row.insertCell().textContent = !result ? 'Чака проверка' : result.status==='failed' ? 'Грешка при проверка'
+        : Number(result.comparable) ? 'Проверен · Сравнима цена'
+        : Number(result.candidates) ? 'Проверен · '+result.candidates+' за преглед' : 'Проверен · Без намерени оферти';
       row.insertCell().textContent = money(item.price ?? null, 'EUR');
       row.insertCell().textContent = rank ? money(rank.competitor_price, rank.currency) : '—';
       row.insertCell().textContent = rank ? '№ ' + rank.position + ' от ' + (Number(rank.competitors) + 1)
@@ -159,7 +174,8 @@
   async function loadOverview() {
     try {
       const next = await get('api/admin-price-history.php?view=overview');
-      const positionsChanged = !overview || JSON.stringify(overview.positions) !== JSON.stringify(next.positions);
+      const positionsChanged = !overview || JSON.stringify(overview.positions) !== JSON.stringify(next.positions)
+          || JSON.stringify(overview.checked) !== JSON.stringify(next.checked);
       const jobsFinished = overview?.run && next.run && (overview.run.completed !== next.run.completed
         || overview.run.failed !== next.run.failed);
       overview = next;
@@ -295,6 +311,7 @@
       startCrawl('all', Number(overview.run.id));
     }
   });
+  byId('price-check-filter').addEventListener('change', () => { visibleCount = pageSize; renderPositions(); });
   byId('price-search').addEventListener('input', () => {
     visibleCount = pageSize;
     renderPositions();
