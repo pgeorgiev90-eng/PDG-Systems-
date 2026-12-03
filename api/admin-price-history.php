@@ -52,6 +52,10 @@ function price_start(PDO $db): void {
     $body = json_decode(file_get_contents('php://input', false, null, 0, 4096), true);
     $scope = $body['scope'] ?? null;
     $id = filter_var($body['product_id'] ?? null, FILTER_VALIDATE_INT, ['options'=>['min_range'=>1]]);
+    $restart = filter_var($body['restart_run_id'] ?? null, FILTER_VALIDATE_INT, ['options'=>['min_range'=>1]]);
+    if (isset($body['restart_run_id']) && (!$restart || $scope !== 'all')) {
+        pdg_answer(422, ['error'=>'invalid_restart']);
+    }
     if ($scope !== 'all' && ($scope !== 'one' || !$id)) {
         pdg_answer(422, ['error'=>'invalid_scope']);
     }
@@ -61,10 +65,37 @@ function price_start(PDO $db): void {
     if (!price_ready($db, true)) {
         price_install($db);
     }
-    if ($db->query("SELECT id FROM pdg_price_job WHERE status IN ('pending','running') LIMIT 1")->fetchColumn()) {
+    $db->beginTransaction();
+    $unfinished = $db->query("SELECT DISTINCT run_id FROM pdg_price_job
+        WHERE status IN ('pending','running')")->fetchAll(PDO::FETCH_COLUMN);
+    if ($unfinished && (!$restart || count($unfinished) !== 1 || (int)$unfinished[0] !== $restart)) {
+        $db->rollBack();
         pdg_answer(409, ['error'=>'run_active']);
     }
-    $db->beginTransaction();
+    if ($restart && !$unfinished && (int)$db->query('SELECT MAX(id) FROM pdg_price_run')->fetchColumn() !== $restart) {
+        $db->rollBack();
+        pdg_answer(409, ['error'=>'run_changed']);
+    }
+    $stopped = 0;
+    if ($restart && $unfinished) {
+        $lock = $db->prepare("SELECT id FROM pdg_price_job WHERE run_id=?
+            AND status IN ('pending','running') ORDER BY id FOR UPDATE");
+        $lock->execute([$restart]);
+        $ids = $lock->fetchAll(PDO::FETCH_COLUMN);
+        if ($ids) {
+            $note = $db->prepare("INSERT INTO pdg_price_result (job_id,lease_key,started_at,error_text)
+                VALUES (?,REPEAT('0',32),UTC_TIMESTAMP(),'Обходът е прекратен при рестарт.')
+                ON DUPLICATE KEY UPDATE error_text='Обходът е прекратен при рестарт.'");
+            foreach ($ids as $jobId) {
+                $note->execute([$jobId]);
+            }
+            $stop = $db->prepare("UPDATE pdg_price_job SET status='failed',
+                completed_at=UTC_TIMESTAMP(),lease_expires_at=NULL
+                WHERE run_id=? AND status IN ('pending','running')");
+            $stop->execute([$restart]);
+            $stopped = $stop->rowCount();
+        }
+    }
     $db->exec('INSERT INTO pdg_price_run (created_at) VALUES (UTC_TIMESTAMP())');
     $run = (int)$db->lastInsertId();
     $where = $scope === 'one' ? ' AND id=?' : '';
@@ -77,7 +108,7 @@ function price_start(PDO $db): void {
         pdg_answer(422, ['error'=>'no_active_products']);
     }
     $db->commit();
-    pdg_answer(202, ['run_id'=>$run,'total'=>$total]);
+    pdg_answer(202, ['run_id'=>$run,'total'=>$total,'stopped'=>$stopped]);
 }
 
 function price_worker(): void {
