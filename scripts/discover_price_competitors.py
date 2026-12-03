@@ -39,13 +39,17 @@ def candidates(payload):
             }
 
 
-def discover(code, name, token="", searx_url=""):
+def discover(code, name, token="", searx_url="", brand=""):
     identity = code.strip() or name.strip()
     if not identity:
         raise ValueError("Product code or name is required")
     # Catalog identifiers should be treated as text in the search query.
     identity = " ".join(identity.replace('"', "").split())[:280]
-    term = f'"{identity}" цена -site:{FIRST_PARTY_HOST}'
+    maker = " ".join(brand.replace('"', "").split())[:60]
+    if code.strip():
+        term = f'{maker} "{identity}" цена -site:{FIRST_PARTY_HOST}'.strip()
+    else:
+        term = f'{identity} цена -site:{FIRST_PARTY_HOST}'
     if not searx_url and not token:
         raise ValueError("Configure PDG_SEARXNG_URL or BRAVE_SEARCH_API_KEY")
     if searx_url:
