@@ -60,8 +60,8 @@ $db->exec("INSERT INTO pdg_price_job(id,run_id,product_id,own_price,currency,sta
 $offer=$db->prepare("INSERT INTO pdg_price_offer(job_id,source_hash,merchant,source_url,price,currency,
     availability,match_status,evidence,found_by,observed_at)
     VALUES (1,UNHEX(SHA2(?,256)),?,'https://example.test/',?,'EUR','in_stock',?,'Fixture','Асистент 1',UTC_TIMESTAMP())");
-foreach ([['A1','A','80.00','confirmed'],['A2','A','82.00','confirmed'],
-          ['B1','B','87.15','confirmed'],['C1','C','10.00','review']] as $row) $offer->execute($row);
+foreach ([['A1','A','96.00','confirmed'],['A2','A','98.40','confirmed'],
+          ['B1','B','104.58','confirmed'],['C1','C','10.00','review']] as $row) $offer->execute($row);
 """], check=True)
 status, overview = request(admin, price_overview)
 assert status == 200 and int(overview['run']['running']) == 1, overview
@@ -69,6 +69,7 @@ assert overview['workers'][0]['assigned_to'] == 'Асистент 1', overview
 assert len(overview['positions']) == 1, overview
 position = overview['positions'][0]
 assert (int(position['position']), int(position['competitors']), int(position['tied'])) == (2, 2, 1), position
+assert float(position['competitor_price']) == 80.0, position
 print('PASS: price progress, private access, rank, tied prices and one offer per merchant')
 
 price_start = 'api/admin-price-history.php?view=start'
@@ -130,3 +131,4 @@ assert request(updated_admin, change, {
     'password': new_password, 'new_password': old_password,
 }, updated_session['csrf'])[0] == 200
 print('PASS: administrator password change requires CSRF and current password, and updates login')
+
