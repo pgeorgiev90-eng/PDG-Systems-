@@ -96,19 +96,52 @@ function price_start(PDO $db): void {
             $stopped = $stop->rowCount();
         }
     }
-    $db->exec('INSERT INTO pdg_price_run (created_at) VALUES (UTC_TIMESTAMP())');
-    $run = (int)$db->lastInsertId();
-    $where = $scope === 'one' ? ' AND id=?' : '';
-    $q = $db->prepare("INSERT INTO pdg_price_job (run_id,product_id,own_price,currency)
-        SELECT ?,id,price,'EUR' FROM products WHERE active=1$where");
-    $q->execute($scope === 'one' ? [$run,$id] : [$run]);
-    $total = $q->rowCount();
+    [$run,$total] = price_insert_run($db, $scope === 'one' ? $id : null, null);
     if (!$total) {
         $db->rollBack();
         pdg_answer(422, ['error'=>'no_active_products']);
     }
     $db->commit();
     pdg_answer(202, ['run_id'=>$run,'total'=>$total,'stopped'=>$stopped]);
+}
+
+function price_insert_run(PDO $db, ?int $product, ?string $slot): array {
+    $insert = $db->prepare('INSERT INTO pdg_price_run (scheduled_for,created_at) VALUES (?,UTC_TIMESTAMP())');
+    $insert->execute([$slot]);
+    $run = (int)$db->lastInsertId();
+    $where = $product === null ? '' : ' AND id=?';
+    $q = $db->prepare("INSERT INTO pdg_price_job (run_id,product_id,own_price,currency)
+        SELECT ?,id,price,'EUR' FROM products WHERE active=1$where");
+    $q->execute($product === null ? [$run] : [$run,$product]);
+    return [$run,$q->rowCount()];
+}
+
+function price_schedule(PDO $db): array {
+    $now = new DateTimeImmutable('now', new DateTimeZone('Europe/Sofia'));
+    $start = $now->setTime(3, 0);
+    if ($now < $start || $now >= $now->setTime(6, 0)) {
+        return [200, ['status'=>'outside_window']];
+    }
+    if ((int)$db->query("SELECT GET_LOCK('pdg_price_monitor_start',4)")->fetchColumn() !== 1) {
+        return [200, ['status'=>'run_active']];
+    }
+    try {
+        $slot = $start->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+        $existing = $db->prepare("SELECT id FROM pdg_price_run WHERE scheduled_for=?");
+        $existing->execute([$slot]);
+        if ($existing->fetchColumn()) return [200, ['status'=>'already_scheduled']];
+        if ($db->query("SELECT id FROM pdg_price_job WHERE status IN ('pending','running') LIMIT 1")->fetchColumn()) {
+            return [200, ['status'=>'run_active']];
+        }
+        $db->beginTransaction();
+        [$run,$total] = price_insert_run($db, null, $slot);
+        if (!$total) return [422, ['error'=>'no_active_products']];
+        $db->commit();
+        return [202, ['run_id'=>$run,'total'=>$total]];
+    } finally {
+        if ($db->inTransaction()) $db->rollBack();
+        $db->query("SELECT RELEASE_LOCK('pdg_price_monitor_start')");
+    }
 }
 
 function price_worker(): void {
@@ -129,6 +162,12 @@ function price_worker(): void {
     $db = new PDO('mysql:host='.($config['host']??'localhost').';dbname='.$config['database'].';charset=utf8mb4',
         $config['username'],$config['password'],
         [PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC,PDO::ATTR_EMULATE_PREPARES=>false]);
+    if (($body['action'] ?? '') === 'schedule') {
+        if ($worker !== 'Асистент 1') pdg_answer(422,['error'=>'invalid_worker']);
+        if (!price_ready($db,true)) pdg_answer(503,['error'=>'price_monitor_not_ready']);
+        [$status,$payload] = price_schedule($db);
+        pdg_answer($status, $payload);
+    }
     if (!price_ready($db,true)) pdg_answer(200,['job'=>null]);
     $db->beginTransaction();
     if (($body['action'] ?? '') === 'claim') {
@@ -322,3 +361,4 @@ try {
 } catch (Throwable $error) {
     pdg_answer(503, ['error'=>'service_unavailable']);
 }
+
