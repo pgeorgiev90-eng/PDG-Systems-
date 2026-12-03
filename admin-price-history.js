@@ -159,7 +159,7 @@
       });
       row.insertCell().append(link);
       const result = checked.get(String(item.id));
-      row.insertCell().textContent = !result ? 'Чака проверка' : result.status==='failed' ? 'Грешка при проверка'
+      row.insertCell().textContent = !result ? 'Без резултат в този обход' : result.status==='failed' ? 'Грешка при проверка'
         : Number(result.comparable) ? 'Проверен · Сравнима цена'
         : Number(result.candidates) ? 'Проверен · '+result.candidates+' за преглед' : 'Проверен · Без намерени оферти';
       row.insertCell().textContent = money(item.price ?? null, 'EUR');
