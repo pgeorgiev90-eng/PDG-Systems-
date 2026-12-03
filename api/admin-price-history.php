@@ -187,7 +187,7 @@ function price_worker(): void {
 }
 
 function price_overview(PDO $db, bool $historyReady): array {
-    $out = ['run'=>null,'workers'=>[],'positions'=>[]];
+    $out = ['run'=>null,'workers'=>[],'positions'=>[],'checked'=>[]];
     if (!$historyReady) {
         return $out;
     }
@@ -213,6 +213,17 @@ function price_overview(PDO $db, bool $historyReady): array {
         );
         $workers->execute([$out['run']['id']]);
         $out['workers'] = $workers->fetchAll();
+    }
+    if ($out['run'] && price_ready($db,true)) {
+        $checked = $db->prepare("SELECT j.product_id,j.status,
+            COALESCE(JSON_LENGTH(CASE WHEN JSON_VALID(r.candidates) THEN r.candidates ELSE NULL END),0) AS candidates,
+            EXISTS(SELECT 1 FROM pdg_price_offer o WHERE o.job_id=j.id AND o.currency=j.currency
+                AND o.match_status='confirmed' AND o.availability='in_stock') AS comparable
+            FROM pdg_price_job j LEFT JOIN pdg_price_result r ON r.job_id=j.id
+            WHERE j.run_id=? AND j.status IN ('done','failed')
+            ORDER BY j.completed_at DESC,j.id DESC");
+        $checked->execute([$out['run']['id']]);
+        $out['checked'] = $checked->fetchAll();
     }
     $out['positions'] = $db->query(
         "SELECT j.product_id,j.own_price,j.currency,j.completed_at,
