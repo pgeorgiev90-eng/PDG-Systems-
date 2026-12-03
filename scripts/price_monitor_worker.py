@@ -33,7 +33,8 @@ def post(worker, action, **fields):
         message.flush()
         signature = subprocess.run(
             ["openssl", "pkeyutl", "-sign", "-rawin", "-inkey",
-             str(Path.home() / "pdg-price-monitor/worker-signing.pem"), "-in", message.name],
+             os.environ.get("PDG_PRICE_SIGNING_KEY", str(Path.home() / "pdg-price-monitor/worker-signing.pem")),
+             "-in", message.name],
             capture_output=True, check=True, timeout=5,
         ).stdout
     request = Request(API, data=body, headers={
@@ -107,14 +108,14 @@ def model_checks(worker, model, title):
                      "required":["same_model"],"additionalProperties":False}
     payload = {
         "model": MODELS[3 - worker], "stream": False, "format": format_schema, "think": False,
-        "options": {"temperature": 0, "num_predict": 100},
+        "options": {"temperature": 0, "num_predict": 100, "num_ctx": 1024, "num_thread": 6},
         "messages": [{"role": "system", "content": instructions},
                      {"role": "user", "content": json.dumps({"requested": model, "title": title}, ensure_ascii=False)}]
     }
     try:
         request = Request("http://127.0.0.1:11434/api/chat", data=json.dumps(payload).encode(),
                           headers={"Content-Type": "application/json"})
-        with urlopen(request, timeout=25) as response:
+        with urlopen(request, timeout=40) as response:
             return json.loads(json.load(response)["message"]["content"]).get("same_model") is True
     except (OSError, ValueError, KeyError, AttributeError):
         return False
@@ -136,20 +137,35 @@ def check_candidate(worker, candidate, code):
         if not code or not re.search(r"(?<![\w-])" + re.escape(code) + r"(?![\w-])", identity, re.I):
             continue
         offers = product.get("offers")
-        if not isinstance(offers, dict) or offers.get("@type") != "Offer":
+        if isinstance(offers, list) and len(offers) == 1:
+            offers = offers[0]
+        if not isinstance(offers, dict) or offers.get("@type") not in ("Offer", ["Offer"]):
             continue
+        specifications = offers.get("priceSpecification", [])
+        if isinstance(specifications, dict):
+            specifications = [specifications]
+        specifications = [item for item in specifications if isinstance(item, dict)] if isinstance(specifications,list) else []
+        if offers.get("price") is None:
+            priced = [item for item in specifications if item.get("price") is not None]
+            if len(priced) != 1:
+                continue
+            price_source = priced[0]
+        else:
+            price_source = offers
         try:
-            value = Decimal(str(offers.get("price")))
+            value = Decimal(str(price_source.get("price")))
             if not value.is_finite() or not 0 < value < 10**10 or value != value.quantize(Decimal("0.01")):
                 continue
         except InvalidOperation:
             continue
-        currency = offers.get("priceCurrency")
+        currency = price_source.get("priceCurrency") or offers.get("priceCurrency")
         if currency not in ("EUR", "BGN"):
             continue
         stock = str(offers.get("availability", "")).rsplit("/", 1)[-1] == "InStock"
-        specification = offers.get("priceSpecification")
-        vat = isinstance(specification, dict) and specification.get("valueAddedTaxIncluded") is True
+        vat = price_source.get("valueAddedTaxIncluded") is True or any(
+            item.get("valueAddedTaxIncluded") is True
+            and str(item.get("price")) == str(price_source.get("price"))
+            and item.get("priceCurrency",currency) == currency for item in specifications)
         vat = vat or bool(re.search(r"(?:цената|цените)\s+(?:е|са)\s+с\s+(?:включен\s+)?ДДС", html, re.I))
         confirmed = stock and vat and model_checks(worker, code, title)
         candidate.update(price=f"{value:.2f}", currency=currency,
@@ -208,3 +224,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
