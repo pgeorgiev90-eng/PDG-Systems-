@@ -275,7 +275,7 @@ function price_overview(PDO $db, bool $historyReady): array {
            WHERE recent.product_id=p.id AND recent.status='done'
            ORDER BY recent.completed_at DESC,recent.id DESC LIMIT 1)
          JOIN (
-           SELECT job_id,currency,merchant,MIN(price) AS price
+           SELECT job_id,currency,merchant,MIN(ROUND(price / 1.20,2)) AS price
            FROM pdg_price_offer
            WHERE match_status='confirmed' AND availability='in_stock'
            GROUP BY job_id,currency,merchant
@@ -331,7 +331,7 @@ try {
     }
     $historyQuery = $db->prepare(
         "SELECT j.id, j.run_id, j.completed_at AS checked_at, j.own_price, j.currency,
-          (SELECT MIN(o.price) FROM pdg_price_offer o
+          (SELECT MIN(ROUND(o.price / 1.20,2)) FROM pdg_price_offer o
            WHERE o.job_id=j.id AND o.currency=j.currency
              AND o.match_status='confirmed' AND o.availability='in_stock') AS competitor_price
          FROM pdg_price_job j WHERE j.product_id=? AND j.status='done'
@@ -361,4 +361,5 @@ try {
 } catch (Throwable $error) {
     pdg_answer(503, ['error'=>'service_unavailable']);
 }
+
 
