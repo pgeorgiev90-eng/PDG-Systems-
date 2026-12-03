@@ -19,6 +19,7 @@
   let starting = false;
   const startOne = byId('price-start-one');
   const startAll = byId('price-start-all');
+  const restartAll = byId('price-restart-all');
 
   async function get(url) {
     const response = await fetch(url, { credentials: 'same-origin', cache: 'no-store' });
@@ -46,6 +47,7 @@
     const busy = Boolean(run && (Number(run.waiting) || Number(run.running)));
     startOne.disabled = starting || busy || !overview || !product.value;
     startAll.disabled = starting || busy || !overview || !Number(overview.active_products);
+    restartAll.disabled = starting || !busy || !overview || !Number(overview.active_products);
     if (!overview) return;
     const seconds = Number(overview.seconds_per_item) || 40;
     const count = Number(overview.active_products);
@@ -59,18 +61,19 @@
     }
   }
 
-  async function startCrawl(scope) {
+  async function startCrawl(scope, restartRun = null) {
     if (starting) return;
     starting = true;
     startOne.disabled = true;
     startAll.disabled = true;
+    restartAll.disabled = true;
     const notice = byId('price-launch-status');
     notice.textContent = 'Изпращане на задачата…';
     try {
       const response = await fetch('api/admin-price-history.php?view=start', {
         method: 'POST', credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf },
-        body: JSON.stringify({ scope, product_id: product.value }),
+        body: JSON.stringify({ scope, product_id: product.value, ...(restartRun ? {restart_run_id:restartRun} : {}) }),
       });
       if (response.status === 409) {
         notice.textContent = 'Вече има започнат обход.';
@@ -78,7 +81,8 @@
         throw new Error(String(response.status));
       } else {
         const run = await response.json();
-        notice.textContent = 'Обход № ' + run.run_id + ' е добавен в опашката · ' + run.total + ' артикула.';
+        notice.textContent = 'Обход № ' + run.run_id + ' е добавен в опашката · ' + run.total + ' артикула.'
+            + (run.stopped ? ' Прекратени задачи от предишния обход: ' + run.stopped + '.' : '');
       }
       await loadOverview();
     } catch {
@@ -286,6 +290,11 @@
   product.addEventListener('change', () => { if (overview) renderProgress(overview); renderEstimate(); });
   startOne.addEventListener('click', () => startCrawl('one'));
   startAll.addEventListener('click', () => startCrawl('all'));
+  restartAll.addEventListener('click', () => {
+    if (overview?.run && confirm('Да прекратя ли текущия обход и да започна нов за целия каталог? Готовите резултати остават в историята.')) {
+      startCrawl('all', Number(overview.run.id));
+    }
+  });
   byId('price-search').addEventListener('input', () => {
     visibleCount = pageSize;
     renderPositions();
