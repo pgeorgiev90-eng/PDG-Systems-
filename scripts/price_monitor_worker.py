@@ -13,7 +13,7 @@ import time
 from decimal import Decimal, InvalidOperation
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlencode, urlsplit
 from urllib.request import Request, urlopen
 
 from discover_price_competitors import discover
@@ -22,6 +22,7 @@ from discover_price_competitors import discover
 API = "https://pdgsystems.bg/api/admin-price-history.php?view=worker"
 MODELS = {1: "qwen3:4b", 2: "qwen3:1.7b"}
 MODEL_CODE = re.compile(r"\b(?:SUN-[A-Z0-9.-]+|X3-HYBRID-[A-Z0-9.-]+|DL\d+(?:\.\d+)?[A-Z]*)\b", re.I)
+STORE_CATALOGS = ("vcssolar.bg","green-energy.bg")
 
 
 def post(worker, action, **fields):
@@ -167,7 +168,8 @@ def check_candidate(worker, candidate, code):
             and str(item.get("price")) == str(price_source.get("price"))
             and item.get("priceCurrency",currency) == currency for item in specifications)
         vat = vat or bool(re.search(r"(?:цената|цените)\s+(?:е|са)\s+с\s+(?:включен\s+)?ДДС", html, re.I))
-        confirmed = stock and vat and model_checks(worker, code, title)
+        same_model = model_checks(worker, code, title) if stock else False
+        confirmed = stock and vat and same_model
         candidate.update(price=f"{value:.2f}", currency=currency,
                          availability="in_stock" if stock else "unknown", confirmed=confirmed,
                          evidence="Точен модел в продуктовите данни. "
@@ -176,25 +178,73 @@ def check_candidate(worker, candidate, code):
         return
 
 
+def store_candidates(identity):
+    if not identity:
+        return []
+    results = []
+    for domain in STORE_CATALOGS:
+        query = urlencode({"search":identity,"per_page":4})
+        url = f"https://{domain}/wp-json/wc/store/v1/products?{query}"
+        try:
+            with urlopen(Request(url,headers={"Accept":"application/json"}),timeout=5) as response:
+                body = json.loads(response.read(400_000))
+            if not isinstance(body,list):
+                continue
+            for item in body:
+                if not isinstance(item,dict):
+                    continue
+                source, title = item.get("permalink"),item.get("name")
+                if not isinstance(source,str) or not isinstance(title,str):
+                    continue
+                address = urlsplit(source)
+                if address.scheme == "https" and address.hostname in (domain,"www."+domain):
+                    results.append({"domain":domain,"source_url":source,"title":title,"status":"candidate"})
+        except (OSError,ValueError):
+            continue
+    return results
+
+
 def scan(worker, job):
     code = str(job.get("code") or "")
     name = str(job["name"])
+    brand = str(job.get("brand") or "").strip()
     found = MODEL_CODE.search(name)
     identity = found.group(0) if found else code
     endpoint = os.environ.get("PDG_SEARXNG_URL", "http://127.0.0.1:13888").strip()
     token = os.environ.get("BRAVE_SEARCH_API_KEY", "").strip()
-    candidates = discover(identity if found or identity.upper() in name.upper() else "",
-                          name, token=token, searx_url=endpoint)
-    ordered = sorted(candidates, key=lambda item: bool(identity and identity.lower() in item["title"].lower()), reverse=True)
-    domains = set()
+    search_error = None
+    try:
+        candidates = discover(identity if found or identity.upper() in name.upper() else "",
+                              name, token=token, searx_url=endpoint, brand=brand)
+    except (OSError,ValueError) as error:
+        candidates, search_error = [],error
+
+    def relevance(item):
+        phrase = (item["title"] + " " + unquote(urlsplit(item["source_url"]).path)).casefold()
+        return (bool(identity and identity.casefold() in phrase), bool(brand and brand.casefold() in phrase))
+
+    if not any(relevance(item)[0] for item in candidates):
+        seen = {item["source_url"] for item in candidates}
+        candidates += [item for item in store_candidates(identity) if item["source_url"] not in seen]
+    if search_error and not candidates:
+        raise search_error
+    ordered = sorted(candidates, key=relevance, reverse=True)
+    examined = {}
+    found_prices = set()
+    limit = time.monotonic() + 190
     for candidate in ordered:
-        if candidate["domain"] in domains:
-            continue
-        domains.add(candidate["domain"])
-        check_candidate(worker, candidate, identity)
-        if len(domains) >= 4:
+        if time.monotonic() >= limit:
             break
-    return candidates
+        domain = candidate["domain"]
+        if domain in found_prices or examined.get(domain, 0) >= 2:
+            continue
+        if sum(examined.values()) >= 8:
+            break
+        examined[domain] = examined.get(domain, 0) + 1
+        check_candidate(worker, candidate, identity)
+        if candidate.get("price"):
+            found_prices.add(domain)
+    return [candidate for candidate in ordered if candidate.get("price") or any(relevance(candidate))]
 
 
 def main():
