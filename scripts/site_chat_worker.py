@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parent
 SITE = "https://pdgsystems.bg"
 RELAY = SITE + "/api/site-ai-chat.php"
 LOCAL_MODEL = "http://127.0.0.1:11434/api/chat"
-MODELS = ("qwen3:4b", "qwen3:1.7b")
+MODELS = ("qwen3:1.7b", "qwen3:4b")
 CONTEXT = """Вие сте помощник на PDG Systems. Отговаряйте кратко, на български.
 PDG Systems работи по фотоволтаични и електротехнически системи и предлага онлайн каталог.
 PDG OPS е за работни поръчки, задачи, доставки, сервиз и работа с партньори.
