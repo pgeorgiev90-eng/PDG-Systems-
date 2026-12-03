@@ -81,7 +81,7 @@ function price_start(PDO $db): void {
 }
 
 function price_worker(): void {
-    $publicKey = base64_decode('/hCm2tptCPMGanzMRrfLTy6q7wV/7SYiGh/frkgJYxU=',true);
+    $publicKey = base64_decode('iXtXDfD2BNIUhGLLQn7LheD1PRiPBq4mF34bcZbtJTQ=',true);
     $clock = $_SERVER['HTTP_X_PDG_TIMESTAMP'] ?? '';
     $signature = base64_decode($_SERVER['HTTP_X_PDG_SIGNATURE'] ?? '',true);
     $raw = file_get_contents('php://input', false, null, 0, 131073);
