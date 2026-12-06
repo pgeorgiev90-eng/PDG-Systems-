@@ -7,6 +7,7 @@ import json
 import os
 import re
 import socket
+import sqlite3
 import subprocess
 import tempfile
 import time
@@ -17,12 +18,14 @@ from urllib.parse import unquote, urlencode, urlsplit
 from urllib.request import Request, urlopen
 
 from discover_price_competitors import discover
+from price_source_registry import SourceRegistry, product_key
 
 
 API = "https://pdgsystems.bg/api/admin-price-history.php?view=worker"
 MODELS = {1: "qwen3:4b", 2: "qwen3:1.7b"}
 MODEL_CODE = re.compile(r"\b(?:SUN-[A-Z0-9.-]+|X3-HYBRID-[A-Z0-9.-]+|DL\d+(?:\.\d+)?[A-Z]*)\b", re.I)
 STORE_CATALOGS = ("vcssolar.bg","green-energy.bg")
+_registry = None
 
 
 def post(worker, action, **fields):
@@ -212,12 +215,22 @@ def scan(worker, job):
     identity = found.group(0) if found else code
     endpoint = os.environ.get("PDG_SEARXNG_URL", "http://127.0.0.1:13888").strip()
     token = os.environ.get("BRAVE_SEARCH_API_KEY", "").strip()
+    global _registry
+    if _registry is None:
+        _registry = SourceRegistry("pdg-systems")
+    key = product_key(code, name)
+    candidates = _registry.known_pages(key)
+    discovered = []
     search_error = None
-    try:
-        candidates = discover(identity if found or identity.upper() in name.upper() else "",
-                              name, token=token, searx_url=endpoint, brand=brand)
-    except (OSError,ValueError) as error:
-        candidates, search_error = [],error
+    if _registry.start_discovery(key):
+        try:
+            discovered = discover(identity if found or identity.upper() in name.upper() else "",
+                                  name, token=token, searx_url=endpoint, brand=brand)
+            merged = {item["source_url"]: item for item in candidates}
+            merged.update((item["source_url"], item) for item in discovered)
+            candidates = list(merged.values())
+        except (OSError, ValueError) as error:
+            search_error = error
 
     def relevance(item):
         phrase = (item["title"] + " " + unquote(urlsplit(item["source_url"]).path)).casefold()
@@ -228,7 +241,13 @@ def scan(worker, job):
         candidates += [item for item in store_candidates(identity) if item["source_url"] not in seen]
     if search_error and not candidates:
         raise search_error
-    ordered = sorted(candidates, key=relevance, reverse=True)
+    discovered_urls = {item["source_url"] for item in discovered}
+    for candidate in candidates:
+        if relevance(candidate)[0]:
+            _registry.remember(key, candidate)
+    ordered = sorted(candidates, key=lambda item: (relevance(item)[0],
+                     item["source_url"] in discovered_urls, relevance(item)[1]), reverse=True)
+    found_new_match = any(relevance(item)[0] for item in discovered)
     examined = {}
     found_prices = set()
     limit = time.monotonic() + 190
@@ -242,8 +261,13 @@ def scan(worker, job):
             break
         examined[domain] = examined.get(domain, 0) + 1
         check_candidate(worker, candidate, identity)
+        if relevance(candidate)[0] or candidate.get("price"):
+            _registry.checked(key, candidate)
         if candidate.get("price"):
             found_prices.add(domain)
+            found_new_match |= candidate["source_url"] in discovered_urls
+    if found_new_match:
+        _registry.discovery_succeeded(key)
     return [candidate for candidate in ordered if candidate.get("price") or any(relevance(candidate))]
 
 
@@ -251,7 +275,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("worker", type=int, choices=MODELS)
     parser.add_argument("--once", action="store_true")
+    parser.add_argument("--source-stats", action="store_true", help="Show competitor archive counts without taking a job")
     args = parser.parse_args()
+    if args.source_stats:
+        print(json.dumps(SourceRegistry("pdg-systems").summary()))
+        return
     while True:
         job = None
         try:
@@ -259,11 +287,11 @@ def main():
             if job:
                 try:
                     result = {"candidates": scan(args.worker, job)}
-                except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+                except (OSError, ValueError, KeyError, sqlite3.Error, subprocess.SubprocessError) as error:
                     result = {"error": str(error)}
                 post(args.worker, "finish", job_id=job["id"], lease=job["lease"], **result)
                 print(f"job {job['id']} completed ({len(result.get('candidates', []))} candidates)", flush=True)
-        except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+        except (OSError, ValueError, KeyError, sqlite3.Error, subprocess.SubprocessError) as error:
             print(f"worker request failed: {error}", flush=True)
             if args.once:
                 raise SystemExit(1) from error
