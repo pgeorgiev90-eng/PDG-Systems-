@@ -39,7 +39,7 @@ def candidates(payload):
             }
 
 
-def discover(code, name, token="", searx_url="", brand="", merchant="", refinement=""):
+def discover(code, name, token="", searx_url="", brand=""):
     identity = code.strip() or name.strip()
     if not identity:
         raise ValueError("Product code or name is required")
@@ -50,12 +50,6 @@ def discover(code, name, token="", searx_url="", brand="", merchant="", refineme
         term = f'{maker} "{identity}" цена -site:{FIRST_PARTY_HOST}'.strip()
     else:
         term = f'{identity} цена -site:{FIRST_PARTY_HOST}'
-    if merchant:
-        if not all(part and part.replace("-", "").isalnum() for part in merchant.split(".")):
-            raise ValueError("Invalid merchant domain")
-        term += " site:" + merchant
-    if refinement:
-        term += " " + refinement
     if not searx_url and not token:
         raise ValueError("Configure PDG_SEARXNG_URL or BRAVE_SEARCH_API_KEY")
     if searx_url:
@@ -114,4 +108,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
