@@ -19,7 +19,7 @@ class SourceRegistry:
     def __init__(self, market, excluded=()):
         if market not in {"pdg-klimat", "pdg-systems"}:
             raise ValueError("Unknown shop")
-        self.excluded = set(excluded) | {"pdgsystems.bg", "intermetal.bg"}
+        self.excluded = set(excluded) | {"pdgsystems.bg", "intermetal.bg", "google.com", "google.bg"}
         directory = Path(os.environ.get("PDG_PRICE_REGISTRY_DIR",
                                         str(Path.home() / ".local/share/pdg-price-sources")))
         directory.mkdir(mode=0o700,parents=True,exist_ok=True)
@@ -106,12 +106,16 @@ class SourceRegistry:
         return [dict(row) for row in self.db.execute("""
             SELECT domain,url AS source_url,title,'candidate' AS status
             FROM pages WHERE product=?
+              AND domain NOT IN ('google.com', 'google.bg')
+              AND domain NOT LIKE '%.google.com' AND domain NOT LIKE '%.google.bg'
             ORDER BY (failures>=3), confirmed DESC,priced DESC, checked_at ASC,last_seen DESC LIMIT ?
             """,(product,limit))]
 
     def known_merchants(self, product, limit=2):
         return [row["domain"] for row in self.db.execute("""
             SELECT m.domain FROM merchants m LEFT JOIN pages p ON p.domain=m.domain
+            WHERE m.domain NOT IN ('google.com', 'google.bg')
+              AND m.domain NOT LIKE '%.google.com' AND m.domain NOT LIKE '%.google.bg'
             GROUP BY m.domain ORDER BY max(CASE WHEN p.product=? THEN 1 ELSE 0 END) DESC,
                 sum(p.confirmed) DESC,sum(p.priced) DESC,m.last_seen DESC LIMIT ?
             """,(product,limit))]

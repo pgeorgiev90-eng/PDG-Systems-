@@ -27,6 +27,8 @@ def candidates(payload):
         except (TypeError, ValueError):
             continue
         host = host.lower().rstrip(".")
+        if host in {"google.com", "google.bg"} or host.endswith((".google.com", ".google.bg")):
+            continue
         if host == FIRST_PARTY_HOST or host.endswith("." + FIRST_PARTY_HOST):
             continue
         url = urlunsplit(("https", host, address.path or "/", address.query, ""))
