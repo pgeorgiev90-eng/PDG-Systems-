@@ -3,10 +3,12 @@
 import argparse
 import json
 import os
+from pathlib import Path
 from urllib.parse import urlencode, urlsplit, urlunsplit
 from urllib.request import Request, urlopen
 
 
+SERPER_ENDPOINT = "https://google.serper.dev/search"
 SEARCH_ENDPOINT = "https://api.search.brave.com/res/v1/web/search"
 FIRST_PARTY_HOST = "pdgsystems.bg"
 
@@ -49,11 +51,19 @@ def discover(code, name, token="", searx_url="", brand=""):
         term = f'{maker} "{identity}" цена -site:{FIRST_PARTY_HOST}'.strip()
     else:
         term = f'{identity} цена -site:{FIRST_PARTY_HOST}'
-    if not searx_url and not token:
-        raise ValueError("Configure PDG_SEARXNG_URL or BRAVE_SEARCH_API_KEY")
+    google_key = serper_key()
+    if not searx_url and not token and not google_key:
+        raise ValueError("Configure Serper, PDG_SEARXNG_URL or BRAVE_SEARCH_API_KEY")
     results = {}
     providers = []
     errors = []
+    if google_key:
+        try:
+            for item in serper_candidates(term, google_key):
+                results.setdefault(item["source_url"], item)
+            providers.append("Google via Serper")
+        except (OSError, ValueError) as error:
+            errors.append(error)
     if searx_url:
         endpoint = searx_url.rstrip("/") + "/search"
         # Query Google and other indexes in the same request. A failing engine
@@ -66,7 +76,7 @@ def discover(code, name, token="", searx_url="", brand=""):
                 queries.append(alternative)
         for query in queries:
             try:
-                payload = search_json(endpoint, {"q": "!google !bing !duckduckgo " + query,
+                payload = search_json(endpoint, {"q": ("!bing !duckduckgo " if google_key else "!google !bing !duckduckgo ") + query,
                     "language": "bg", "format": "json"})
                 if not payload.get("results") and payload.get("unresponsive_engines"):
                     raise OSError("SearXNG returned no results from available engines")
@@ -98,6 +108,30 @@ def discover(code, name, token="", searx_url="", brand=""):
     return (first + extra)[:18]
 
 
+def serper_key():
+    key = os.environ.get("SERPER_API_KEY", "").strip()
+    if key:
+        return key
+    try:
+        return (Path.home() / ".config/pdg-market/serper.key").read_text().strip()
+    except OSError:
+        return ""
+
+
+def serper_candidates(term, key):
+    params = json.dumps({"q": term, "gl": "bg", "hl": "bg", "num": 10}).encode()
+    request = Request(SERPER_ENDPOINT, data=params, method="POST", headers={
+        "Accept": "application/json", "Content-Type": "application/json", "X-API-KEY": key,
+    })
+    with urlopen(request, timeout=15) as response:
+        payload = json.loads(response.read(2_000_000))
+    if not isinstance(payload, dict) or not isinstance(payload.get("organic"), list):
+        raise ValueError("Invalid Google search response from Serper")
+    links = [{"url": item.get("link", ""), "title": item.get("title", "")}
+             for item in payload["organic"] if isinstance(item, dict)]
+    return list(candidates({"results": links}))
+
+
 def search_json(endpoint, parameters, token=""):
     headers = {"Accept": "application/json"}
     if token:
@@ -124,8 +158,8 @@ def main():
     args = parser.parse_args()
     token = os.environ.get("BRAVE_SEARCH_API_KEY", "").strip()
     searx_url = os.environ.get("PDG_SEARXNG_URL", "").strip()
-    if not token and not searx_url:
-        parser.error("Set PDG_SEARXNG_URL or BRAVE_SEARCH_API_KEY")
+    if not token and not searx_url and not serper_key():
+        parser.error("Configure Serper, PDG_SEARXNG_URL or BRAVE_SEARCH_API_KEY")
     try:
         results = discover(args.code, args.name, token, searx_url)
     except (OSError, ValueError) as error:
