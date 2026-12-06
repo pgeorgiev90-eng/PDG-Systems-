@@ -4,7 +4,6 @@ import argparse
 import json
 import os
 from urllib.parse import urlencode, urlsplit, urlunsplit
-from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 
@@ -52,23 +51,51 @@ def discover(code, name, token="", searx_url="", brand=""):
         term = f'{identity} цена -site:{FIRST_PARTY_HOST}'
     if not searx_url and not token:
         raise ValueError("Configure PDG_SEARXNG_URL or BRAVE_SEARCH_API_KEY")
+    results = {}
+    providers = []
+    errors = []
     if searx_url:
-        try:
-            payload = search_json(searx_url.rstrip("/") + "/search",
-                                  {"q": term, "language": "bg", "format": "json"})
-            if payload.get("results") or not payload.get("unresponsive_engines"):
-                return list(candidates(payload))[:15]
-            raise OSError("SearXNG returned no results and reported unavailable search engines")
-        except (OSError, ValueError) as error:
-            if not token:
-                raise
+        endpoint = searx_url.rstrip("/") + "/search"
+        # Query Google and other indexes in the same request. A failing engine
+        # must not hide valid links returned by the others.
+        queries = [term]
+        if code.strip():
+            relaxed = " ".join(identity.replace("/", " ").replace("+", " ").split())
+            alternative = f"{maker} {relaxed} цена -site:{FIRST_PARTY_HOST}".strip()
+            if alternative != term:
+                queries.append(alternative)
+        for query in queries:
             try:
-                return brave_candidates(term, token)
-            except HTTPError as fallback_error:
-                raise OSError(f"SearXNG failed and Brave Search returned HTTP {fallback_error.code}") from error
-            except (OSError, ValueError) as fallback_error:
-                raise OSError("SearXNG and Brave Search both failed") from fallback_error
-    return brave_candidates(term, token)
+                payload = search_json(endpoint, {"q": "!google !bing !duckduckgo " + query,
+                    "language": "bg", "format": "json"})
+                if not payload.get("results") and payload.get("unresponsive_engines"):
+                    raise OSError("SearXNG returned no results from available engines")
+                providers.append("SearXNG")
+                for item in candidates(payload):
+                    results.setdefault(item["source_url"], item)
+                if len({item["domain"] for item in results.values()}) >= 8:
+                    break
+            except (OSError, ValueError) as error:
+                errors.append(error)
+                break
+    if token:
+        try:
+            for item in brave_candidates(term, token):
+                results.setdefault(item["source_url"], item)
+            providers.append("Brave")
+        except (OSError, ValueError) as error:
+            errors.append(error)
+    if not providers:
+        raise OSError("Configured search providers are unavailable") from errors[-1]
+    # Give each distinct merchant a chance before returning additional links
+    # from merchants already present in the shortlist.
+    domains = set()
+    first, extra = [], []
+    for item in results.values():
+        domain = item["domain"]
+        (extra if domain in domains else first).append(item)
+        domains.add(domain)
+    return (first + extra)[:18]
 
 
 def search_json(endpoint, parameters, token=""):
