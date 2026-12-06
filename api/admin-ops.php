@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__.'/admin-common.php';
+require_once __DIR__.'/order-installation.php';
 
 function ops_tables(PDO $db): void {
     $db->exec("CREATE TABLE IF NOT EXISTS pdg_ops_snapshot (id TINYINT PRIMARY KEY, payload MEDIUMTEXT NOT NULL, updated TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
@@ -11,12 +12,15 @@ function ops_login_table(PDO $db): void {
     $db->exec("CREATE TABLE IF NOT EXISTS pdg_ops_login_ticket (token CHAR(64) PRIMARY KEY, owner_id BIGINT UNSIGNED NOT NULL, audience VARCHAR(16) NOT NULL, expires DATETIME NOT NULL) ENGINE=InnoDB");
 }
 
-function ops_incoming(PDO $db,array $cursors): array {
+function ops_incoming(PDO $db,array $cursors,bool $installations=false): array {
+    if ($installations) pdg_installation_events_schema($db);
     $base=[
+        'installation'=>["pdg_order_installations i JOIN pdg_orders o ON o.id=i.order_id","i.id","o.order_number AS reference,o.customer_name AS customer,'Насрочен монтаж · PDG Systems' AS title,CONCAT(LEFT(i.scheduled_for,16),' · Europe/Sofia') AS detail,'scheduled' AS status,o.city AS place","o.status<>'cancelled'"],
         'order'=>["pdg_orders o", "o.id","o.order_number AS reference,o.customer_name AS customer,CONCAT('Поръчка ',o.order_number) AS title,LEFT(COALESCE(o.notes,''),1000) AS detail,o.status,o.city AS place", "o.status IN ('new','confirmed','processing')"],
         'enquiry'=>["pdg_electric_enquiries e", "e.id","e.public_ref AS reference,e.customer_name AS customer,e.project_name AS title,LEFT(CASE WHEN JSON_VALID(e.material_json) THEN COALESCE(JSON_UNQUOTE(JSON_EXTRACT(e.material_json,'$.message')),'') ELSE '' END,1000) AS detail,e.status,'' AS place", "e.status='new'"],
         'cad'=>["pdg_cad_project_requests r JOIN pdg_cad_projects p ON p.id=r.project_id JOIN pdg_users u ON u.id=p.user_id", "r.id","CAST(r.id AS CHAR) AS reference,u.email AS customer,p.project_name AS title,LEFT(COALESCE(r.problem,''),1000) AS detail,r.status,p.editor AS place", "r.status='review'"],
     ];
+    if (!$installations) unset($base['installation']);
     $events=[];$next=[];
     foreach($base as $kind=>[$source,$id,$columns,$pending]){
         try {
@@ -29,7 +33,7 @@ function ops_incoming(PDO $db,array $cursors): array {
             $q->execute([$last]);$rows=$q->fetchAll();
             foreach($rows as $row){
                 $row['id']=(int)$row['id'];
-                $events[]=$row+['kind'=>$kind,'notify'=>!$bootstrap];
+                $events[]=$row+['kind'=>$kind,'notify'=>!$bootstrap || $kind==='installation'];
                 $last=max($last,$row['id']);
             }
             $next[$kind]=$last;
@@ -143,7 +147,7 @@ try {
         foreach($commands as &$row){$row['id']=(int)$row['id'];$row['payload']=json_decode($row['payload'],true);}
         $response=['commands'=>$commands];
         if(is_array($data['incoming_cursors']??null)){
-            $response['incoming']=ops_incoming($db,$data['incoming_cursors']);
+            $response['incoming']=ops_incoming($db,$data['incoming_cursors'],($data['shop_installations']??false)===true);
             $response['incoming_results']=ops_apply_incoming($db,is_array($data['incoming_changes']??null)?$data['incoming_changes']:[]);
         }
         pdg_answer(200,$response);

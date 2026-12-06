@@ -15,6 +15,16 @@
     const label=node('label','Статус '),select=node('select');select.setAttribute('aria-label','Статус на поръчката');for(const [key,text] of Object.entries(labels)){const option=new Option(text,key);select.add(option);}select.value=o.status;label.append(select);const save=node('button','Запази статуса');save.type='button';
     save.onclick=async()=>{save.disabled=true;try{const result=await req('api/admin-orders.php',{id:Number(id),status:select.value});$('status').textContent=result.warranty==='sent'?'Гаранционната карта е приета за изпращане.':result.warranty==='review'?'Гаранционната карта изисква проверка преди повторно изпращане.':result.warranty==='pending'?'Статусът е запазен. Гаранционната карта още не е изпратена.':'Статусът е запазен.';await list();}catch(e){error(e);}finally{save.disabled=false;}};
     const actions=node('div');actions.className='actions';actions.append(label,save);root.append(actions);
+    if(o.status!=='cancelled'){
+      const dateLabel=node('label','Дата и час за монтаж '),at=node('input');
+      at.type='datetime-local';at.value=o.installation_at||'';dateLabel.append(at);
+      const schedule=node('button','Запази монтажа');schedule.type='button';
+      schedule.onclick=async()=>{if(!at.value){$('status').textContent='Въведи дата и час за монтаж.';return;}
+        schedule.disabled=true;try{await req('api/admin-orders.php',{id:Number(id),installationAt:at.value});$('status').textContent='Монтажът е насрочен.';}
+        catch(e){error(e);}finally{schedule.disabled=false;}
+      };
+      root.append(dateLabel,schedule);
+    }
   }
   async function list(){const data=await req('api/admin-orders.php?page='+page);$('orders').replaceChildren();for(const o of data.orders){const b=node('button');b.type='button';b.append(node('strong',(o.order_number.startsWith('PDG-Q-')?'Бърза поръчка · ':'')+o.order_number),node('div',o.customer_name),node('div',money(o.total_cents)+' · '+labels[o.status]),node('small',o.created_at));b.onclick=()=>{current=Number(o.id);open(current).catch(error);};$('orders').append(b);}if(!data.orders.length)$('orders').append(node('p','Все още няма поръчки.'));$('page').textContent='Страница '+page+' · '+data.total+' поръчки';$('prev').disabled=page<=1;$('next').disabled=page*30>=data.total;}
   $('reload').onclick=()=>list().catch(error);$('prev').onclick=()=>{page=Math.max(1,page-1);list().catch(error);};$('next').onclick=()=>{page++;list().catch(error);};
