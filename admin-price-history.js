@@ -13,8 +13,8 @@
   let request = 0;
   let catalog = [];
   let overview = null;
-  const pageSize = 25;
-  let visibleCount = pageSize;
+  const pageSize = 8;
+  let currentPage = 0;
   let csrf = '';
   let starting = false;
   const startOne = byId('price-start-one');
@@ -144,7 +144,10 @@
       if (first || second) return (first?.index ?? Infinity) - (second?.index ?? Infinity);
       return Number(ranks.has(String(b.id))) - Number(ranks.has(String(a.id)));
     });
-    const shown = matched.slice(0, visibleCount);
+    const lastPage = Math.max(0, Math.ceil(matched.length / pageSize) - 1);
+    currentPage = Math.min(Math.max(0, currentPage), lastPage);
+    const start = currentPage * pageSize;
+    const shown = matched.slice(start, start + pageSize);
     const tbody = byId('price-ranks');
     tbody.replaceChildren();
     for (const item of shown) {
@@ -167,8 +170,11 @@
       row.insertCell().textContent = rank ? '№ ' + rank.position + ' от ' + (Number(rank.competitors) + 1)
         + (Number(rank.tied) ? ' · Равна цена' : '') : 'За сравнение';
     }
-    byId('price-ranks-count').textContent = shown.length + ' от ' + matched.length + ' артикула';
-    byId('price-more').hidden = shown.length >= matched.length;
+    byId('price-ranks-count').textContent = shown.length
+      ? (start + 1) + '–' + (start + shown.length) + ' от ' + matched.length + ' артикула'
+      : 'Няма артикули по избраните филтри.';
+    byId('price-prev').disabled = currentPage === 0;
+    byId('price-next').disabled = currentPage === lastPage;
   }
 
   async function loadOverview() {
@@ -311,13 +317,17 @@
       startCrawl('all', Number(overview.run.id));
     }
   });
-  byId('price-check-filter').addEventListener('change', () => { visibleCount = pageSize; renderPositions(); });
+  byId('price-check-filter').addEventListener('change', () => { currentPage = 0; renderPositions(); });
   byId('price-search').addEventListener('input', () => {
-    visibleCount = pageSize;
+    currentPage = 0;
     renderPositions();
   });
-  byId('price-more').addEventListener('click', () => {
-    visibleCount += pageSize;
+  byId('price-prev').addEventListener('click', () => {
+    currentPage -= 1;
+    renderPositions();
+  });
+  byId('price-next').addEventListener('click', () => {
+    currentPage += 1;
     renderPositions();
   });
   start();

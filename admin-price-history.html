@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="admin-crm.css">
   <script src="account-session-guard.js?v=20261108-isolation-1" defer></script>
   <script src="admin-crm.js" defer></script>
-  <script src="admin-price-history.js?v=20261203-checked-1" defer></script>
+  <script src="admin-price-history.js?v=20261206-price-pages-1" defer></script>
 </head>
 <body>
   <div class="pdg-admin-shell">
@@ -40,8 +40,12 @@
             <tbody id="price-ranks"></tbody>
           </table>
         </div>
-        <p id="price-ranks-count"></p>
-        <button type="button" id="price-more" hidden>Покажи още</button>
+        <div class="line" aria-label="Страници на ценовите позиции">
+          <button type="button" id="price-prev" disabled>Предишни</button>
+          <span id="price-ranks-count" role="status"></span>
+          <button type="button" id="price-next" disabled>Следващи</button>
+          <a href="#price-panel">Към ценовата история</a>
+        </div>
       </section>
       <section class="panel" id="price-panel" hidden>
         <label for="price-product">Артикул от каталога</label>
