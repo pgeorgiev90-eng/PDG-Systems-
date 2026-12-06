@@ -28,7 +28,7 @@ jobs:
       - name: PHP syntax and JavaScript checks
         run: |
           php -v
-          for file in api/product-details.php api/shop-common.php api/cart.php api/checkout.php api/admin-orders.php tests/shop-router.php; do php -l "$file"; done
+          for file in api/product-details.php api/shop-common.php api/cart.php api/checkout.php api/order-installation.php api/order-warranty.php api/admin-orders.php tests/shop-router.php; do php -l "$file"; done
           node --check product.js
           node --check store.js
           node --check admin-orders.js
@@ -62,7 +62,7 @@ jobs:
         run: |
           import ftplib, ssl, os, io
           from pathlib import Path
-          files = ['product.html','product.js','api/product-details.php','admin-products-draft.html','database/orders-schema.sql','api/shop-common.php','api/cart.php','api/checkout.php','api/admin-orders.php','store.css','store.js','admin-orders.js','cart.html','admin-orders.html','admin-dashboard.html','catalog.html','shop.html']
+          files = ['product.html','product.js','api/product-details.php','admin-products-draft.html','database/orders-schema.sql','api/shop-common.php','api/cart.php','api/checkout.php','api/order-installation.php','api/order-warranty.php','api/admin-orders.php','store.css','store.js','admin-orders.js','cart.html','admin-orders.html','admin-dashboard.html','catalog.html','shop.html']
           ftp=ftplib.FTP_TLS(context=ssl.create_default_context(),timeout=30)
           ftp.connect(os.environ['FTP_HOST'],21)
           ftp.login(os.environ['FTP_USER'],os.environ['FTP_PASSWORD'])
