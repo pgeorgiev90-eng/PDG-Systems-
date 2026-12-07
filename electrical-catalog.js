@@ -65,6 +65,31 @@ function sample(){const box=byCode.get(norm('WSA8060260'));if(box)PDGCad.chooseC
 search.oninput=()=>{limit=24;if(search.value.trim())category='';render()};
 const originalSelection=showSelection;showSelection=function(){originalSelection();const it=items[selected];if(!it?.sku||!$('editName'))return;const p=byCode.get(norm(it.sku)),el=$('selection'),head=document.createElement('div');head.className='electric-selected-product';if(/^https:\/\/image\.schrackcdn\.com\//.test(it.imageUrl||'')){const img=document.createElement('img');img.src=it.imageUrl;img.alt='';head.append(img)}const title=document.createElement('strong');title.textContent=it.sku;head.append(title);el.prepend(head);const detail=document.createElement('p');detail.className='hint';detail.textContent=`${it.widthMm||it.width*18} × ${it.heightMm||'—'} × ${it.depthMm||'—'} mm · ${publicPrice(p)===null?'Цена при запитване':fmt(p.unitPrice)+' без ДДС'+(p.priceSource==='schrack_2026_06'?' · справочна':'')}`;el.append(detail);};
 window.addEventListener('pdg-cad-change',renderCabinet);
-window.PDGElectricCatalog={find:sku=>byCode.get(norm(sku)),rate:(w,t)=>{const r=rates.find(x=>Number(x.width_mm)===Number(w)&&Number(x.thickness_mm)===Number(t));return r?Number(r.price_per_m_cents)/100:null},online:()=>online,ready:null};
+const exactLookups=new Map();
+async function lookupExact(sku){
+ const code=norm(sku);
+ if(byCode.has(code))return byCode.get(code);
+ if(!online||!/^(?=.*[A-Z])(?=.*\d)[A-Z0-9]{6,20}$/.test(code))return null;
+ if(!exactLookups.has(code)){
+  exactLookups.set(code,(async()=>{
+   try{
+    const reply=await fetch('api/electric-catalog.php?lookup=1&q='+encodeURIComponent(code),{cache:'no-store',signal:AbortSignal.timeout(6000)});
+    if(!reply.ok)return null;
+    const data=await reply.json();
+    const product=data.products?.find(item=>norm(item.sku)===code);
+    if(!product)return null;
+    if(!byCode.has(code))products.push(product);
+    byCode.set(code,product);
+    if(product.ean)byCode.set(norm(product.ean),product);
+    render();
+    document.dispatchEvent(new Event('pdg-electric-catalog-ready'));
+    return product;
+   }catch{return null;}
+   finally{exactLookups.delete(code);}
+  })());
+ }
+ return exactLookups.get(code);
+}
+window.PDGElectricCatalog={lookupExact,find:sku=>byCode.get(norm(sku)),rate:(w,t)=>{const r=rates.find(x=>Number(x.width_mm)===Number(w)&&Number(x.thickness_mm)===Number(t));return r?Number(r.price_per_m_cents)/100:null},online:()=>online,ready:null};
 window.PDGElectricCatalog.ready=(async()=>{try{const r=await fetch('api/electric-catalog.php',{cache:'no-store'});if(!r.ok)throw Error();const data=await r.json();if(!Array.isArray(data.products))throw Error();products=data.products;rates=data.busbarRates||[];online=true}catch{try{const r=await fetch('database/electrical-catalog-public.json');if(!r.ok)throw Error();products=(await r.json()).products||[];const ref=await fetch('database/electrical-reference-prices-public.json').then(r=>r.ok?r.json():{}).catch(()=>({}));rates=Object.values(ref.busbarRates||{});for(const p of products){const cents=ref.products?.[norm(p.sku)];if(Number.isInteger(cents)){p.unitPrice=cents/100;p.priceSource='schrack_2026_06'}}}catch{products=[]}}for(const p of products){byCode.set(norm(p.sku),p);if(p.ean)byCode.set(norm(p.ean),p)}render();if(initialDemo&&items===initialItems&&items.every(it=>!it.sku))sample();renderCabinet();document.dispatchEvent(new Event('pdg-electric-catalog-ready'))})();
 })();
