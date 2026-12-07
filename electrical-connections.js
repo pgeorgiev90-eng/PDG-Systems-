@@ -107,7 +107,33 @@ function placeOnPlate(devices, width, height, depth, gap) {
     }
     return {placed};
 }
-const api = {placeOnPlate,audit,poleCount,key,validate,terminalPosition,route,phases,validGroup};
+function proposeBends(from,to,obstacles,bounds){
+    const {x:width,y:height}=bounds;
+    const inside=p=>p.x>=0&&p.x<=width&&p.y>=0&&p.y<=height;
+    const intersects=(a,b,r)=>a.x===b.x
+        ?a.x>r.x&&a.x<r.x+r.width&&Math.min(a.y,b.y)<r.y+r.height&&Math.max(a.y,b.y)>r.y
+        :a.y>r.y&&a.y<r.y+r.height&&Math.min(a.x,b.x)<r.x+r.width&&Math.max(a.x,b.x)>r.x;
+    const lead=p=>({x:p.x,y:p.y+(p.end.side==='top'?-5:5)});
+    const start=lead(from),end=lead(to);
+    if(!inside(start)||!inside(end))return null;
+    const xs=[start.x,end.x,0,width],ys=[start.y,end.y,0,height];
+    for(const o of obstacles){
+        xs.push(o.x-5,o.x+o.width+5);
+        ys.push(o.y-5,o.y+o.height+5);
+    }
+    const candidates=[...new Set(xs)].map(x=>[start,{x,y:start.y},{x,y:end.y},end])
+        .concat([...new Set(ys)].map(y=>[start,{x:start.x,y},{x:end.x,y},end]));
+    let best=null,shortest=Infinity;
+    for(const bends of candidates){
+        if(!bends.every(inside))continue;
+        const path=route(from,to,bends);
+        if(path.slice(1).some((p,i)=>obstacles.some(o=>intersects(path[i],p,o))))continue;
+        const length=path.slice(1).reduce((sum,p,i)=>sum+Math.abs(p.x-path[i].x)+Math.abs(p.y-path[i].y),0);
+        if(length<shortest){best=bends;shortest=length;}
+    }
+    return best;
+}
+const api = {proposeBends,placeOnPlate,audit,poleCount,key,validate,terminalPosition,route,phases,validGroup};
 if (typeof module !== 'undefined') module.exports = api;
 root.PDGConnections = api;
 })(globalThis);
