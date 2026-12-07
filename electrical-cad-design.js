@@ -39,5 +39,14 @@ checkButton.onclick=()=>{
  box.append(findings,note);
  document.querySelector('.layout>aside:last-child').prepend(box);
 };
+const workbenchStyle=document.createElement('style');
+workbenchStyle.textContent=`
+@media(min-width:1050px){
+  body.cad-schematic-view .layout{grid-template-columns:clamp(210px,17vw,310px) minmax(0,1fr) clamp(220px,18vw,315px)}
+  body.cad-schematic-view .canvas{padding:0;min-height:60vh}
+  body.cad-schematic-view #drawing{box-shadow:none}
+}
+`;
+document.head.append(workbenchStyle);
 const bar=document.createElement('div');bar.className='cad-statusbar';bar.textContent='PDG Electric CAD · монтаж и тоководещи шини · JSON / SVG / CSV · Enter: завърши шина · Escape: откажи';document.body.append(bar);
 })();
