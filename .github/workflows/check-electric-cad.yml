@@ -1,0 +1,21 @@
+name: Check Electric CAD
+on:
+  pull_request:
+    paths:
+      - 'electrical-*'
+      - 'api/electric-board.php'
+      - '.github/workflows/check-electric-cad.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          php -l electrical-cad.php
+          php -l api/electric-board.php
+          for script in electrical-{board,qr,catalog,connections,cad-design,quote}.js; do
+            node --check "$script" || exit 1
+          done
