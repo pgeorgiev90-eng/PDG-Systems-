@@ -1,0 +1,111 @@
+name: Publish PDG Electric CAD
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-electric-cad.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pdg-production-deploy
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate CAD files
+        run: |
+          php -l electrical-cad.php
+          php -l api/electric-board.php
+          for script in cad-account-projects.js electrical-{board,busbar,cad-design,catalog,connections,dwg-data,dwg-import,dwg-worker,qr,quote}.js; do
+            node --input-type=module --check < "$script" || exit 1
+          done
+      - name: Publish CAD files and verify public responses
+        env:
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        shell: python
+        run: |
+          import ftplib, io, os, ssl, time, urllib.error, urllib.request
+          from pathlib import Path
+
+          paths = (
+              'electrical-connections.js', 'electrical-busbar.js', 'electrical-cad-design.js',
+              'electrical-catalog.js', 'electrical-dwg-data.js', 'electrical-dwg-worker.js',
+              'electrical-dwg-import.js', 'electrical-quote.js', 'electrical-qr.js',
+              'electrical-board.js', 'api/electric-board.php', 'cad-account-projects.js',
+              'electrical-cad.php',
+          )
+          new_paths = {'electrical-qr.js', 'electrical-board.js', 'api/electric-board.php'}
+          root = 'https://pdgsystems.bg/'
+          suffix = '.pdg-cad-' + os.environ['GITHUB_SHA'][:12]
+
+          def read_ftp(ftp, path):
+              result = io.BytesIO()
+              ftp.retrbinary('RETR ' + path, result.write)
+              return result.getvalue()
+
+          def replace(ftp, path, data):
+              draft = path + suffix
+              ftp.storbinary('STOR ' + draft, io.BytesIO(data))
+              if read_ftp(ftp, draft) != data:
+                  raise RuntimeError('Staged content differs: ' + path)
+              ftp.rename(draft, path)
+
+          def read_http(path):
+              req = urllib.request.Request(root + path, headers={
+                  'Cache-Control': 'no-cache', 'User-Agent': 'PDG-CAD-Deploy/1.0',
+              })
+              with urllib.request.urlopen(req, timeout=20) as response:
+                  return response.read()
+
+          with ftplib.FTP_TLS(context=ssl.create_default_context(), timeout=45) as ftp:
+              ftp.connect(os.environ['FTP_HOST'], 21)
+              ftp.login(os.environ['FTP_USER'], os.environ['FTP_PASSWORD'])
+              ftp.prot_p()
+              ftp.cwd('/')
+              originals = {}
+              changed = []
+              for path in paths:
+                  try:
+                      originals[path] = read_ftp(ftp, path)
+                  except ftplib.error_perm as error:
+                      if path not in new_paths or not str(error).startswith('550'):
+                          raise
+                      originals[path] = None
+              try:
+                  for path in paths:
+                      data = Path(path).read_bytes()
+                      if originals[path] != data:
+                          replace(ftp, path, data)
+                          changed.append(path)
+                  for attempt in range(4):
+                      try:
+                          stamp = str(time.time_ns())
+                          for path in (p for p in paths if p.endswith('.js')):
+                              if read_http(path + '?deploy=' + stamp) != Path(path).read_bytes():
+                                  raise RuntimeError('Public file differs: ' + path)
+                          read_http('auth.html?deploy=' + stamp)
+                          try:
+                              read_http('api/electric-board.php?deploy=' + stamp)
+                          except urllib.error.HTTPError as error:
+                              if error.code != 404 or 'Проверка на табло' not in error.read().decode():
+                                  raise
+                          else:
+                              raise RuntimeError('Board registry served a nonexistent record')
+                      except Exception:
+                          if attempt == 3:
+                              raise
+                          time.sleep(3)
+                      else:
+                          break
+              except Exception:
+                  for path in reversed(changed):
+                      if originals[path] is None:
+                          ftp.delete(path)
+                      else:
+                          replace(ftp, path, originals[path])
+                  raise
