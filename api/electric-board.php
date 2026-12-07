@@ -18,6 +18,16 @@ function electric_board_registry(PDO $db): void {
         FOREIGN KEY(project_id) REFERENCES pdg_cad_projects(id) ON DELETE CASCADE
     ) ENGINE=InnoDB");
 }
+function electric_board_links(PDO $db): void {
+    $db->exec("CREATE TABLE IF NOT EXISTS pdg_electric_solar_links (
+        solar_id BIGINT UNSIGNED NOT NULL,
+        electric_id BIGINT UNSIGNED NOT NULL,
+        revision INT UNSIGNED NOT NULL,
+        PRIMARY KEY(solar_id,electric_id),
+        FOREIGN KEY(solar_id) REFERENCES pdg_cad_projects(id) ON DELETE CASCADE,
+        FOREIGN KEY(electric_id,revision) REFERENCES pdg_electric_board_registry(project_id,revision) ON DELETE CASCADE
+    ) ENGINE=InnoDB");
+}
 function electric_board_public(): void {
     header('Content-Type: text/html; charset=utf-8');
     header('Cache-Control: no-store');
@@ -50,6 +60,26 @@ function electric_board_public(): void {
 }
 
 try {
+    if($_SERVER['REQUEST_METHOD']==='GET'&&isset($_GET['solar'])){
+        [$db,$user]=pdg_account_session(false);
+        $solar=filter_input(INPUT_GET,'solar',FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+        $p=$solar?pdg_my_project_owned($db,$user,$solar):null;
+        if(!$p||$p['editor']!=='solar')pdg_answer(404,['error'=>'not_found']);
+        electric_board_registry($db);
+        electric_board_links($db);
+        $q=$db->prepare("SELECT l.electric_id,l.revision,v.project_name,m.revision AS current_revision
+            FROM pdg_electric_solar_links l
+            JOIN pdg_cad_projects p ON p.id=l.electric_id AND p.user_id=?
+            JOIN pdg_cad_project_meta m ON m.project_id=p.id AND m.customer_deleted=0
+            JOIN pdg_cad_project_versions v ON v.project_id=l.electric_id AND v.revision=l.revision
+            WHERE l.solar_id=? ORDER BY l.electric_id");
+        $q->execute([$user,$solar]);
+        pdg_answer(200,['boards'=>array_map(static fn(array $r):array=>[
+            'id'=>(int)$r['electric_id'],'number'=>electric_board_number((int)$r['electric_id']),
+            'name'=>$r['project_name'],'revision'=>(int)$r['revision'],
+            'newer'=>(int)$r['current_revision']>(int)$r['revision']
+        ],$q->fetchAll())]);
+    }
     if($_SERVER['REQUEST_METHOD']==='GET'){electric_board_public();exit;}
     if($_SERVER['REQUEST_METHOD']!=='POST')pdg_answer(405,['error'=>'method_not_allowed']);
     [$db,$user]=pdg_account_session(false);
@@ -58,6 +88,26 @@ try {
     $revision=filter_var($input['revision']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
     if(!$id||!$revision)pdg_answer(422,['error'=>'invalid_project']);
     electric_board_registry($db);
+    if(($input['action']??'')==='attach'){
+        $solar=filter_var($input['solar']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+        if(!$solar||$solar===$id)pdg_answer(422,['error'=>'invalid_project']);
+        electric_board_links($db);
+        $db->beginTransaction();
+        $electric=pdg_my_project_owned($db,$user,$id,true);
+        $target=pdg_my_project_owned($db,$user,$solar,true);
+        if(!$electric||$electric['editor']!=='electric'||$electric['archived']||
+            !$target||$target['editor']!=='solar'||$target['archived']){
+            $db->rollBack();pdg_answer(404,['error'=>'not_found']);
+        }
+        $q=$db->prepare('SELECT 1 FROM pdg_electric_board_registry WHERE project_id=? AND revision=?');
+        $q->execute([$id,$revision]);
+        if(!$q->fetchColumn()){$db->rollBack();pdg_answer(409,['error'=>'revision_not_registered']);}
+        $q=$db->prepare('INSERT INTO pdg_electric_solar_links(solar_id,electric_id,revision) VALUES(?,?,?)
+            ON DUPLICATE KEY UPDATE revision=VALUES(revision)');
+        $q->execute([$solar,$id,$revision]);
+        $db->commit();
+        pdg_answer(200,['number'=>electric_board_number($id),'revision'=>$revision]);
+    }
     $db->beginTransaction();
     $project=pdg_my_project_owned($db,$user,$id,true);
     if(!$project||$project['editor']!=='electric'||$project['archived']){ $db->rollBack();pdg_answer(404,['error'=>'not_found']); }
