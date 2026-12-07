@@ -6,6 +6,7 @@ const phases = Object.freeze({
     L1:{label:'L1 · жълт',color:'#e0a500'},
     L2:{label:'L2 · зелен',color:'#248440'},
     L3:{label:'L3 · червен',color:'#d63036'},
+    COM:{label:'Комутация · черен',color:'#151515'},
     N:{label:'N · син',color:'#087dc2'},
     PE:{label:'PE · жълто-зелен',color:'#f2c321',stripe:'#237b3d'}
 });
@@ -67,7 +68,25 @@ function validGroup(positions, fixed, width, height) {
     return positions.every((p,i)=>p.x>=0 && p.y>=0 && p.x+p.width<=width && p.y+p.height<=height &&
         !fixed.some(q=>overlaps(p,q)) && !positions.slice(0,i).some(q=>overlaps(p,q)));
 }
-const api = {poleCount,key,validate,terminalPosition,route,phases,validGroup};
+function audit(items, connections) {
+    try {
+        validate(items, connections);
+    } catch (error) {
+        return {errors:[error.message], pending:[]};
+    }
+    const pending = [];
+    if (!connections.length) pending.push('Няма въведени връзки за проверка.');
+    const devices = items.filter(item => item.type !== 'BLANK');
+    const connected = new Set(connections.flatMap(link => [link.from.device, link.to.device]));
+    for (const [index,item] of devices.entries()) {
+        const name = item.sku || item.name || 'Апарат ' + (index + 1);
+        if (!connected.has(item.connectionId)) pending.push(name + ': няма записани връзки.');
+        if (item.sku && ![item.widthMm,item.heightMm,item.depthMm].every(value=>Number.isFinite(value)&&value>0))
+            pending.push(name + ': липсват каталожни габарити.');
+    }
+    return {errors:[],pending};
+}
+const api = {audit,poleCount,key,validate,terminalPosition,route,phases,validGroup};
 if (typeof module !== 'undefined') module.exports = api;
 root.PDGConnections = api;
 })(globalThis);
