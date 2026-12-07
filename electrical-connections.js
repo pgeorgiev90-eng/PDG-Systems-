@@ -86,7 +86,28 @@ function audit(items, connections) {
     }
     return {errors:[],pending};
 }
-const api = {audit,poleCount,key,validate,terminalPosition,route,phases,validGroup};
+function placeOnPlate(devices, width, height, depth, gap) {
+    const placed = [];
+    let x = 0, y = 0, rowHeight = 0;
+    for (const device of devices) {
+        const {widthMm:w,heightMm:h,depthMm:d} = device;
+        if (![w,h,d].every(value=>Number.isFinite(value)&&value>0))
+            return {error:'Липсват каталожни габарити: '+(device.sku||device.name||'апарат')};
+        if (w>width||h>height||d>depth)
+            return {error:'Апаратът не се побира: '+(device.sku||device.name||'апарат')};
+        if (x+w>width) {
+            x=0;
+            y+=rowHeight+gap;
+            rowHeight=0;
+        }
+        if (y+h>height)return {error:'Недостатъчно място на монтажната плоча.'};
+        placed.push({...device,x,y});
+        x+=w+gap;
+        rowHeight=Math.max(rowHeight,h);
+    }
+    return {placed};
+}
+const api = {placeOnPlate,audit,poleCount,key,validate,terminalPosition,route,phases,validGroup};
 if (typeof module !== 'undefined') module.exports = api;
 root.PDGConnections = api;
 })(globalThis);
