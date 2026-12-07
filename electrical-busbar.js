@@ -52,6 +52,27 @@ function terminalName(end) {
     const index = items.findIndex(item => item.connectionId === end.device);
     return 'Q' + (index+1) + ' · ' + (end.side==='top'?'горна ':'долна ') + (end.pole+1);
 }
+button(toolbar,'Предложи трасета',()=>{
+    if(!connections.length)return status('Първо въведи връзките в схемата.');
+    if(bars.length)return status('Има начертани шини. Прегледай и въведи маршрутите ръчно.');
+    const terminals=new Map(terminalEntries().map(entry=>[W.key(entry.end),entry]));
+    const obstacles=items.filter(item=>item.type!=='BLANK').map(item=>({
+        ...position(item),width:widthOf(item),height:heightOf(item)
+    }));
+    let proposed=0,unresolved=0;
+    for(const connection of connections){
+        if(connection.bends.length)continue;
+        const from=terminals.get(W.key(connection.from)),to=terminals.get(W.key(connection.to));
+        const bends=from&&to&&W.proposeBends(from,to,obstacles,{x:usableW(),y:usableH()});
+        if(!bends){unresolved++;continue;}
+        connection.bends=bends;
+        proposed++;
+    }
+    setView('front');
+    if(proposed)window.dispatchEvent(new Event('pdg-cad-change'));
+    status('Предложени трасета: '+proposed+' · За ръчна проверка: '+unresolved+
+        '. Провери монтажните отстъпи, радиусите и каналите.');
+},'proposeWireRoutes');
 function stopWire() {
     wiring=false; wireStart=null; wireBends=[];
     $('drawConnection').setAttribute('aria-pressed','false');
