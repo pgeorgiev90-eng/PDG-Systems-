@@ -107,12 +107,16 @@ try {
         $authorization=$_SERVER['HTTP_AUTHORIZATION']??'';
         if($_SERVER['REQUEST_METHOD']!=='POST'||!str_starts_with($authorization,'Bearer ')||
             !hash_equals('c75eeba13cb8deb0f2b7c91557f67ddf3e48cae8cf62d3d95b74e33e6ae1f3a2',hash('sha256',substr($authorization,7))))pdg_answer(401,['error'=>'unauthorized']);
+        if(isset($_GET['erp_enroll'])) $erpPhase='database_config';
         $s=require dirname(__DIR__,2).'/pdg-shop-db.php';
+        if(isset($erpPhase)) $erpPhase='database_connect';
         $db=new PDO('mysql:host='.($s['host']??'localhost').';dbname='.$s['database'].';charset=utf8mb4',$s['username'],$s['password'],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
         if(isset($_GET['erp_enroll'])){
+            $erpPhase='request_body';
             $data=ops_input(256);
             $hash=$data['token_hash']??null;
             if(!is_string($hash)||!preg_match('/^[a-f0-9]{64}$/D',$hash)) pdg_answer(422,['error'=>'invalid_verifier']);
+            $erpPhase='save_verifier';
             $q=$db->prepare('INSERT INTO pdg_ops_snapshot(id,payload) VALUES(2,?) ON DUPLICATE KEY UPDATE payload=VALUES(payload)');
             $q->execute([json_encode(['erp_token_sha256'=>$hash],JSON_THROW_ON_ERROR)]);
             pdg_answer(200,['ok'=>true]);
@@ -195,5 +199,9 @@ try {
     pdg_answer(200,['state'=>$row?json_decode($row['payload'],true):null,'updated'=>$row?(int)$row['updated']:null,'queue'=>$queue]);
 } catch(Throwable $error) {
     if(isset($db)&&$db->inTransaction())$db->rollBack();
+    if(isset($erpPhase)){
+        $driverCode=$error instanceof PDOException ? (int)($error->errorInfo[1]??0) : 0;
+        pdg_answer(503,['error'=>'PDG Ops временно е недостъпен.','phase'=>$erpPhase,'db_code'=>$driverCode]);
+    }
     pdg_answer(503,['error'=>'PDG Ops временно е недостъпен.']);
 }
