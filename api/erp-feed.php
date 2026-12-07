@@ -4,13 +4,27 @@ header('Cache-Control: no-store');
 header('Content-Type: application/json; charset=utf-8');
 try {
     $config = require dirname(__DIR__,2).'/pdg-shop-db.php';
-    $token = $config['erp_read_token'] ?? '';
-    if (!is_string($token) || strlen($token)<32 ||
-        !hash_equals('Bearer '.$token, $_SERVER['HTTP_AUTHORIZATION'] ?? '')) {
+    $auth = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
+    if ($_SERVER['REQUEST_METHOD'] !== 'GET' || !str_starts_with($auth, 'Bearer ') ||
+        strlen($auth) < 39 || strlen($auth) > 263) {
         http_response_code(403); echo '{"error":"forbidden"}'; exit;
     }
     $db = new PDO('mysql:host='.($config['host']??'localhost').';dbname='.$config['database'].';charset=utf8mb4',
         $config['username'],$config['password'],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
+    $token = $config['erp_read_token'] ?? '';
+    $provided = substr($auth,7);
+    $allowed = is_string($token) && strlen($token)>=32 && hash_equals($token,$provided);
+    if (!$allowed && preg_match('/^[a-f0-9]{64}$/D',$provided)) {
+        try {
+            $saved = $db->query('SELECT token_hash FROM pdg_erp_connection WHERE id=1')->fetchColumn();
+            $allowed = is_string($saved) && hash_equals($saved, hash('sha256',$provided));
+        } catch (PDOException $error) {
+            if (($error->errorInfo[1]??null)!==1146) throw $error;
+        }
+    }
+    if (!$allowed) {
+        http_response_code(403); echo '{"error":"forbidden"}'; exit;
+    }
     $orders=$db->query("SELECT order_number AS ref,created_at AS created,status,total_cents AS cents FROM pdg_orders WHERE created_at>=NOW()-INTERVAL 90 DAY AND currency='EUR' ORDER BY created_at DESC")->fetchAll();
     $installations=[];$enquiries=[];
     foreach ([

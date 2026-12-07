@@ -103,12 +103,21 @@ function ops_input(int $limit): array {
 }
 
 try {
-    if(isset($_GET['sync']) || isset($_GET['claim_login'])){
+    if(isset($_GET['sync']) || isset($_GET['claim_login']) || isset($_GET['erp_enroll'])){
         $authorization=$_SERVER['HTTP_AUTHORIZATION']??'';
         if($_SERVER['REQUEST_METHOD']!=='POST'||!str_starts_with($authorization,'Bearer ')||
             !hash_equals('c75eeba13cb8deb0f2b7c91557f67ddf3e48cae8cf62d3d95b74e33e6ae1f3a2',hash('sha256',substr($authorization,7))))pdg_answer(401,['error'=>'unauthorized']);
         $s=require dirname(__DIR__,2).'/pdg-shop-db.php';
         $db=new PDO('mysql:host='.($s['host']??'localhost').';dbname='.$s['database'].';charset=utf8mb4',$s['username'],$s['password'],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
+        if(isset($_GET['erp_enroll'])){
+            $data=ops_input(256);
+            $hash=$data['token_hash']??null;
+            if(!is_string($hash)||!preg_match('/^[a-f0-9]{64}$/D',$hash)) pdg_answer(422,['error'=>'invalid_verifier']);
+            $db->exec("CREATE TABLE IF NOT EXISTS pdg_erp_connection (id TINYINT PRIMARY KEY, token_hash CHAR(64) NOT NULL) ENGINE=InnoDB");
+            $q=$db->prepare('INSERT INTO pdg_erp_connection(id,token_hash) VALUES(1,?) ON DUPLICATE KEY UPDATE token_hash=VALUES(token_hash)');
+            $q->execute([$hash]);
+            pdg_answer(200,['ok'=>true]);
+        }
         if(isset($_GET['claim_login'])){
             ops_login_table($db);
             $body=ops_input(1024);
