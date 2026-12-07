@@ -6,6 +6,7 @@ const phases = Object.freeze({
     L1:{label:'L1 · жълт',color:'#e0a500'},
     L2:{label:'L2 · зелен',color:'#248440'},
     L3:{label:'L3 · червен',color:'#d63036'},
+    COM:{label:'Комутация · черен',color:'#151515'},
     N:{label:'N · син',color:'#087dc2'},
     PE:{label:'PE · жълто-зелен',color:'#f2c321',stripe:'#237b3d'}
 });
@@ -67,7 +68,72 @@ function validGroup(positions, fixed, width, height) {
     return positions.every((p,i)=>p.x>=0 && p.y>=0 && p.x+p.width<=width && p.y+p.height<=height &&
         !fixed.some(q=>overlaps(p,q)) && !positions.slice(0,i).some(q=>overlaps(p,q)));
 }
-const api = {poleCount,key,validate,terminalPosition,route,phases,validGroup};
+function audit(items, connections) {
+    try {
+        validate(items, connections);
+    } catch (error) {
+        return {errors:[error.message], pending:[]};
+    }
+    const pending = [];
+    if (!connections.length) pending.push('Няма въведени връзки за проверка.');
+    const devices = items.filter(item => item.type !== 'BLANK');
+    const connected = new Set(connections.flatMap(link => [link.from.device, link.to.device]));
+    for (const [index,item] of devices.entries()) {
+        const name = item.sku || item.name || 'Апарат ' + (index + 1);
+        if (!connected.has(item.connectionId)) pending.push(name + ': няма записани връзки.');
+        if (item.sku && ![item.widthMm,item.heightMm,item.depthMm].every(value=>Number.isFinite(value)&&value>0))
+            pending.push(name + ': липсват каталожни габарити.');
+    }
+    return {errors:[],pending};
+}
+function placeOnPlate(devices, width, height, depth, gap) {
+    const placed = [];
+    let x = 0, y = 0, rowHeight = 0;
+    for (const device of devices) {
+        const {widthMm:w,heightMm:h,depthMm:d} = device;
+        if (![w,h,d].every(value=>Number.isFinite(value)&&value>0))
+            return {error:'Липсват каталожни габарити: '+(device.sku||device.name||'апарат')};
+        if (w>width||h>height||d>depth)
+            return {error:'Апаратът не се побира: '+(device.sku||device.name||'апарат')};
+        if (x+w>width) {
+            x=0;
+            y+=rowHeight+gap;
+            rowHeight=0;
+        }
+        if (y+h>height)return {error:'Недостатъчно място на монтажната плоча.'};
+        placed.push({...device,x,y});
+        x+=w+gap;
+        rowHeight=Math.max(rowHeight,h);
+    }
+    return {placed};
+}
+function proposeBends(from,to,obstacles,bounds){
+    const {x:width,y:height}=bounds;
+    const inside=p=>p.x>=0&&p.x<=width&&p.y>=0&&p.y<=height;
+    const intersects=(a,b,r)=>a.x===b.x
+        ?a.x>r.x&&a.x<r.x+r.width&&Math.min(a.y,b.y)<r.y+r.height&&Math.max(a.y,b.y)>r.y
+        :a.y>r.y&&a.y<r.y+r.height&&Math.min(a.x,b.x)<r.x+r.width&&Math.max(a.x,b.x)>r.x;
+    const lead=p=>({x:p.x,y:p.y+(p.end.side==='top'?-5:5)});
+    const start=lead(from),end=lead(to);
+    if(!inside(start)||!inside(end))return null;
+    const xs=[start.x,end.x,0,width],ys=[start.y,end.y,0,height];
+    for(const o of obstacles){
+        xs.push(o.x-5,o.x+o.width+5);
+        ys.push(o.y-5,o.y+o.height+5);
+    }
+    const candidates=[...new Set(xs)].map(x=>[start,{x,y:start.y},{x,y:end.y},end])
+        .concat([...new Set(ys)].map(y=>[start,{x:start.x,y},{x:end.x,y},end]));
+    let best=null,shortest=Infinity;
+    for(const bends of candidates){
+        if(!bends.every(inside))continue;
+        const path=route(from,to,bends);
+        if(path.slice(1).some((p,i)=>obstacles.some(o=>intersects(path[i],p,o))))continue;
+        const length=path.slice(1).reduce((sum,p,i)=>sum+Math.abs(p.x-path[i].x)+Math.abs(p.y-path[i].y),0);
+        if(length<shortest){best=bends;shortest=length;}
+    }
+    return best;
+}
+const api = {proposeBends,placeOnPlate,audit,poleCount,key,validate,terminalPosition,route,phases,validGroup};
 if (typeof module !== 'undefined') module.exports = api;
 root.PDGConnections = api;
 })(globalThis);

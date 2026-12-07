@@ -52,6 +52,27 @@ function terminalName(end) {
     const index = items.findIndex(item => item.connectionId === end.device);
     return 'Q' + (index+1) + ' · ' + (end.side==='top'?'горна ':'долна ') + (end.pole+1);
 }
+button(toolbar,'Предложи трасета',()=>{
+    if(!connections.length)return status('Първо въведи връзките в схемата.');
+    if(bars.length)return status('Има начертани шини. Прегледай и въведи маршрутите ръчно.');
+    const terminals=new Map(terminalEntries().map(entry=>[W.key(entry.end),entry]));
+    const obstacles=items.filter(item=>item.type!=='BLANK').map(item=>({
+        ...position(item),width:widthOf(item),height:heightOf(item)
+    }));
+    let proposed=0,unresolved=0;
+    for(const connection of connections){
+        if(connection.bends.length)continue;
+        const from=terminals.get(W.key(connection.from)),to=terminals.get(W.key(connection.to));
+        const bends=from&&to&&W.proposeBends(from,to,obstacles,{x:usableW(),y:usableH()});
+        if(!bends){unresolved++;continue;}
+        connection.bends=bends;
+        proposed++;
+    }
+    setView('front');
+    if(proposed)window.dispatchEvent(new Event('pdg-cad-change'));
+    status('Предложени трасета: '+proposed+' · За ръчна проверка: '+unresolved+
+        '. Провери монтажните отстъпи, радиусите и каналите.');
+},'proposeWireRoutes');
 function stopWire() {
     wiring=false; wireStart=null; wireBends=[];
     $('drawConnection').setAttribute('aria-pressed','false');
@@ -301,7 +322,16 @@ $('save').onclick=()=>{try{C.validate(data());download('pdg-electric-cad.json',d
 function restoreAccountProject(value){const d=C.validate(value);rows=d.rows;modules=d.modules;items=d.items;bars=d.busbars;connections=d.connections||[];mode=d.mode;cabinet=d.cabinet||{sku:'',widthMm:600,heightMm:800,depthMm:260};window.PDGQuote?.load(d.quote);$('boardMode').value=mode;$('project').value=String(d.project||'Електрическо табло');$('rows').value=rows;$('modules').value=modules;active=-1;selected=-1;setView('front');showSelection();status('Проектът е отворен успешно.')}
 $('load').onchange=async e=>{try{const f=e.target.files[0];if(!f)return;if(f.size>1048576)throw Error('Файлът е над 1 MB.');restoreAccountProject(JSON.parse(await f.text()))}catch(err){status('Грешка при отваряне: '+err.message)}finally{e.target.value=''}};
 const previousBoard=$('newBoard').onclick;$('newBoard').onclick=()=>{if(mode==='din'&&Number($('modules').value)*18>usableW())return status('Избери по-широк корпус.');previousBoard()};
-$('autoArrange').onclick=()=>{if(bars.length)return status('Автоматичното подреждане е блокирано при начертани шини. Премести апаратите и точките заедно ръчно.');let r=0,c=0;const arranged=[];for(const source of items){if(c+source.width>modules){r++;c=0}if(r>=rows)return status('Недостатъчно място — проектът е запазен без промени.');const it={...source,row:r,col:c};delete it.x;delete it.y;arranged.push(it);c+=source.width}items=arranged;selected=-1;active=-1;redraw();showSelection();status('Апаратите са подредени по DIN редове.');};
+$('autoArrange').onclick=()=>{if(bars.length)return status('Автоматичното подреждане е блокирано при начертани шини. Премести апаратите и точките заедно ръчно.');if(mode==='free'){
+    const result=W.placeOnPlate(items,usableW(),usableH(),cabinet.depthMm,10);
+    if(result.error)return status(result.error);
+    items=result.placed;
+    selected=-1;
+    active=-1;
+    redraw();
+    showSelection();
+    return status('Предложена подредба на плоча · провери монтажните отстъпи и трасетата.');
+}let r=0,c=0;const arranged=[];for(const source of items){if(c+source.width>modules){r++;c=0}if(r>=rows)return status('Недостатъчно място — проектът е запазен без промени.');const it={...source,row:r,col:c};delete it.x;delete it.y;arranged.push(it);c+=source.width}items=arranged;selected=-1;active=-1;redraw();showSelection();status('Апаратите са подредени по DIN редове.');};
 document.addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if(e.key==='Escape'){stopWire();cancel();}if(e.key==='Enter'&&editing)finish()});
 document.querySelectorAll('[data-type]').forEach(b=>b.addEventListener('click',()=>{stopWire();placing=true;redraw()}));window.PDGCad={arm(value=true){stopWire();placing=value;redraw()},project:data,restore:restoreAccountProject,cabinet:()=>({...cabinet}),chooseCabinet(p){if(!p||p.widthMm<200||p.heightMm<200||p.depthMm<50)return false;const nr=Number(p.specifications?.['Редове'])||rows,nm=Number(p.specifications?.['Брой модули на ред'])||modules,w=p.widthMm-Math.min(96,p.widthMm*.16),h=p.heightMm-125;if(mode==='din'&&(nm*18>w||items.some(it=>it.row>=nr||it.col+it.width>nm||heightOf(it)>Math.max(95,(p.heightMm-180)/nr)))||items.some(it=>{const pos=position(it);return it.depthMm>p.depthMm||(mode==='free'&&(pos.x+widthOf(it)>w||pos.y+heightOf(it)>h))})||bars.some(b=>b.points.some(q=>q.x>w||q.y>h||q.z>p.depthMm)))return status('Елементите не се побират в този корпус.'),false;cabinet={sku:p.sku,widthMm:p.widthMm,heightMm:p.heightMm,depthMm:p.depthMm};if(mode==='din'&&[12,18,24,36].includes(nm)&&nr>=1&&nr<=8){rows=nr;modules=nm;$('rows').value=rows;$('modules').value=modules}redraw();status('Избран корпус '+p.sku);return true}};$('drawing').setAttribute('tabindex','0');document.title='PDG Electric CAD | PDG Systems';document.querySelector('header b').textContent='PDG Electric CAD';redraw();
 })();

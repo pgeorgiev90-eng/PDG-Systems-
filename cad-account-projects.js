@@ -72,3 +72,44 @@ else message('Запази проекта, за да се появи в „Мо�
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(init,0),{once:true});
 else setTimeout(init,0);
 })();
+
+document.addEventListener('DOMContentLoaded',()=>{
+ const save=document.getElementById('save-account-project');
+ if(save?.dataset.editor!=='solar')return;
+ const control=document.createElement('button');
+ control.type='button';
+ control.textContent='Присъединени табла';
+ const dialog=document.createElement('dialog');
+ const title=document.createElement('h2');
+ title.textContent='Присъединени табла';
+ const list=document.createElement('ul');
+ list.setAttribute('aria-live','polite');
+ const close=document.createElement('button');
+ close.type='button';
+ close.textContent='Затвори';
+ close.onclick=()=>dialog.close();
+ dialog.append(title,list,close);
+ document.body.append(dialog);
+ save.after(control);
+ const show=text=>{
+  const row=document.createElement('li');
+  row.textContent=text;
+  list.append(row);
+ };
+ control.onclick=async()=>{
+  list.replaceChildren();
+  dialog.showModal();
+  const id=Number(new URL(location.href).searchParams.get('project'));
+  if(!Number.isSafeInteger(id)||id<1){show('Първо запази проекта в акаунта.');return;}
+  show('Зареждам…');
+  try{
+   const response=await fetch('api/electric-board.php?solar='+id,{cache:'no-store'});
+   if(!response.ok)throw Error();
+   const {boards}=await response.json();
+   list.replaceChildren();
+   if(!boards.length)show('Няма присъединени табла.');
+   for(const board of boards)show(board.number+' · '+board.name+' · Ревизия '+board.revision+
+     (board.newer?' · Има по-нова версия в Electric CAD':''));
+  }catch{list.replaceChildren();show('Таблата временно са недостъпни.');}
+ };
+});
