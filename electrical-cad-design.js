@@ -8,5 +8,36 @@ const settings=modeSelect.parentElement;settings.classList.add('cad-bar-controls
 left.querySelector('h3').textContent='▧ Каталог апаратура';right.querySelector('h3').textContent='⚙ Свойства';
 const toolbar=document.querySelector('.toolbar');toolbar.prepend($('drawBusbar'));$('drawBusbar').textContent='▰ Чертай шина';$('drawBusbar').classList.add('primary');const select=document.createElement('button');select.textContent='↖ Избор';select.onclick=()=>{PDGCad.arm(false);$('cancelBusbar').click();$('frontView').click()};toolbar.prepend(select);
 left.querySelectorAll('.palette button').forEach(b=>{const icon=document.createElement('span');icon.className='cad-device-thumb';icon.setAttribute('aria-hidden','true');b.prepend(icon);const plus=document.createElement('span');plus.className='cad-plus';plus.textContent='+';plus.setAttribute('aria-hidden','true');b.append(plus)});
+const checkButton=document.createElement('button');
+checkButton.type='button';
+checkButton.textContent='Провери схемата';
+toolbar.append(checkButton);
+checkButton.onclick=()=>{
+ const project=PDGCad.project();
+ const {errors,pending}=PDGConnections.audit(project.items,project.connections??[]);
+ const box=$('cadCheck')||document.createElement('section');
+ box.id='cadCheck';
+ box.setAttribute('aria-live','polite');
+ const title=document.createElement('strong');
+ title.textContent='Проверка на записаните връзки';
+ box.replaceChildren(title);
+ const findings=document.createElement('ul');
+ for(const [label,messages] of [['Грешка',errors],['За проверка',pending]]){
+  for(const message of messages){
+   const line=document.createElement('li');
+   line.textContent=label+': '+message;
+   findings.append(line);
+  }
+ }
+ if(!findings.children.length){
+  const line=document.createElement('li');
+  line.textContent='В записаните връзки няма структурни грешки.';
+  findings.append(line);
+ }
+ const note=document.createElement('p');
+ note.textContent='Селективност, оразмеряване и токове на късо съединение не са проверени.';
+ box.append(findings,note);
+ document.querySelector('.layout>aside:last-child').prepend(box);
+};
 const bar=document.createElement('div');bar.className='cad-statusbar';bar.textContent='PDG Electric CAD · монтаж и тоководещи шини · JSON / SVG / CSV · Enter: завърши шина · Escape: откажи';document.body.append(bar);
 })();
