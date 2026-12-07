@@ -40,6 +40,20 @@ input.addEventListener('change',async()=>{
         if (format==='dwg'&&!/^AC10\d\d$/.test(signature)) throw Error('Файлът няма разпознаваем DWG формат.');
         const data=await parse(await file.arrayBuffer(),format);
         await PDGElectricCatalog.ready;
+        const missing=new Set();
+        for(const row of data.rows){
+            if(row.candidates.some(code=>PDGElectricCatalog.find(code)))continue;
+            for(const code of row.codes){
+                if(missing.size===12)break;
+                missing.add(code);
+            }
+        }
+        if(missing.size){
+            result.textContent='Проверявам липсващите каталожни номера в Schrack…';
+            const numbers=[...missing];
+            for(let i=0;i<numbers.length;i+=3)
+                await Promise.all(numbers.slice(i,i+3).map(code=>PDGElectricCatalog.lookupExact(code)));
+        }
         const list=document.createElement('ul');
         let matched=0;
         for (const row of data.rows) {
