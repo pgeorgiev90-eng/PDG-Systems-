@@ -2,7 +2,7 @@ name: Publish PDG Ops admin integration
 on:
   push:
     branches: [main]
-    paths: ['admin-dashboard.html', 'api/admin-ops.php', 'api/order-installation.php', '.github/workflows/publish-ops-admin.yml']
+    paths: ['admin-dashboard.html', 'api/admin-ops.php', 'api/order-installation.php', 'api/erp-feed.php', '.github/workflows/publish-ops-admin.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,6 +19,7 @@ jobs:
         run: |
           php -l api/admin-ops.php
           php -l api/order-installation.php
+          php -l api/erp-feed.php
           php -l api/my-projects.php
           php -l api/my-projects-common.php
           php -l my-projects.php
@@ -40,7 +41,7 @@ jobs:
         run: |
           import ftplib, io, os, ssl, time, urllib.request, urllib.error
           from pathlib import Path
-          paths=('api/my-projects-common.php','api/my-projects.php','my-projects.js','customer-panel.js','my-projects.php','api/order-installation.php','api/admin-ops.php','admin-dashboard.html')
+          paths=('api/my-projects-common.php','api/my-projects.php','my-projects.js','customer-panel.js','my-projects.php','api/order-installation.php','api/admin-ops.php','api/erp-feed.php','admin-dashboard.html')
           suffix='.pdg-ops-'+os.environ['GITHUB_SHA'][:12]
           root='https://pdgsystems.bg/'
           def fetch(ftp,path):
@@ -62,7 +63,7 @@ jobs:
                   try:
                       backup[path]=fetch(ftp,path)
                   except ftplib.error_perm as exc:
-                      if path not in ('api/admin-ops.php','api/order-installation.php') or not str(exc).startswith('550'): raise
+                      if path not in ('api/admin-ops.php','api/order-installation.php','api/erp-feed.php') or not str(exc).startswith('550'): raise
                       backup[path]=None
               replaced=[]
               try:
