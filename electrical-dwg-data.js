@@ -26,3 +26,42 @@ export function equipmentFromDwg(database) {
     }
     return {blocks, rows:[...rows.values()], shown:[...rows.values()].reduce((sum,row)=>sum+row.count,0)};
 }
+
+export function equipmentFromAsciiDxf(text) {
+    const lines=text.replace(/^\uFEFF/,'').split(/\r?\n/);
+    let section='',entity=null,parent=null,sawEntities=false;
+    const inserts=[];
+    const values=code=>entity.groups.find(group=>group[0]===code)?.[1];
+    function flush(){
+        if(!entity)return;
+        if(entity.type==='SECTION'){
+            section=values(2)||'';
+            if(section==='ENTITIES')sawEntities=true;
+        }else if(entity.type==='ENDSEC'){
+            section='';
+            parent=null;
+        }else if(section==='ENTITIES'&&entity.type==='INSERT'){
+            const paper=values(67)==='1'||/^(?!model$).+/i.test(values(410)||'');
+            parent=paper?null:{type:'INSERT',name:values(2),attribs:[]};
+            if(parent)inserts.push(parent);
+        }else if(section==='ENTITIES'&&entity.type==='ATTRIB'&&parent){
+            parent.attribs.push({tag:values(2),text:{text:values(1)}});
+        }else{
+            parent=null;
+        }
+    }
+    for(let i=0;i+1<lines.length;i+=2){
+        const code=lines[i].trim(),value=lines[i+1].trim();
+        if(!/^\d+$/.test(code))throw Error('Файлът не е поддържан текстов DXF.');
+        const group=Number(code);
+        if(group===0){
+            flush();
+            entity={type:value.toUpperCase(),groups:[]};
+        }else if(entity&&[1,2,67,410].includes(group)){
+            entity.groups.push([group,value]);
+        }
+    }
+    flush();
+    if(!sawEntities)throw Error('В DXF липсва секция ENTITIES.');
+    return equipmentFromDwg({entities:inserts});
+}
