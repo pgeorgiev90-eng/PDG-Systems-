@@ -4,6 +4,25 @@ let requestToken=null,submitted=false;const dialog=document.createElement('dialo
 document.body.append(dialog);const open=document.createElement('button');open.textContent='▣ Прогнозна оферта';open.id='openQuote';open.className='primary';document.querySelector('.toolbar').append(open);
 const money=n=>new Intl.NumberFormat('bg-BG',{style:'currency',currency:'EUR'}).format(n);
 function quote(){const p=PDGCad.project(),group=new Map(),lookup=s=>PDGElectricCatalog.find(s);const add=(sku,name,count=1)=>{const prod=lookup(sku),k=prod?.sku||sku||'unknown:'+name;const row=group.get(k)||{sku:prod?.sku||'',name:prod?.name||name,unit:'бр.',quantity:0,unitPrice:prod?.unitPrice??null};row.quantity+=count;group.set(k,row)};add(p.cabinet.sku,'Корпус — избери артикул');p.items.forEach(it=>{if(it.type!=='BLANK')add(it.sku,it.name)});const lines=[...group.values()];for(const [i,b]of p.busbars.entries())lines.push({sku:'',name:`Шина ${i+1} · ${b.width} × ${b.thickness} mm`,quantity:Math.round(PDGBusbar.length(b)*1000)/1e6,unit:'m',unitPrice:PDGElectricCatalog.rate(b.width,b.thickness)});return {project:p,parts:[...group.values()].filter(r=>r.sku).map(({sku,quantity})=>({sku,quantity})),unmapped:[...group.values()].some(r=>!r.sku),calc:PDGQuoteCore.calculate(lines,20,0)}}
+const liveCost=document.createElement('output');
+liveCost.setAttribute('aria-live','polite');
+liveCost.className='hint';
+open.after(liveCost);
+function refreshCost(){
+ const {calc}=quote();
+ const next=calc.complete?'Материали с ДДС: '+money(calc.total):
+   'Непълна цена · '+calc.missing+' позиции без цена';
+ if(liveCost.textContent!==next)liveCost.textContent=next;
+}
+let pending=false;
+function scheduleCost(){
+ if(pending)return;
+ pending=true;
+ requestAnimationFrame(()=>{pending=false;refreshCost()});
+}
+new MutationObserver(scheduleCost).observe($('drawing'),{childList:true});
+document.addEventListener('pdg-electric-catalog-ready',scheduleCost);
+scheduleCost();
 function render(){const {calc,project,unmapped}=quote();$('quoteProject').textContent=project.project;$('quoteRows').replaceChildren();for(const row of calc.rows){const tr=document.createElement('tr');tr.classList.toggle('quote-incomplete',row.unitPrice===null);for(const value of [row.sku||'—',row.name,(row.unit==='m'?row.quantity.toFixed(3).replace('.',','):row.quantity)+' '+row.unit,row.unitPrice===null?'По запитване':money(row.unitPrice),row.amount===null?'—':money(row.amount)]){const td=document.createElement('td');td.textContent=value;tr.append(td)}$('quoteRows').append(tr)}const total=$('quoteTotals');total.replaceChildren();if(!PDGElectricCatalog.shopOnline()){const notice=document.createElement('p');notice.textContent='Магазинът е недостъпен. Показаните цени са от CAD каталога.';total.append(notice);}for(const text of calc.rows.some(r=>r.amount!==null)?[`Материали без ДДС: ${money(calc.subtotal)}`,`ДДС: ${money(calc.tax)}`,`${calc.complete?'Общо за материали':'Известна сума за материали'} с ДДС: ${money(calc.total)}`]:['Материали: цена по запитване']){const p=document.createElement('p');p.textContent=text;total.append(p)}if(calc.missing){const missing=document.createElement('strong');missing.className='quote-missing';missing.textContent=`${calc.missing} позиции по запитване. Крайната цена на материалите предстои да се потвърди.`;total.append(missing)}$('sendEnquiry').disabled=submitted||unmapped||!PDGElectricCatalog.online();$('enquiryStatus').textContent=unmapped?'За запитване избери корпус и апаратура с каталожни номера.':PDGElectricCatalog.online()?'':'Запитванията са достъпни на публикувания сайт.'}
 open.onclick=async()=>{if(dialog.open)return;open.disabled=true;try{await PDGElectricCatalog.refreshPrices();}finally{open.disabled=false;}dialog.showModal();document.body.classList.add('quote-open');render()};$('closeQuote').onclick=()=>dialog.close();dialog.onclose=()=>document.body.classList.remove('quote-open');$('quotePrint').onclick=()=>window.print();
 $('quoteCsv').onclick=()=>{const {calc,project}=quote();const rows=[['PDG Systems — прогнозна оферта само за материали'],['Проект',project.project],['Валута','EUR'],['Артикул','Материал','Количество','Единица','Ед. цена без ДДС','Стойност'],...calc.rows.map(r=>[r.sku,r.name,r.quantity,r.unit,r.unitPrice??'По запитване',r.amount??'По запитване']),['Материали без ДДС',calc.subtotal],['ДДС',calc.tax],['Известна сума за материали с ДДС',calc.total],['Позиции без цена',calc.missing]];const escape=v=>'"'+String(v).replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"';const url=URL.createObjectURL(new Blob(['\uFEFF'+rows.map(r=>r.map(escape).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='pdg-materials-estimate.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
