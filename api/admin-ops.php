@@ -113,9 +113,8 @@ try {
             $data=ops_input(256);
             $hash=$data['token_hash']??null;
             if(!is_string($hash)||!preg_match('/^[a-f0-9]{64}$/D',$hash)) pdg_answer(422,['error'=>'invalid_verifier']);
-            $db->exec("CREATE TABLE IF NOT EXISTS pdg_erp_connection (id TINYINT PRIMARY KEY, token_hash CHAR(64) NOT NULL) ENGINE=InnoDB");
-            $q=$db->prepare('INSERT INTO pdg_erp_connection(id,token_hash) VALUES(1,?) ON DUPLICATE KEY UPDATE token_hash=VALUES(token_hash)');
-            $q->execute([$hash]);
+            $q=$db->prepare('INSERT INTO pdg_ops_snapshot(id,payload) VALUES(2,?) ON DUPLICATE KEY UPDATE payload=VALUES(payload)');
+            $q->execute([json_encode(['erp_token_sha256'=>$hash],JSON_THROW_ON_ERROR)]);
             pdg_answer(200,['ok'=>true]);
         }
         if(isset($_GET['claim_login'])){

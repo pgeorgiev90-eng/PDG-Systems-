@@ -16,8 +16,10 @@ try {
     $allowed = is_string($token) && strlen($token)>=32 && hash_equals($token,$provided);
     if (!$allowed && preg_match('/^[a-f0-9]{64}$/D',$provided)) {
         try {
-            $saved = $db->query('SELECT token_hash FROM pdg_erp_connection WHERE id=1')->fetchColumn();
-            $allowed = is_string($saved) && hash_equals($saved, hash('sha256',$provided));
+            $saved = $db->query('SELECT payload FROM pdg_ops_snapshot WHERE id=2')->fetchColumn();
+            $configuration = is_string($saved) ? json_decode($saved,true) : null;
+            $verifier = $configuration['erp_token_sha256'] ?? null;
+            $allowed = is_string($verifier) && hash_equals($verifier, hash('sha256',$provided));
         } catch (PDOException $error) {
             if (($error->errorInfo[1]??null)!==1146) throw $error;
         }
