@@ -251,44 +251,77 @@ $('drawing').addEventListener('click',event=>{
     redraw();
 },true);
 function renderConnectionsSchematic() {
-    const svg=$('drawing');
+    const svg=$('drawing'), available=svg.parentElement.clientWidth;
+    const columns=Math.max(2,Math.min(6,Math.floor((available-36)/172)));
+    const width=Math.max(available-2,columns*172+36);
+    const height=Math.max(svg.parentElement.clientHeight-2,Math.ceil(items.length/columns)*160+90);
     svg.replaceChildren();
-    const blocks=items.map((item,index)=>({item,index,width:Math.max(112, W.poleCount(item)*24)}));
-    let x=44;
-    for(const block of blocks){block.x=x;x+=block.width+18;}
-    const width=Math.max(670,x+25),height=Math.max(350,228+connections.length*13);
-    svg.setAttribute('width',width);svg.setAttribute('height',height);svg.setAttribute('viewBox',`0 0 ${width} ${height}`);
+    svg.setAttribute('width',width);
+    svg.setAttribute('height',height);
+    svg.setAttribute('viewBox',`0 0 ${width} ${height}`);
+    const defs=node('defs');
+    const grid=node('pattern',{id:'pdgSchematicGrid',width:16,height:16,patternUnits:'userSpaceOnUse'},defs);
+    node('path',{d:'M16 0H0V16',fill:'none',stroke:'#e2eaf5','stroke-width':1},grid);
     node('rect',{x:0,y:0,width,height,fill:'#fff'});
-    txt(44,42,'Схема на въведените връзки',23);
-    txt(44,69,'Чертай връзка: избери начална и крайна клема. Г = горна · Д = долна.',13);
+    node('rect',{x:0,y:0,width,height,fill:'url(#pdgSchematicGrid)'});
     const ends=new Map();
-    for(const {item,index,x,width} of blocks){
-        const device=node('g',{'data-device':index});
-        node('rect',{x,y:99,width,height:64,rx:6,fill:'#edf4fa',stroke:'#7d9cb9'},device);
-        device.addEventListener('click',()=>{if(wiring)return;selected=index;active=-1;showSelection();});
-        txt(x+8,120,'Q'+(index+1)+' · '+item.type,13);
-        txt(x+8,142,(item.sku||item.rating||'').slice(0,16),11);
+    const spacing=(width-36)/columns;
+    const blocks=items.map((item,index)=>{
+        const x=18+(index%columns)*spacing+13,y=64+Math.floor(index/columns)*160,w=spacing-26;
         const poles=W.poleCount(item);
-        if(!poles) continue;
-        ['top','bottom'].forEach((side,group)=>{
-            for(let pole=0;pole<poles;pole++){
-                const px=x+width*(group*poles+pole+.5)/(poles*2);
-                ends.set(W.key({device:item.connectionId,side,pole}),px);
-                const end={device:item.connectionId,side,pole},chosen=wireStart&&W.key(wireStart)===W.key(end);
-                const terminal=node('circle',{cx:px,cy:164,r:6,fill:chosen?'#ffd166':'#185382','data-terminal':index+':'+side+':'+pole,tabindex:0,role:'button','aria-label':'Q'+(index+1)+' · '+(side==='top'?'горна ':'долна ')+(pole+1)});
-                terminal.addEventListener('keydown',e=>{if(wiring&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.stopPropagation();connect({index,end});}});
-                txt(px-5,183,(group?'Д':'Г')+(pole+1),8);
-            }
-        });
-    }
-    connections.forEach((connection,index)=>{
-        const from=ends.get(W.key(connection.from)),to=ends.get(W.key(connection.to)),y=210+index*13;
-        wireShape('path',{d:`M ${from} 164 V ${y} H ${to} V 164`},connection,2);
+        const terminals=[];
+        for(const side of ['top','bottom'])for(let pole=0;pole<poles;pole++){
+            const end={device:item.connectionId,side,pole};
+            const p={end,x:x+w*(pole+.5)/poles,y:side==='top'?y:y+64};
+            ends.set(W.key(end),p);
+            terminals.push(p);
+        }
+        return {item,index,x,y,w,terminals};
     });
-    if (!connections.length) txt(44,220,'Няма връзки. Натисни „Чертай връзка“ и избери две клеми.',13);
+    for(const connection of connections){
+        const from=ends.get(W.key(connection.from)),to=ends.get(W.key(connection.to));
+        if(!from||!to)continue;
+        const lead=p=>({x:p.x,y:p.y+(p.end.side==='top'?-14:14)});
+        const a=lead(from),b=lead(to),mid=(a.y+b.y)/2;
+        const points=[from,a,{x:a.x,y:mid},{x:b.x,y:mid},b,to];
+        wireShape('polyline',{points:points.map(p=>p.x+','+p.y).join(' ')},connection,2.4);
+    }
+    for(const {item,index,x,y,w,terminals} of blocks){
+        const device=node('g',{'data-device':index});
+        const isSelected=index===selected;
+        node('rect',{x,y,width:w,height:64,rx:6,fill:isSelected?'#eaf2ff':'#fff',
+            stroke:isSelected?'#1254ed':'#8197b3','stroke-width':isSelected?2.5:1.3},device);
+        device.addEventListener('click',()=>{if(wiring)return;selected=index;active=-1;redraw();showSelection();});
+        txt(x+10,y+25,'Q'+(index+1)+' · '+(item.catalogType||item.type),14,'#123055',device);
+        txt(x+10,y+47,(item.sku||item.rating||'').slice(0,20),12,'#405a78',device);
+        for(const p of terminals){
+            const {end}=p,chosen=wireStart&&W.key(wireStart)===W.key(end);
+            const label='Q'+(index+1)+' · '+(end.side==='top'?'Г':'Д')+(end.pole+1);
+            const terminal=node('circle',{cx:p.x,cy:p.y,r:5.5,fill:chosen?'#f4b635':'#fff',
+                stroke:'#1254ed','stroke-width':2,'data-terminal':index+':'+end.side+':'+end.pole,
+                tabindex:0,role:'button','aria-label':label});
+            node('title',{},terminal).textContent=label;
+            terminal.addEventListener('keydown',e=>{if(wiring&&(e.key==='Enter'||e.key===' ')){
+                e.preventDefault();e.stopPropagation();connect({index,end});
+            }});
+        }
+    }
+    const preview=wireStart&&ends.get(W.key(wireStart));
+    if(preview)node('path',{'data-wire-preview':'1','data-x':preview.x,'data-y':preview.y,
+        fill:'none',stroke:'#1254ed','stroke-width':2,'stroke-dasharray':'5 3','pointer-events':'none'});
+    if(!items.length)txt(32,42,'Избери апарат от каталога, за да започнеш.',16);
     $('bom').textContent=items.map(it=>[it.sku,it.name,it.rating].filter(Boolean).join(' · ')).join(' | ');
     $('summary').textContent='Апарати: '+items.length+' · връзки: '+connections.length;
 }
+$('drawing').addEventListener('pointermove',event=>{
+    if(view!=='schematic'||!wireStart)return;
+    const svg=$('drawing'),preview=svg.querySelector('[data-wire-preview]'),matrix=svg.getScreenCTM();
+    if(!preview||!matrix)return;
+    const terminal=event.target.closest('[data-terminal]');
+    const p=terminal?{x:Number(terminal.getAttribute('cx')),y:Number(terminal.getAttribute('cy'))}:
+        new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix.inverse());
+    preview.setAttribute('d',`M ${preview.dataset.x} ${preview.dataset.y} V ${p.y} H ${p.x}`);
+});
 redraw=function(){
     for (const item of marked) if (!items.includes(item)) marked.delete(item);
     topAlign.disabled=leftAlign.disabled=marked.size<2||view!=='front';
@@ -304,7 +337,7 @@ redraw=function(){
     state.textContent=JSON.stringify(bars);
     window.dispatchEvent(new Event('pdg-cad-change'));
 };
-setView=function(v){stopWire();marking=false;groupButton.setAttribute('aria-pressed','false');view=v;draft=null;editing=false;moving=null;for(const [id,value] of [['frontView','front'],['singleLine','schematic'],['sideView','side'],['threeView','3d']])$(id).classList.toggle('primary',v===value);redraw();status(v==='front'?'Монтажен изглед.':v==='schematic'?'Еднолинейна схема — свързвай клеми с „Чертай връзка“.':'Изглед за преглед. За редакция избери монтажния изглед.')};
+setView=function(v){stopWire();marking=false;groupButton.setAttribute('aria-pressed','false');view=v;document.body.classList.toggle('cad-schematic-view',v==='schematic');draft=null;editing=false;moving=null;for(const [id,value] of [['frontView','front'],['singleLine','schematic'],['sideView','side'],['threeView','3d']])$(id).classList.toggle('primary',v===value);redraw();status(v==='front'?'Монтажен изглед.':v==='schematic'?'Еднолинейна схема — свързвай клеми с „Чертай връзка“.':'Изглед за преглед. За редакция избери монтажния изглед.')};
 showSelection=function(){if(active<0||!bars[active]){oldSelection();return}const b=bars[active],el=$('selection');el.replaceChildren();const title=document.createElement('b');title.textContent='Шина '+(active+1)+' · '+Math.round(C.length(b))+' mm';el.append(title);for(const [key,label,min,max]of [['width','Ширина (mm)',2,100],['thickness','Дебелина (mm)',1,20]])field(el,label,'number',b[key],v=>{const n=Number(v);if(n>=min&&n<=max){b[key]=n;redraw()}else showSelection()},{min,max});field(el,'Цвят','color',b.color,v=>{b.color=v;redraw()});const sel=document.createElement('select');b.points.forEach((p,i)=>{const o=document.createElement('option');o.value=i;o.textContent='Точка '+(i+1);sel.append(o)});vertex=Math.max(0,Math.min(vertex,b.points.length-1));sel.value=vertex;sel.onchange=()=>{vertex=Number(sel.value);showSelection();redraw()};el.append(sel);for(const key of ['x','y','z'])field(el,key.toUpperCase()+' (mm)','number',b.points[vertex][key],v=>{const n=Number(v),max=key==='z'?Math.min(300,cabinet.depthMm):key==='x'?usableW():usableH();if(n>=0&&n<=max){b.points[vertex][key]=n;redraw();showSelection()}else showSelection()},{min:0,max:key==='z'?Math.min(300,cabinet.depthMm):key==='x'?usableW():usableH()});
 field(el,'Диаметър на отвор (mm)','number',b.holes.find(h=>h.index===vertex)?.diameter||8,()=>{}, {id:'holeDiameter',min:2,max:30});button(el,'Добави / промени отвор в точката',()=>{const diameter=Number($('holeDiameter').value);if(diameter<2||diameter>30)return status('Диаметърът трябва да е 2–30 mm.');b.holes=b.holes.filter(h=>h.index!==vertex).concat({index:vertex,diameter});redraw()});button(el,'Добави болтово съединение',()=>{const diameter=Number($('holeDiameter').value);if(diameter>=2&&diameter<=30){b.holes=b.holes.filter(h=>h.index!==vertex).concat({index:vertex,diameter,bolt:true});redraw()}});button(el,'Премахни отвор',()=>{b.holes=b.holes.filter(h=>h.index!==vertex);redraw()});button(el,'Изтрий шина',()=>{bars.splice(active,1);active=-1;redraw();showSelection()});};
 $('drawing').addEventListener('click',e=>{if(suppressClick||editing){suppressClick=false;e.stopImmediatePropagation();e.preventDefault()}},true);
