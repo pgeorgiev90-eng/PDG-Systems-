@@ -23,6 +23,7 @@ try {
   if (!is_array($s) || ($s['cad_registration_enabled']??true)!==true) response(503,['error'=>'registration_unavailable']);
   $db=new PDO('mysql:host='.($s['host']??'localhost').';dbname='.($s['database']??'').';charset=utf8mb4',$s['username']??'',$s['password']??'',[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC,PDO::ATTR_EMULATE_PREPARES=>false]);
   pdg_registration_notice_schema($db);
+  pdg_account_approval_schema($db);
   if (!in_array($action,['register','verify'],true)) response(404,['error'=>'not_found']);
   $key=hash('sha256','registration:'.$action.':'.($_SERVER['REMOTE_ADDR']??'unknown'));
   $db->beginTransaction();
@@ -39,9 +40,9 @@ try {
     $q=$db->prepare("SELECT t.user_id,u.password_hash FROM pdg_email_tokens t JOIN pdg_users u ON u.id=t.user_id WHERE t.token_hash=? AND t.expires_at>NOW() AND u.role='customer' AND u.is_active=0 FOR UPDATE");
     $q->execute([hash('sha256',$token)]);$row=$q->fetch();
     if (!$row || !password_verify($password,$row['password_hash'])){$db->rollBack();response(400,['error'=>'invalid_token']);}
-    $q=$db->prepare("UPDATE pdg_users SET is_active=1 WHERE id=? AND role='customer'");$q->execute([$row['user_id']]);
+    $q=$db->prepare("INSERT INTO pdg_account_approvals(user_id) VALUES(?) ON DUPLICATE KEY UPDATE user_id=VALUES(user_id)");$q->execute([$row['user_id']]);
     $q=$db->prepare('DELETE FROM pdg_email_tokens WHERE user_id=?');$q->execute([$row['user_id']]);$db->commit();
-    response(200,['ok'=>true]);
+    response(200,['ok'=>true,'approval_pending'=>true]);
   }
   $email=is_string($data['email']??null)?trim($data['email']):'';
   $password=is_string($data['password']??null)?$data['password']:'';

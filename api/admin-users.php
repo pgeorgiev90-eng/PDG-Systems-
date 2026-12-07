@@ -3,16 +3,18 @@ declare(strict_types=1);
 require_once __DIR__.'/admin-common.php';
 require_once __DIR__.'/customer-pricing.php';
 require_once __DIR__.'/demo-account-bootstrap.php';
+require_once __DIR__.'/registration-notifications.php';
 try {
   [$db,$actor]=pdg_admin_session();
   pdg_discount_schema($db);
+  pdg_account_approval_schema($db);
   pdg_retire_demo_accounts($db);
   // The initial administrator is created by the site's one-time, protected setup.
   $owner=(int)$db->query("SELECT MIN(id) FROM pdg_users WHERE role='admin'")->fetchColumn();
   $canManage=$actor===$owner;
   if($_SERVER['REQUEST_METHOD']==='GET'){
     try{require_once __DIR__.'/registration-notifications.php';pdg_registration_notice_schema($db);pdg_registration_notices($db);}catch(Throwable $noticeError){error_log('PDG registration notice retry failed');}
-    $q=$db->query("SELECT u.id,u.email,u.role,u.is_active,u.created_at,COALESCE(d.discount_bp,0) AS discount_bp,EXISTS(SELECT 1 FROM pdg_email_tokens t WHERE t.user_id=u.id) AS verification_pending FROM pdg_users u LEFT JOIN pdg_customer_discounts d ON d.user_id=u.id WHERE LOWER(u.email) NOT REGEXP '^demo-cad-[a-f0-9]{10}@pdgsystems[.]bg$' ORDER BY u.created_at DESC,u.id DESC LIMIT 500");
+    $q=$db->query("SELECT u.id,u.email,u.role,u.is_active,u.created_at,COALESCE(d.discount_bp,0) AS discount_bp,EXISTS(SELECT 1 FROM pdg_email_tokens t WHERE t.user_id=u.id) AS verification_pending,EXISTS(SELECT 1 FROM pdg_account_approvals a WHERE a.user_id=u.id) AS approval_pending FROM pdg_users u LEFT JOIN pdg_customer_discounts d ON d.user_id=u.id WHERE LOWER(u.email) NOT REGEXP '^demo-cad-[a-f0-9]{10}@pdgsystems[.]bg$' ORDER BY u.created_at DESC,u.id DESC LIMIT 500");
     pdg_answer(200,['users'=>$q->fetchAll(),'can_manage_accounts'=>$canManage,'owner_id'=>$owner]);
   }
   if($_SERVER['REQUEST_METHOD']!=='POST')pdg_answer(405,['error'=>'method_not_allowed']);
@@ -73,5 +75,6 @@ try {
     if((int)$q->fetchColumn()>0){$db->rollBack();pdg_answer(409,['error'=>'verification_pending']);}
   }
   $q=$db->prepare("UPDATE pdg_users SET is_active=? WHERE id=? AND role='customer'");$q->execute([(int)$v['active'],$target]);
+  if($v['active'])$db->prepare('DELETE FROM pdg_account_approvals WHERE user_id=?')->execute([$target]);
   $db->commit();pdg_answer(200,['ok'=>true]);
 } catch(Throwable $e) {if(isset($db)&&$db->inTransaction())$db->rollBack();pdg_answer(503,['error'=>'service_unavailable']);}

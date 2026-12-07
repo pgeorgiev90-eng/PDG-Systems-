@@ -3,6 +3,9 @@ declare(strict_types=1);
 function pdg_registration_notice_schema(PDO $db):void {
  $db->exec('CREATE TABLE IF NOT EXISTS pdg_registration_notices (user_id BIGINT UNSIGNED PRIMARY KEY, attempts SMALLINT UNSIGNED NOT NULL DEFAULT 0, sent_at DATETIME NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB');
 }
+function pdg_account_approval_schema(PDO $db):void {
+ $db->exec('CREATE TABLE IF NOT EXISTS pdg_account_approvals (user_id BIGINT UNSIGNED PRIMARY KEY, verified_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB');
+}
 function pdg_registration_notices(PDO $db,?callable $sender=null):void {
  if((int)$db->query("SELECT GET_LOCK('pdg_registration_notices',0)")->fetchColumn()!==1)return;
  try{
