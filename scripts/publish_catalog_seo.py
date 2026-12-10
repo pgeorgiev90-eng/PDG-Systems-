@@ -11,9 +11,11 @@ def verify():
     assert 'Страница 1 от ' in html
     with urllib.request.urlopen('https://pdgsystems.bg/product.html?id=1',timeout=45) as r:
         html=r.read().decode()
-        assert '&slug=' in r.url, r.url
+        canonical = r.url
+        assert '&slug=' in canonical, canonical
     assert 'data-server-rendered="true"' in html
-    assert 'Цена след регистрация' in html
+    from html import escape
+    assert '<link rel="canonical" href="' + escape(canonical) + '">' in html
     print('PASS: live category links, product directory, pagination and existing product rendering')
 with ftplib.FTP_TLS(context=ssl.create_default_context(),timeout=60) as ftp:
     ftp.connect(os.environ['FTP_HOST'],21)
