@@ -178,7 +178,7 @@ try {
     }
 
     $authorization = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
-    if (!str_starts_with($authorization, 'Bearer ') || !hash_equals('655c4dc532105f2d68f655ad185199492d66fcda9a8e9a3b8ea8667149ef4317', hash('sha256', substr($authorization, 7)))) {
+    if (!str_starts_with($authorization, 'Bearer ') || !hash_equals('c7726e7eeeef36933ea3ce36485d022b9d35b4bd95bac6b0172b9c8fb3d6e086', hash('sha256', substr($authorization, 7)))) {
         reply(401, ['error'=>'Unauthorized']);
     }
 
