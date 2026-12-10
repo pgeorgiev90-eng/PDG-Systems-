@@ -29,6 +29,18 @@ function pdg_product_url(array $product): string {
     $slug = rtrim(substr(trim(preg_replace('/[^a-z0-9]+/', '-', $slug), '-'), 0, 100), '-');
     return 'product.html?id='.(int)$product['id'].'&slug='.($slug ?: 'artikul');
 }
+function pdg_product_manual(array $product): ?string {
+    $brand = strtolower(trim($product['brand']));
+    $code = strtoupper(trim($product['code']));
+    $name = $product['name'];
+    if ($brand === 'dyness' && ($code === 'DL5.0C' || preg_match('/(?<![A-Z0-9])DL5\.0C(?![A-Z0-9-]|\s+PRO\b)/i', $name))) {
+        return 'https://www.dyness.com/Public/Uploads/uploadfile/files/20241023/DL5.0CUserManualEN.pdf';
+    }
+    if ($brand === 'solax' && preg_match('/^X3-ULT-(?:15K|19\.9K|20K|25K|30K|10K-GLV|15K-GLV)$/D', $code)) {
+        return 'https://www.solaxpower.com/uploads/file/x3-ultra-series-user-manual-en.pdf';
+    }
+    return null;
+}
 $publicContent='';$structured=null;$breadcrumbs=null;
 try {
     if ($productPage) {
@@ -68,6 +80,11 @@ try {
             $description=pdg_seo_excerpt(pdg_priority_description($p)??$full);
             $image=pdg_seo_image($p);
             $template=pdg_seo_product($template,$p,$full,$fields,$image);
+            $manual = pdg_product_manual($p);
+            if ($manual !== null) {
+                $link = '<section><h2>Ръководство за употреба</h2><p><a href="'.pdg_social_escape($manual).'">Изтегли официалното ръководство (PDF, английски)</a></p></section>';
+                $template = str_replace('</article></main>', $link.'</article></main>', $template);
+            }
             if(is_numeric($p['price'])&&(float)$p['price']>0) {
                 $gross=number_format(round((float)$p['price']*1.2,2),2,',',' ').' € с ДДС';
                 $template=pdg_seo_fill($template,'vat',pdg_social_escape($gross));

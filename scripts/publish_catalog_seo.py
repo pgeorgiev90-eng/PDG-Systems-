@@ -16,7 +16,7 @@ def verify():
     assert 'data-server-rendered="true"' in html
     from html import escape
     assert '<link rel="canonical" href="' + escape(canonical) + '">' in html
-    print('PASS: live category links, product directory, pagination and existing product rendering')
+    print('PASS: current product renderer, live category links, product directory, pagination and existing product rendering')
 with ftplib.FTP_TLS(context=ssl.create_default_context(),timeout=60) as ftp:
     ftp.connect(os.environ['FTP_HOST'],21)
     ftp.login(os.environ['FTP_USER'],os.environ['FTP_PASSWORD']);ftp.prot_p();ftp.cwd('/')
