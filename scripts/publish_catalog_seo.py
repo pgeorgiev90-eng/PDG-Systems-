@@ -13,6 +13,7 @@ def verify():
         html=r.read().decode()
         canonical = r.url
         assert '&slug=' in canonical, canonical
+    assert 'Ръководство за употреба' in html or 'Изтегли ръководство' in html
     assert 'data-server-rendered="true"' in html
     from html import escape
     assert '<link rel="canonical" href="' + escape(canonical) + '">' in html

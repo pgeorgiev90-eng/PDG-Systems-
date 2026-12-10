@@ -81,10 +81,10 @@ try {
             $image=pdg_seo_image($p);
             $template=pdg_seo_product($template,$p,$full,$fields,$image);
             $manual = pdg_product_manual($p);
-            if ($manual !== null) {
-                $link = '<section><h2>Ръководство за употреба</h2><p><a href="'.pdg_social_escape($manual).'">Изтегли официалното ръководство (PDF, английски)</a></p></section>';
-                $template = str_replace('</article></main>', $link.'</article></main>', $template);
-            }
+            $link = $manual !== null
+                ? '<p><a href="'.pdg_social_escape($manual).'">Изтегли ръководство (PDF, английски)</a></p>'
+                : '<p>Ръководство за употреба: <a href="/#contact">Запитай за този модел</a></p>';
+            $template = str_replace('<details class="product-enquiry">', $link.'<details class="product-enquiry">', $template);
             if(is_numeric($p['price'])&&(float)$p['price']>0) {
                 $gross=number_format(round((float)$p['price']*1.2,2),2,',',' ').' € с ДДС';
                 $template=pdg_seo_fill($template,'vat',pdg_social_escape($gross));
