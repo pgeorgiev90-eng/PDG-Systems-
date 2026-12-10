@@ -34,6 +34,9 @@ chat_only = bool(changed) and changed <= {
 }
 if chat_only:
     FILES = {name: FILES[name] for name in ('api/site-ai-chat.php', 'ai-chat.html')}
+relay_only = chat_only and '[relay-only]' in (event.get('head_commit') or {}).get('message', '')
+if relay_only:
+    FILES = {'api/site-ai-chat.php': FILES['api/site-ai-chat.php']}
 suffix = '.pdg-' + os.environ['GITHUB_SHA'][:12]
 
 def verify_relay():
@@ -79,9 +82,10 @@ with ftplib.FTP_TLS(context=ssl.create_default_context(), timeout=50) as ftp:
             replaced.append(name)
             if name == 'api/site-ai-chat.php':
                 verify_relay()
-        with urlopen(BASE+'ai-chat.html?v='+os.environ['GITHUB_SHA'],timeout=20) as response:
-            if response.read() != Path('ai-chat/index.html').read_bytes():
-                raise RuntimeError('Unexpected public page content')
+        if 'ai-chat.html' in FILES:
+            with urlopen(BASE+'ai-chat.html?v='+os.environ['GITHUB_SHA'],timeout=20) as response:
+                if response.read() != Path('ai-chat/index.html').read_bytes():
+                    raise RuntimeError('Unexpected public page content')
         if not chat_only:
             with urlopen(BASE + 'api/solax-battery-compatibility.php?v=' + os.environ['GITHUB_SHA'], timeout=20) as response:
                 expected = Path(FILES['assets/data/solax-battery-compatibility.json']).read_bytes()
