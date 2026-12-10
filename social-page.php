@@ -19,6 +19,16 @@ $data = [
     'description' => 'Инвертори, батерии, конструкции и електроапаратура. Технически характеристики и оборудване от PDG Systems.',
     'url' => $base.'catalog.html'
 ];
+function pdg_product_url(array $product): string {
+    $slug = strtr(mb_strtolower($product['name'], 'UTF-8'), [
+        'а'=>'a','б'=>'b','в'=>'v','г'=>'g','д'=>'d','е'=>'e','ж'=>'zh','з'=>'z',
+        'и'=>'i','й'=>'y','к'=>'k','л'=>'l','м'=>'m','н'=>'n','о'=>'o','п'=>'p',
+        'р'=>'r','с'=>'s','т'=>'t','у'=>'u','ф'=>'f','х'=>'h','ц'=>'ts','ч'=>'ch',
+        'ш'=>'sh','щ'=>'sht','ъ'=>'a','ь'=>'y','ю'=>'yu','я'=>'ya',
+    ]);
+    $slug = rtrim(substr(trim(preg_replace('/[^a-z0-9]+/', '-', $slug), '-'), 0, 100), '-');
+    return 'product.html?id='.(int)$product['id'].'&slug='.($slug ?: 'artikul');
+}
 $publicContent='';$structured=null;$breadcrumbs=null;
 try {
     if ($productPage) {
@@ -37,6 +47,11 @@ try {
             header('X-Robots-Tag: noindex');
             $data['title'] = 'Продуктът не е намерен | PDG Systems';
         } else {
+            $canonical = pdg_product_url($p);
+            if (($_GET['slug'] ?? null) !== substr($canonical, strpos($canonical, '&slug=') + 6)) {
+                header('Location: /'.$canonical, true, 301);
+                exit;
+            }
             $fields=[]; $full='';
             $description = trim($p['brand'].' · '.$p['category'].' · Код: '.$p['code'].'. Технически характеристики и запитване към PDG Systems.');
             try {
@@ -75,7 +90,7 @@ try {
             $data = [
                 'title' => pdg_product_seo_title($p['name']),
                 'description' => $description,
-                'url' => $base.'product.html?id='.$p['id'],
+                'url' => $base.$canonical,
                 'image' => $image ?: $base.'assets/pdg-social.jpg',
                 'alt' => $p['brand'].' '.$p['name'],
                 'type' => 'product'
@@ -104,7 +119,7 @@ try {
             $template=str_replace('</details>', '</details><p><a href="tel:+359876323109">Консултация: 0876 323 109</a></p>', $template);
             $related=$db->prepare('SELECT id,name FROM products WHERE active=1 AND category=? AND id<>? ORDER BY id LIMIT 12');$related->execute([$p['category'],$p['id']]);
             $publicContent='<section id="pdg-category-fallback" class="tools-panel"><h2>Още от тази категория</h2><ul>';
-            foreach($related->fetchAll() as $r)$publicContent.='<li><a href="product.html?id='.(int)$r['id'].'">'.pdg_social_escape($r['name']).'</a></li>';
+            foreach($related->fetchAll() as $r)$publicContent.='<li><a href="'.pdg_social_escape(pdg_product_url($r)).'">'.pdg_social_escape($r['name']).'</a></li>';
             $publicContent.='</ul><p><a href="catalog.html?category='.rawurlencode($p['category']).'">Всички артикули от категорията</a> · <a href="shopping-tools.html#compare">Сравни продукти</a></p></section>';
         }
     } else {
@@ -167,7 +182,7 @@ try {
             $query = $db->prepare('SELECT id,name FROM products WHERE '.implode(' AND ', $where).' ORDER BY id LIMIT 60 OFFSET '.(($page-1)*60));
             $query->execute($values);
             $directory .= '<h3>Продукти'.(isset($params['category']) ? ': '.pdg_social_escape($params['category']) : '').'</h3><ul>';
-            foreach ($query->fetchAll() as $item) $directory .= '<li><a href="product.html?id='.(int)$item['id'].'">'.pdg_social_escape($item['name']).'</a></li>';
+            foreach ($query->fetchAll() as $item) $directory .= '<li><a href="'.pdg_social_escape(pdg_product_url($item)).'">'.pdg_social_escape($item['name']).'</a></li>';
             $directory .= '</ul><nav aria-label="Страници на указателя">';
             foreach ([$page-1=>'Предишна страница', $page+1=>'Следваща страница'] as $target=>$caption) if ($target>=1 && $target<=$pages) {
                 $url = 'catalog.html?'.http_build_query(array_merge($params,['page'=>$target]), '', '&', PHP_QUERY_RFC3986);

@@ -11,6 +11,7 @@ def verify():
     assert 'Страница 1 от ' in html
     with urllib.request.urlopen('https://pdgsystems.bg/product.html?id=1',timeout=45) as r:
         html=r.read().decode()
+        assert '&slug=' in r.url, r.url
     assert 'data-server-rendered="true"' in html
     assert 'Цена след регистрация' in html
     print('PASS: live category links, product directory, pagination and existing product rendering')
