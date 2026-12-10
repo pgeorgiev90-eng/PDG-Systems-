@@ -102,6 +102,27 @@ def page(url):
     return result.stdout.decode("utf-8", "replace") if result.returncode == 0 else ""
 
 
+def price_model_result(request, timeout):
+    original = json.loads(request.data)
+    primary = {**original, "model": "gpt-oss-bg:latest", "think": "low"}
+    primary["options"] = {**original.get("options", {}), "num_predict": 320}
+    for payload, wait in ((primary, 55), (original, timeout)):
+        name = payload["model"]
+        try:
+            attempt = Request(request.full_url, data=json.dumps(payload).encode(),
+                              headers={"Content-Type": "application/json"})
+            with urlopen(attempt, timeout=wait) as response:
+                result = json.loads(json.load(response)["message"]["content"])
+            if not isinstance(result, dict) or type(result.get("same_model")) is not bool:
+                raise ValueError("Invalid same_model response")
+            print(f"price model check: {name}", flush=True)
+            return result
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            print(f"price model check failed: {name}: {type(error).__name__}", flush=True)
+            if payload is original:
+                raise
+
+
 def model_checks(worker, model, title):
     instructions = (
         "Check whether the structured retail product title describes the exact requested model, "
@@ -119,8 +140,7 @@ def model_checks(worker, model, title):
     try:
         request = Request("http://127.0.0.1:11434/api/chat", data=json.dumps(payload).encode(),
                           headers={"Content-Type": "application/json"})
-        with urlopen(request, timeout=40) as response:
-            return json.loads(json.load(response)["message"]["content"]).get("same_model") is True
+        return price_model_result(request, 40)["same_model"]
     except (OSError, ValueError, KeyError, AttributeError):
         return False
 
