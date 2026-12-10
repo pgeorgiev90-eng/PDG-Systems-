@@ -135,6 +135,11 @@ try {
         feedbackSchema($db);
         $client = hash_hmac('sha256', $_SERVER['REMOTE_ADDR'] ?? '', $rateSalt);
         $db->exec('BEGIN IMMEDIATE');
+        // Older workers returned answers without feedback metadata.
+        $q = $db->prepare("INSERT OR IGNORE INTO feedback_jobs(id,topic,outcome,created)
+            SELECT id,'general','general',created FROM jobs
+            WHERE id=? AND client=? AND answer IS NOT NULL AND created>=?");
+        $q->execute([$id,$client,$now-3600]);
         $q = $db->prepare('SELECT f.topic,f.outcome,f.voted FROM feedback_jobs f
             JOIN jobs j ON j.id=f.id WHERE j.id=? AND j.client=? AND f.created>=?');
         $q->execute([$id,$client,$now-3600]);
@@ -214,24 +219,23 @@ try {
         }
         $topic = $body['topic'] ?? null;
         $outcome = $body['outcome'] ?? null;
-        if (is_string($topic) && preg_match('/^[a-z_]{1,32}$/D', $topic)
-            && in_array($outcome,['sourced','needs_evidence','clarification','catalog','general'],true)) {
-            feedbackSchema($db);
-            $db->exec('BEGIN IMMEDIATE');
-            $db->exec('DELETE FROM feedback_jobs WHERE created < ' . ($now - 3600));
-            $q = $db->prepare('UPDATE jobs SET answer=?, question=? WHERE id=? AND answer IS NULL');
-            $q->execute([$answer,'',$id]);
-            $accepted = $q->rowCount() === 1;
-            if ($accepted) {
-                $q = $db->prepare('INSERT INTO feedback_jobs(id,topic,outcome,created) VALUES (?,?,?,?)');
-                $q->execute([$id,$topic,$outcome,$now]);
-            }
-            $db->exec('COMMIT');
-            reply(200, ['ok'=>true,'accepted'=>$accepted]);
+        if (!is_string($topic) || !preg_match('/^[a-z_]{1,32}$/D', $topic)
+            || !in_array($outcome,['sourced','needs_evidence','clarification','catalog','general'],true)) {
+            $topic = 'general';
+            $outcome = 'general';
         }
+        feedbackSchema($db);
+        $db->exec('BEGIN IMMEDIATE');
+        $db->exec('DELETE FROM feedback_jobs WHERE created < ' . ($now - 3600));
         $q = $db->prepare('UPDATE jobs SET answer=?, question=? WHERE id=? AND answer IS NULL');
         $q->execute([$answer,'',$id]);
-        reply(200, ['ok'=>true,'accepted'=>$q->rowCount() === 1]);
+        $accepted = $q->rowCount() === 1;
+        if ($accepted) {
+            $q = $db->prepare('INSERT INTO feedback_jobs(id,topic,outcome,created) VALUES (?,?,?,?)');
+            $q->execute([$id,$topic,$outcome,$now]);
+        }
+        $db->exec('COMMIT');
+        reply(200, ['ok'=>true,'accepted'=>$accepted]);
     }
 
     reply(404, ['error'=>'Unknown operation']);
