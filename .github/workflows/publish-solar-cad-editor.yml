@@ -1,0 +1,70 @@
+name: Publish Solar CAD editor
+on:
+  push:
+    branches: [main]
+    paths: ['roof-cad.php', '.github/workflows/publish-solar-cad-editor.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pdg-production-deploy
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate PHP and JavaScript
+        run: |
+          php -l roof-cad.php
+          python3 - <<'PY'
+          import re, subprocess
+          from pathlib import Path
+          for script in re.findall(r'<script\b[^>]*>(.*?)</script>', Path('roof-cad.php').read_text(), re.S | re.I):
+              if script.strip():
+                  subprocess.run(['node', '--check'], input=script, text=True, check=True)
+          PY
+      - name: Upload Solar CAD editor and verify
+        env:
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        shell: python
+        run: |
+          import ftplib, io, os, ssl, urllib.request
+          from pathlib import Path
+
+          path = 'roof-cad.php'
+          draft = path + '.pdg-' + os.environ['GITHUB_SHA'][:12]
+          content = Path(path).read_bytes()
+
+          def read(ftp, name):
+              result = io.BytesIO()
+              ftp.retrbinary('RETR ' + name, result.write)
+              return result.getvalue()
+
+          def publish(ftp, data):
+              ftp.storbinary('STOR ' + draft, io.BytesIO(data))
+              if read(ftp, draft) != data:
+                  raise RuntimeError('Staged content differs')
+              ftp.rename(draft, path)
+
+          with ftplib.FTP_TLS(context=ssl.create_default_context(), timeout=45) as ftp:
+              ftp.connect(os.environ['FTP_HOST'], 21)
+              ftp.login(os.environ['FTP_USER'], os.environ['FTP_PASSWORD'])
+              ftp.prot_p()
+              ftp.cwd('/')
+              previous = read(ftp, path)
+              publish(ftp, content)
+              try:
+                  if read(ftp, path) != content:
+                      raise RuntimeError('Published content differs')
+                  req = urllib.request.Request('https://pdgsystems.bg/roof-cad.php?deploy=' + os.environ['GITHUB_SHA'],
+                      headers={'Cache-Control': 'no-cache', 'User-Agent': 'PDG-CAD-Deploy/1.0'})
+                  with urllib.request.urlopen(req, timeout=25) as response:
+                      if response.status != 200 or not response.url.startswith('https://pdgsystems.bg/auth.html'):
+                          raise RuntimeError('Guest Solar CAD login redirect is unavailable')
+              except Exception:
+                  publish(ftp, previous)
+                  raise
