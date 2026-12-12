@@ -101,43 +101,29 @@
 </style><style>
 .promo-carousel .pdg-christmas {
   position: relative;
-  display: grid;
-  align-items: center;
-  isolation: isolate;
-  min-height: max(300px, 42.66cqw);
   overflow: hidden;
   border-radius: 14px;
-  background: #202b34;
-  color: #fff;
+  background: #101c2c;
+}
+.pdg-christmas .christmas-link,
+.pdg-christmas .christmas-image {
+  display: block;
 }
 .pdg-christmas .christmas-image {
-  position: absolute;
-  inset: 0;
-  display: block;
   width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center right;
-  filter: saturate(.62);
-  z-index: -2;
+  height: auto;
 }
-.pdg-christmas::before {
-  content: "";
+.pdg-christmas .christmas-link:focus-visible {
+  outline: 3px solid #f4c778;
+  outline-offset: -5px;
+}
+.pdg-christmas .christmas-copy {
   position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, #121920ba, #12192076 37%, transparent 62%);
-  z-index: -1;
-}
-.pdg-christmas .christmas-copy { padding: clamp(24px, 5cqw, 74px); max-width: 62%; }
-.pdg-christmas #pdg-christmas-title { margin: 0; color: inherit; font-size: clamp(29px, 4.65cqw, 68px); font-weight: 780; line-height: 1.04; letter-spacing: -.04em; }
-.pdg-christmas .christmas-wish { margin: 13px 0 0; max-width: 38ch; color: inherit; font-size: clamp(15px, 1.65cqw, 21px); line-height: 1.45; }
-.pdg-christmas .btn { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; margin-top: 20px; padding: 0 16px; border-radius: 8px; background: #f4c778; border-color: #f4c778; color: #211b15; font-weight: 750; text-decoration: none; }
-.pdg-christmas .btn:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
-@container (max-width: 580px) {
-  .promo-carousel .pdg-christmas { background: #fff; color: #0b173a; min-height: auto; box-shadow: inset 0 0 0 1px #e2e7ef; }
-  .pdg-christmas::before { display: none; }
-  .pdg-christmas .christmas-image { position: static; aspect-ratio: 1.85; height: auto; z-index: auto; }
-  .pdg-christmas .christmas-copy { max-width: none; padding: 20px; }
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 </style><style>
 .pdg-home .pdg-finance {
@@ -181,12 +167,13 @@
 
 <div class="promo-carousel">
 <section class="promo-panel pdg-christmas" aria-labelledby="pdg-christmas-title">
-  <img class="christmas-image" src="assets/pdg-christmas-banner.jpg" width="1920" height="819" fetchpriority="high" alt="Заснежена къща с фотоволтаични панели и коледни светлини">
+  <a class="christmas-link" href="#contact" aria-label="Нека ги обсъдим" aria-describedby="pdg-christmas-wish">
+    <img class="christmas-image" src="assets/pdg-christmas-banner.jpg?v=20261212" width="1200" height="630" fetchpriority="high" alt="Заснежена къща с фотоволтаични панели и коледни светлини">
+  </a>
   <div class="christmas-copy">
     <h2 id="pdg-christmas-title">Празниците предстоят</h2>
-    <p class="christmas-wish">От PDG Systems ви желаем една прекрасна Коледа и успешна Нова година!</p>
+    <p id="pdg-christmas-wish">От PDG Systems ви желаем една прекрасна Коледа и успешна Нова година!</p>
     <p class="christmas-wish">А ние оставаме на разположение за вашите проекти.</p>
-    <a class="btn" href="#contact">Нека ги обсъдим <span aria-hidden="true">→</span></a>
   </div>
 </section>
 </div>
