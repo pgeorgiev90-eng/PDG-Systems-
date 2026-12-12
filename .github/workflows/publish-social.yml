@@ -95,7 +95,7 @@ jobs:
                   pos = cleaned.index(https_end)+len(https_end)
                   updated = cleaned[:pos]+b'\n\n'+rules+cleaned[pos:]
               else: updated = rules+b'\n'+cleaned
-              paths = ('robots.txt','assets/pdg-social.jpg','api/social-metadata.php','social-page.php','index.html','shop.html','catalog.html','product.html')
+              paths = ('robots.txt','assets/pdg-social.jpg','api/social-metadata.php','social-page.php','assets/pdg-christmas-banner.jpg','index.html','shop.html','catalog.html','product.html')
               for path in paths:
                   data = Path(path).read_bytes()
                   ftp.storbinary('STOR '+path+'.upload', io.BytesIO(data))
