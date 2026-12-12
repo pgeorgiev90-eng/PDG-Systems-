@@ -141,7 +141,7 @@ jobs:
                   try:
                       ftp.retrbinary(f'RETR /{path}', saved.write)
                   except ftplib.error_perm as error:
-                      if str(error).startswith('550') and path in ('electrical-panels.html', 'photovoltaic-systems.html', 'solax-support.html'):
+                      if str(error).startswith('550') and path in ('electrical-panels.html', 'photovoltaic-systems.html', 'solax-support.html', 'assets/pdg-christmas.jpg'):
                           continue
                       raise
                   target = backup / path
