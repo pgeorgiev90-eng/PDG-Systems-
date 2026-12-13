@@ -7,6 +7,15 @@
     const tr=document.createElement('tr'),th=document.createElement('th'),td=document.createElement('td');
     th.scope='row';th.textContent=label;td.textContent=value;tr.append(th,td);$('specs').append(tr);
   }
+  function showShare(name) {
+    const target = $('product-share');
+    const canonical = document.querySelector('link[rel="canonical"]')?.href;
+    const url = canonical && new URL(canonical).pathname === '/product.html'
+      ? canonical : 'product.html?id=' + encodeURIComponent(id);
+    if (!target || !name || target.firstChild) return;
+    const share = window.PDGProductShare?.(name, url);
+    if (share) target.append(share);
+  }
   async function load() {
     if(!id || !/^[1-9][0-9]*$/.test(id)) {$('status').textContent='Невалиден продукт. Изберете артикул от каталога.';return;}
     try {
@@ -43,8 +52,10 @@
       if(p.availability){const op=p.availability;row('Наличност',op.stock_quantity!==null?op.stock_quantity+' бр. (към последната актуализация)':({in_stock:'В наличност',on_order:'По заявка',unavailable:'Не се предлага',confirm:'За потвърждение'}[op.availability]||'За потвърждение'));row('Срок за доставка',op.lead_days===null?'За потвърждение':op.lead_days+' дни, след потвърждение на поръчката');}
       const tools=document.createElement('p');for(const [label,hash] of [['Сравни с друг продукт','compare'],['Запази в списък / бърза поръчка','quick-order']]){const a=document.createElement('a');a.href='shopping-tools.html#'+hash;a.textContent=label;a.style.marginRight='16px';tools.append(a);}$('product').append(tools);
       for(const f of data.fields)row(f.label,f.value);
+      showShare(p.name);
       $('empty').hidden=data.fields.length>0;$('status').hidden=true;$('product').hidden=false;
     } catch(e) {if($('product').dataset.serverRendered==='true')return;$('status').textContent='Продуктът временно не може да се зареди. Презаредете страницата, за да опитате отново.';}
   }
+  if ($('product').dataset.serverRendered === 'true') showShare($('name').textContent.trim());
   load();
 })();

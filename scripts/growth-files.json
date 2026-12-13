@@ -21,5 +21,8 @@
   "verify-account.html",
   "api/seo-render.php",
   "social-page.php",
-  "product.js"
+  "product.js",
+  "product-share.js",
+  "catalog-card.js",
+  "shop-search.js"
 ]

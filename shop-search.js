@@ -52,7 +52,10 @@
         const action = document.createElement('a'); action.className = 'status';
         action.href = data.prices_visible === true ? link.href : 'auth.html?next=' + encodeURIComponent('product.html?id=' + p.id);
         action.textContent = data.prices_visible === true ? 'Виж продукта →' : 'Вход / Регистрация';
-        body.append(title,code,category,price,action); card.append(body); grid.append(card);
+        body.append(title,code,category,price,action);
+        const share = window.PDGProductShare?.(p.name, link.href);
+        if (share) body.append(share);
+        card.append(body); grid.append(card);
       }
       status.textContent = products.length ? 'Намерени артикули: ' + products.length : 'Няма намерени артикули. Опитайте с друго име или код.';
       more.hidden = limit >= products.length;
