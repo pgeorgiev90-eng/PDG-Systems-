@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['gotovi-reshenia.html', 'gotov-komplekt-*.html', 'ready-kit-specs.js', 'ready-kit-actions.js', 'assets/products/ready-*-white.jpg', '.github/workflows/publish-ready-systems.yml']
+    paths: ['gotovi-reshenia.html', 'gotov-komplekt-*.html', 'ready-kit-specs.js', 'ready-kit-actions.js', 'assets/products/ready-*-white.jpg', 'assets/products/ready-*-share.jpg', '.github/workflows/publish-ready-systems.yml']
 permissions:
   contents: read
 concurrency:
@@ -27,7 +27,7 @@ jobs:
           import re
           import ssl
           from pathlib import Path
-          from urllib.request import urlopen
+          from urllib.request import Request, urlopen
 
           page = 'gotovi-reshenia.html'
           marker = rb'<!-- pdg-ready-solutions:start -->[\s\S]*?<!-- pdg-ready-solutions:end -->'
@@ -36,9 +36,18 @@ jobs:
           photos = [f'assets/products/ready-{kit}-white.jpg' for kit in ('deye-5', 'solax-5', 'deye-10', 'solax-10')]
           photos = [route for route in photos if ('/' + route).encode() in new_page]
           detail_pages = sorted(str(route) for route in Path('.').glob('gotov-komplekt-*.html'))
+          previews = {}
+          base = 'https://pdgsystems.bg/'
+          for route in detail_pages:
+              stem = Path(route).stem.removeprefix('gotov-komplekt-')
+              image = f'assets/products/ready-{stem}-share.jpg'
+              html = Path(route).read_bytes()
+              if html.count(f'<meta property="og:image" content="{base}{image}">'.encode()) != 1:
+                  raise RuntimeError('Missing kit-specific Open Graph photo: ' + route)
+              previews[image] = Path(image).read_bytes()
           if detail_pages:
               detail_pages.extend(['ready-kit-specs.js', 'ready-kit-actions.js', 'auth.html'])
-          assets = {route: Path(route).read_bytes() for route in (*photos, *detail_pages)}
+          assets = {route: Path(route).read_bytes() for route in (*photos, *previews, *detail_pages)}
           sections = re.findall(marker, Path('shop.html').read_bytes())
           if len(sections) != 1:
               raise RuntimeError('Expected one ready systems card')
@@ -63,7 +72,13 @@ jobs:
               ftp.rename(temporary, route)
 
           def public(route):
-              with urlopen('https://pdgsystems.bg/' + route + '?ready=' + sha, timeout=20) as res:
+              url = base + route
+              if route not in previews and not route.startswith('gotov-komplekt-'):
+                  url += '?ready=' + sha
+              request = Request(url, headers={'User-Agent': 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)'})
+              with urlopen(request, timeout=20) as res:
+                  if route in previews and res.headers.get_content_type() != 'image/jpeg':
+                      raise RuntimeError('Invalid share photo content type: ' + route)
                   return res.read()
 
           with ftplib.FTP_TLS(context=ssl.create_default_context(), timeout=45) as ftp:
