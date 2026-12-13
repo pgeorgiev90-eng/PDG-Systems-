@@ -21,8 +21,10 @@ jobs:
           for file in shopping-tools-core.js shopping-tools.js admin-growth.js cad-shopping.js cad-document.js product.js store.js; do node --check "$file"; done
       - name: Existing editor, catalogue, mobile and UI regressions
         run: |
-          npm install --prefix /tmp/pdg-growth-ui --no-audit --no-fund jsdom@26
-          export PDG_JSDOM=/tmp/pdg-growth-ui/node_modules/jsdom
+          npm install --prefix /tmp/pdg-growth-ui --no-audit --no-fund jsdom@26 playwright@1.57.0
+          export NODE_PATH=/tmp/pdg-growth-ui/node_modules
+          export PDG_JSDOM="$NODE_PATH/jsdom"
+          "$NODE_PATH/.bin/playwright" install --with-deps chromium
           for test in tests/*_test.js tests/*_test.cjs; do
             case "$test" in *vendor_browser_test.cjs) continue;; esac
             node "$test"

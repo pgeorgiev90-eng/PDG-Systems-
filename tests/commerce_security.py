@@ -90,7 +90,12 @@ fresh=client();session=call(fresh,path='api/account-draft.php?action=session');f
 registration={'email':'flow@example.test','password':'Flow-test-password-123456'}
 call(fresh,registration,fc,path='api/registration-draft.php?action=register')
 token=re.search(r'#token=([a-f0-9]{64})',open('/tmp/pdg-captured-mail.txt').read()).group(1)
-call(fresh,{'token':token,'password':registration['password']},fc,path='api/registration-draft.php?action=verify')
+confirmed=call(fresh,{'token':token,'password':registration['password']},fc,path='api/registration-draft.php?action=verify')
+check(confirmed['approval_pending'],'confirmed email requires administrator approval')
+call(fresh,registration,fc,401,'api/account-draft.php?action=login')
+users=call(admin,path='api/admin-users.php')['users']
+candidate=next(row for row in users if row['email']==registration['email'])
+call(admin,{'id':int(candidate['id']),'active':True},ac,path='api/admin-users.php')
 call(fresh,registration,fc,path='api/account-draft.php?action=login')
 fc=call(fresh,path='api/account-draft.php?action=session')['csrf']
 code=r'$s=require dirname(getcwd())."/pdg-shop-db.php";$d=new PDO("mysql:host=".$s["host"].";dbname=".$s["database"],$s["username"],$s["password"]);$d->exec("INSERT INTO products(brand,category,code,name,price) VALUES(\"Schrack Technik\",\"Електроапаратура / Автоматични прекъсвачи\",\"BM617116\",\"Fixture breaker\",4.50)");$first=(int)$d->lastInsertId();$d->exec("INSERT INTO products(brand,category,code,name,price) VALUES(\"Schrack Technik\",\"Електроапаратура / Табла и корпуси\",\"WSA8060260\",\"Fixture enclosure\",100.00)");echo json_encode([$first,(int)$d->lastInsertId()]);'
