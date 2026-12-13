@@ -25,10 +25,12 @@ jobs:
           export NODE_PATH=/tmp/pdg-growth-ui/node_modules
           export PDG_JSDOM="$NODE_PATH/jsdom"
           "$NODE_PATH/.bin/playwright" install --with-deps chromium
+          failed=0
           for test in tests/*_test.js tests/*_test.cjs; do
             case "$test" in *vendor_browser_test.cjs) continue;; esac
-            node "$test"
+            node "$test" || { echo "::error file=$test::Regression test failed"; failed=1; }
           done
+          exit "$failed"
   commerce:
     runs-on: ubuntu-latest
     services:
