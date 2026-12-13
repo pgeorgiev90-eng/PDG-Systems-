@@ -26,7 +26,9 @@ jobs:
           import os
           import re
           import ssl
+          import time
           from pathlib import Path
+          from urllib.error import HTTPError
           from urllib.request import Request, urlopen
 
           page = 'gotovi-reshenia.html'
@@ -75,11 +77,22 @@ jobs:
               url = base + route
               if route not in previews and not route.startswith('gotov-komplekt-'):
                   url += '?ready=' + sha
-              request = Request(url, headers={'User-Agent': 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)'})
-              with urlopen(request, timeout=20) as res:
-                  if route in previews and res.headers.get_content_type() != 'image/jpeg':
-                      raise RuntimeError('Invalid share photo content type: ' + route)
-                  return res.read()
+              headers = {}
+              if route in previews or route.startswith('gotov-komplekt-'):
+                  headers['User-Agent'] = 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)'
+              request = Request(url, headers=headers)
+              for attempt in range(4):
+                  try:
+                      with urlopen(request, timeout=20) as res:
+                          if route in previews and res.headers.get_content_type() != 'image/jpeg':
+                              raise RuntimeError('Invalid share photo content type: ' + route)
+                          return res.read()
+                  except HTTPError as exc:
+                      if exc.code != 429 or attempt == 3:
+                          raise
+                      delay = exc.headers.get('Retry-After', '30')
+                      print('HTTP 429 for ' + route + ', waiting to retry', flush=True)
+                      time.sleep(max(30, int(delay)) if delay.isdigit() else 60)
 
           with ftplib.FTP_TLS(context=ssl.create_default_context(), timeout=45) as ftp:
               ftp.connect('185.80.2.82', 21)
