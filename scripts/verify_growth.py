@@ -1,4 +1,5 @@
 import hashlib
+from decimal import Decimal, InvalidOperation
 import json
 import os
 import time
@@ -42,9 +43,19 @@ with read('api/products.php') as response:
     assert len(data['products']) >= 905
     assert data['prices_visible'] is True
     assert all(p['description'] for p in data['products'])
-    assert any(isinstance(p['price'], (int, float)) and p['price'] > 0 for p in data['products'])
+    priced = []
+    for product in data['products']:
+        if product['price'] is None:
+            continue
+        try:
+            price = Decimal(str(product['price']))
+        except InvalidOperation as error:
+            raise AssertionError(('Invalid public price', product['id'])) from error
+        assert price.is_finite() and price > 0, ('Invalid public price', product['id'])
+        priced.append(product['id'])
+    assert priced, 'Expected visible public prices'
+    product_id = priced[0]
     print('Verified public descriptions and visible prices:', len(data['products']))
-    product_id = next(p['id'] for p in data['products'] if isinstance(p['price'], (int, float)) and p['price'] > 0)
 with read('catalog.html') as response:
     assert 'text/html' in response.headers['Content-Type']
     assert b'rel="canonical"' in response.read()
