@@ -7,6 +7,9 @@ on:
       - shop.html
       - robots.txt
       - social-page.php
+      - product.html
+      - catalog.html
+      - api/product-seo.php
       - api/social-metadata.php
       - assets/pdg-social.jpg
       - tests/social_metadata.php
