@@ -87,6 +87,8 @@ jobs:
                   expected_url = base + 'product.html?' + urllib.parse.urlencode({'id': product_id, 'slug': params['slug'][0]})
               assert 'text/html' in headers.get('Content-Type', ''), path
               t = Tags(); t.feed(body.decode('utf-8'))
+              if path.split('?')[0] in ('shop.html', 'catalog.html', 'product.html'):
+                  assert b'product-share.js?v=1' in body, (path, 'product sharing script missing')
               for key in ('og:title','og:description','og:url','og:type','og:site_name','og:locale','og:image','og:image:alt','twitter:card','twitter:title','twitter:description','twitter:image'):
                   assert len(t.meta.get(key, [])) == 1 and t.meta[key][0], (path, key)
               assert t.meta['og:url'] == [expected_url], (path, t.meta['og:url'])
@@ -126,6 +128,8 @@ jobs:
                   check('', base)
                   check('shop.html', base+'shop.html')
                   check('catalog.html', base+'catalog.html')
+                  share_script, _ = get('product-share.js')
+                  assert share_script == Path('product-share.js').read_bytes(), 'published sharing script differs'
                   products = json.loads(get('api/products.php')[0])['products']
                   p = next(p for p in products if str(p.get('imageUrl') or '').startswith('https://'))
                   check('product.html?id='+str(p['id']), None, p['name']+' – цена и характеристики | PDG Systems', product_id=p['id'])
