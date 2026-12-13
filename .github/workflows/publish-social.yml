@@ -125,7 +125,7 @@ jobs:
                   category = products[0]['category']
                   category_path = 'catalog.html?category='+urllib.parse.quote(category, safe='')
                   check(category_path, base+category_path, category+' | PDG Systems')
-                  check('catalog.html?section=inverters', base+'catalog.html?section=inverters', 'Инвертори | PDG Systems')
+                  check('catalog.html?section=inverters', base+'catalog.html?section=inverters', 'Соларни инвертори | PDG Systems')
                   image, headers = get('assets/pdg-social.jpg')
                   assert headers.get('Content-Type','').startswith('image/jpeg') and image[:2] == b'\xff\xd8'
                   try: get('product.html?id=invalid')
