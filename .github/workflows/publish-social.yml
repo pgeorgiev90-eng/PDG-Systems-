@@ -86,7 +86,7 @@ jobs:
               assert t.canonical == [expected_url], path
               assert t.meta['og:image'][0].startswith('https://'), path
               assert t.meta['twitter:image'] == t.meta['og:image'], path
-              if title: assert t.meta['og:title'] == [title], path
+              if title: assert t.meta['og:title'] == [title], (path, t.meta['og:title'])
               print('Verified server-rendered Open Graph:', path, flush=True)
           with ftplib.FTP_TLS(context=ssl.create_default_context(), timeout=35) as ftp:
               ftp.connect(os.environ['FTP_HOST'], 21)
@@ -121,7 +121,7 @@ jobs:
                   check('catalog.html', base+'catalog.html')
                   products = json.loads(get('api/products.php')[0])['products']
                   p = next(p for p in products if str(p.get('imageUrl') or '').startswith('https://'))
-                  check('product.html?id='+str(p['id']), None, p['name']+' | PDG Systems', product_id=p['id'])
+                  check('product.html?id='+str(p['id']), None, p['name']+' – цена и характеристики | PDG Systems', product_id=p['id'])
                   category = products[0]['category']
                   category_path = 'catalog.html?category='+urllib.parse.quote(category, safe='')
                   check(category_path, base+category_path, category+' | PDG Systems')
