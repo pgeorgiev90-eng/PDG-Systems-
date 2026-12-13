@@ -39,6 +39,7 @@ jobs:
           photos = [route for route in photos if ('/' + route).encode() in new_page]
           detail_pages = sorted(str(route) for route in Path('.').glob('gotov-komplekt-*.html'))
           previews = {}
+          share_paths = {}
           base = 'https://pdgsystems.bg/'
           for route in detail_pages:
               stem = Path(route).stem.removeprefix('gotov-komplekt-')
@@ -47,6 +48,12 @@ jobs:
               if html.count(f'<meta property="og:image" content="{base}{image}">'.encode()) != 1:
                   raise RuntimeError('Missing kit-specific Open Graph photo: ' + route)
               previews[image] = Path(image).read_bytes()
+              link = re.search(rb'data-kit-url="/([^"]+)"', html)
+              if not link or b'data-kit-url="/' + link[1] + b'"' not in new_page:
+                  raise RuntimeError('Share link differs between kit and listing: ' + route)
+              if b'<meta property="og:url" content="' + base.encode() + link[1] + b'">' not in html:
+                  raise RuntimeError('Share link differs from Open Graph URL: ' + route)
+              share_paths[route] = link[1].decode()
           if detail_pages:
               detail_pages.extend(['ready-kit-specs.js', 'ready-kit-actions.js', 'auth.html'])
           assets = {route: Path(route).read_bytes() for route in (*photos, *previews, *detail_pages)}
@@ -74,7 +81,7 @@ jobs:
               ftp.rename(temporary, route)
 
           def public(route):
-              url = base + route
+              url = base + share_paths.get(route, route)
               if route not in previews and not route.startswith('gotov-komplekt-'):
                   url += '?ready=' + sha
               headers = {}
