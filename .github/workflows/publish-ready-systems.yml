@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['gotovi-reshenia.html', 'gotov-komplekt-*.html', 'ready-kit-specs.js', 'assets/products/ready-*-white.jpg', '.github/workflows/publish-ready-systems.yml']
+    paths: ['gotovi-reshenia.html', 'gotov-komplekt-*.html', 'ready-kit-specs.js', 'ready-kit-actions.js', 'assets/products/ready-*-white.jpg', '.github/workflows/publish-ready-systems.yml']
 permissions:
   contents: read
 concurrency:
@@ -37,7 +37,7 @@ jobs:
           photos = [route for route in photos if ('/' + route).encode() in new_page]
           detail_pages = sorted(str(route) for route in Path('.').glob('gotov-komplekt-*.html'))
           if detail_pages:
-              detail_pages.append('ready-kit-specs.js')
+              detail_pages.extend(['ready-kit-specs.js', 'ready-kit-actions.js', 'auth.html'])
           assets = {route: Path(route).read_bytes() for route in (*photos, *detail_pages)}
           sections = re.findall(marker, Path('shop.html').read_bytes())
           if len(sections) != 1:
