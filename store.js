@@ -29,6 +29,23 @@
   const summary=document.getElementById('cart-summary');
   const financing=document.getElementById('cart-unicredit');
   const financingTotal=document.getElementById('cart-unicredit-total');
+  const financingButton=document.getElementById('cart-unicredit-preview');
+  const financingResult=document.getElementById('cart-unicredit-result');
+  const financingPending=document.getElementById('cart-unicredit-pending');
+  if(financingButton) financingButton.onclick=async()=>{
+    const revision=cart.revision;
+    financingButton.disabled=true;
+    financingResult.textContent='Изчисляване…';
+    try {
+      const data=await request('api/financing-quote.php',{revision});
+      if (cart?.revision!==revision) return;
+      const terms=node('ul');
+      for (const term of data.terms) terms.append(node('li',term.months+' мес. × '+money(term.monthlyCents)));
+      financingResult.replaceChildren('Ориентировъчни вноски върху '+money(data.totalCents)+' с ДДС, при 0 € първоначална вноска.',terms);
+    } catch {
+      if (cart?.revision===revision) financingResult.textContent='Калкулаторът временно не е достъпен.';
+    } finally { financingButton.disabled=false; }
+  };
   function failed(error){
     cart=null;cartState=error.message==='authentication_required'?'login':'error';updateBadge();
     if(!root)return;root.replaceChildren();summary?.replaceChildren();if(form)form.hidden=true;
@@ -46,6 +63,9 @@
     if(financing&&financingTotal){
       financing.hidden=!cart.can_checkout||!cart.items.length||cart.total_cents<=0;
       financingTotal.textContent=financing.hidden?'':money(cart.total_cents);
+      if (financingButton) financingButton.hidden=!cart.financingPreview;
+      if (financingPending) financingPending.hidden=!!cart.financingPreview;
+      if (financingResult) financingResult.textContent='';
     }
     if(!cart.items.length){root.append(node('p','Количката е празна. Разгледайте каталога и добавете продукти.'));form.hidden=true;return;}
     form.hidden=false;

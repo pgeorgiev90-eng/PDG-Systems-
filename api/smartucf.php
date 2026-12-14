@@ -30,11 +30,21 @@ function smartucf_systems_order_code(array $categories): ?string
     return SMARTUCF_SYSTEMS_ELECTRONICS_CODE;
 }
 
+function smartucf_systems_sandbox_enabled(): bool
+{
+    return getenv('SMARTUCF_SYSTEMS_ENABLED') === 'true' &&
+        getenv('SMARTUCF_SYSTEMS_MODE') === 'sandbox-json';
+}
+
+function smartucf_systems_preview_enabled(): bool
+{
+    return smartucf_systems_sandbox_enabled() && getenv('SMARTUCF_SYSTEMS_PREVIEW') === 'true';
+}
+
 function smartucf_systems_settings(): array
 {
     $keys = ['COEFF_URL', 'CERT_PATH', 'KEY_PATH', 'USER', 'PASS'];
-    if (getenv('SMARTUCF_SYSTEMS_ENABLED') !== 'true' ||
-        getenv('SMARTUCF_SYSTEMS_MODE') !== 'sandbox-json') {
+    if (!smartucf_systems_sandbox_enabled()) {
         throw new RuntimeException('SmartUCF Systems sandbox is disabled');
     }
     $settings = [];
@@ -102,6 +112,26 @@ function smartucf_systems_post(array $settings, string $endpoint, array $fields)
     }
 }
 
+function smartucf_systems_terms(string $code): array
+{
+    $settings = smartucf_systems_settings();
+    $reply = smartucf_systems_post($settings, $settings['COEFF_URL'], ['onlineProductCode'=>$code]);
+    $terms = [];
+    foreach (is_array($reply['coeffList'] ?? null) ? $reply['coeffList'] : [] as $row) {
+        $months = filter_var($row['installmentCount'] ?? null, FILTER_VALIDATE_INT);
+        $coeff = $row['coeff'] ?? null;
+        if (($row['onlineProductCode'] ?? null) !== $code || $months === false || $months < 1 ||
+            $months > 999 || !is_numeric($coeff) || !is_finite((float)$coeff) || (float)$coeff <= 0 ||
+            isset($terms[$months])) {
+            throw new RuntimeException('Invalid SmartUCF coefficient table');
+        }
+        $terms[$months] = ['months'=>$months, 'coefficient'=>(float)$coeff];
+    }
+    if (!$terms) throw new RuntimeException('Missing SmartUCF coefficients');
+    ksort($terms, SORT_NUMERIC);
+    return array_values($terms);
+}
+
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') !== __FILE__) {
     return;
 }
@@ -110,14 +140,8 @@ if (PHP_SAPI !== 'cli') {
     exit;
 }
 try {
-    $settings = smartucf_systems_settings();
     foreach ([SMARTUCF_SYSTEMS_SOLAR_CODE, SMARTUCF_SYSTEMS_ELECTRONICS_CODE] as $code) {
-        $reply = smartucf_systems_post($settings, $settings['COEFF_URL'], [
-            'onlineProductCode' => $code,
-        ]);
-        if (!is_array($reply['coeffList'] ?? null) || count($reply['coeffList']) === 0) {
-            throw new RuntimeException('SmartUCF returned no coefficients for ' . $code);
-        }
+        smartucf_systems_terms($code);
         fwrite(STDOUT, "SmartUCF: sandbox coefficient check passed for " . $code . PHP_EOL);
     }
 } catch (Throwable $error) {
