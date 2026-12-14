@@ -1,9 +1,43 @@
 <?php
 declare(strict_types=1);
 
+// Online product codes from the PDG Systems UniCredit mapping (sheet "Мапинг", E2:E3).
+const SMARTUCF_SYSTEMS_SOLAR_CODE = 'POS SCE COM3';
+const SMARTUCF_SYSTEMS_ELECTRONICS_CODE = 'POS ETR COM3';
+
+function smartucf_systems_product_code(string $category): ?string
+{
+    $category = trim($category);
+    if (in_array($category, [
+        'Фотоволтаични панели', 'Фотоволтаични системи', 'Соларни системи', 'Слънчеви колектори',
+        'Инвертори', 'Хибридни инвертори', 'Мрежови инвертори', 'Соларни инвертори',
+    ], true) || preg_match('/^(?:фотоволтаични|соларни) системи(?:\\s*\\/|$)/iu', $category)) {
+        return SMARTUCF_SYSTEMS_SOLAR_CODE;
+    }
+    if (in_array($category, ['Електроапаратура', 'Защити и апаратура', 'Табла и кутии'], true) ||
+        preg_match('/^електроапаратура\\s*\\/\\s*\\S/iu', $category)) {
+        return SMARTUCF_SYSTEMS_ELECTRONICS_CODE;
+    }
+    return null;
+}
+
+function smartucf_systems_order_code(array $categories): ?string
+{
+    if ($categories === []) {
+        return null;
+    }
+    $first = smartucf_systems_product_code($categories[0]);
+    foreach ($categories as $category) {
+        if (smartucf_systems_product_code($category) !== $first) {
+            return null;
+        }
+    }
+    return $first;
+}
+
 function smartucf_systems_settings(): array
 {
-    $keys = ['COEFF_URL', 'CERT_PATH', 'KEY_PATH', 'USER', 'PASS', 'PRODUCT_CODE'];
+    $keys = ['COEFF_URL', 'CERT_PATH', 'KEY_PATH', 'USER', 'PASS'];
     if (getenv('SMARTUCF_SYSTEMS_ENABLED') !== 'true' ||
         getenv('SMARTUCF_SYSTEMS_MODE') !== 'sandbox-json') {
         throw new RuntimeException('SmartUCF Systems sandbox is disabled');
@@ -82,13 +116,15 @@ if (PHP_SAPI !== 'cli') {
 }
 try {
     $settings = smartucf_systems_settings();
-    $reply = smartucf_systems_post($settings, $settings['COEFF_URL'], [
-        'onlineProductCode' => $settings['PRODUCT_CODE'],
-    ]);
-    if (!is_array($reply['coeffList'] ?? null) || count($reply['coeffList']) === 0) {
-        throw new RuntimeException('SmartUCF returned no coefficients');
+    foreach ([SMARTUCF_SYSTEMS_SOLAR_CODE, SMARTUCF_SYSTEMS_ELECTRONICS_CODE] as $code) {
+        $reply = smartucf_systems_post($settings, $settings['COEFF_URL'], [
+            'onlineProductCode' => $code,
+        ]);
+        if (!is_array($reply['coeffList'] ?? null) || count($reply['coeffList']) === 0) {
+            throw new RuntimeException('SmartUCF returned no coefficients for ' . $code);
+        }
+        fwrite(STDOUT, "SmartUCF: sandbox coefficient check passed for " . $code . PHP_EOL);
     }
-    fwrite(STDOUT, "SmartUCF: sandbox coefficient check passed.\n");
 } catch (Throwable $error) {
     $message = $error instanceof RuntimeException ? $error->getMessage() : 'Invalid SmartUCF response or local runtime configuration';
     fwrite(STDERR, $message . PHP_EOL);

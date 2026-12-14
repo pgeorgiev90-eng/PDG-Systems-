@@ -91,6 +91,7 @@ jobs:
         run: |
           php -l api/contact-enquiries.php
           php -l api/smartucf.php
+          php -r 'require "api/smartucf.php"; if (smartucf_systems_product_code("Фотоволтаични панели") !== "POS SCE COM3" || smartucf_systems_product_code("Електроапаратура / Табла и корпуси") !== "POS ETR COM3" || smartucf_systems_order_code(["Фотоволтаични панели", "Инвертори"]) !== "POS SCE COM3" || smartucf_systems_order_code(["Фотоволтаични панели", "Електроапаратура"]) !== null || smartucf_systems_product_code("Архивни модели") !== null) exit(1);'
           php -l api/enquiry-inbox.php
           php -l api/admin-site-metrics.php
           php -l api/site-metrics-common.php
