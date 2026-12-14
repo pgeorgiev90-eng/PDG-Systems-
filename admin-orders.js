@@ -5,13 +5,71 @@
   const money=c=>(Number(c)/100).toLocaleString('bg-BG',{style:'currency',currency:'EUR'});
   let csrf='',page=1,current=null;
   async function req(url,data){const options={cache:'no-store',credentials:'same-origin'};if(data){options.method='POST';options.headers={'Content-Type':'application/json','X-CSRF-Token':csrf};options.body=JSON.stringify(data);}const r=await fetch(url,options),d=await r.json();if(!r.ok)throw Error(d.error);return d;}
-  function error(e){$('status').textContent=['authentication_required','forbidden','session_expired'].includes(e.message)?'Необходим е администраторски вход. Влезте от страницата за вход.':'Неуспешна операция. Опитайте отново.';}
+  function error(e){if(e.message==='financing_contract_required'){$('status').textContent='Обнови банковия статус. Изпращането изисква сключен договор.';return;}$('status').textContent=['authentication_required','forbidden','session_expired'].includes(e.message)?'Необходим е администраторски вход. Влезте от страницата за вход.':'Неуспешна операция. Опитайте отново.';}
   async function open(id){
     const data=await req('api/admin-orders.php?id='+id);if(current!==id)return;
     const o=data.order,root=$('detail');root.replaceChildren(node('h2',o.order_number));
     for(const text of [o.customer_name,'Имейл: '+o.email,'Телефон: '+o.phone,'Адрес: '+o.city+', '+o.address,'Бележка: '+(o.notes||'—'),'Създадена: '+o.created_at+' (сървърно време)'])root.append(node('p',text));
     for(const p of data.items){const row=node('div');row.className='order-item';row.append(node('strong',p.name),node('p',p.code+' · '+p.quantity+' × '+money(p.unit_cents)+' без ДДС'),node('p',money(p.line_cents)+' без ДДС'));root.append(row);}
     root.append(node('p','Без ДДС: '+money(o.subtotal_cents)),node('p','ДДС: '+money(o.vat_cents)),node('strong','Продукти с ДДС: '+money(o.total_cents)),node('p','Доставката и плащането се уточняват с клиента.'));
+    if(data.financing){
+      const f=data.financing;
+      const bankStatus=node('p','UniCredit '+f.bank_order_no+' · '+(f.message||f.status));
+      bankStatus.setAttribute('role','status');
+      const refreshBank=node('button','Обнови статуса от UniCredit');refreshBank.type='button';
+      refreshBank.onclick=async()=>{
+        refreshBank.disabled=true;
+        try{
+          const reply=await req('api/admin-orders.php',{id:Number(id),refreshFinancing:true});
+          bankStatus.textContent='UniCredit · '+reply.status+' · '+reply.message;
+        }catch{bankStatus.textContent='Статусът в UniCredit е недостъпен.';}
+        finally{refreshBank.disabled=false;}
+      };
+      const uploads=node('fieldset');
+      uploads.hidden=f.status!=='60'||!!f.invoice_state;
+      const fields=[['Номер на фактура','text'],['Фактура (PDF)','file'],['Фактура за аванс (ако има)','file']]
+        .map(([text,type])=>{
+          const label=node('label',text+' '),input=node('input');input.type=type;
+          if(type==='file')input.accept='.pdf';else input.maxLength=255;
+          label.append(input);uploads.append(label);return input;
+        });
+      const send=node('button','Изпрати фактура към UniCredit');send.type='button';
+      uploads.append(send);
+      const refresh=refreshBank.onclick;
+      refreshBank.onclick=async()=>{
+        await refresh();
+        uploads.hidden=!bankStatus.textContent.startsWith('UniCredit · 60 ·')||!!f.invoice_state;
+      };
+      async function encodeInvoice(file){
+        if(!file||file.size>2097152)throw Error('Избери PDF файл до 2 MB.');
+        const bytes=new Uint8Array(await file.arrayBuffer());let binary='';
+        for(let offset=0;offset<bytes.length;offset+=16384)binary+=String.fromCharCode(...bytes.subarray(offset,offset+16384));
+        return {fileName:file.name,fileContent:btoa(binary)};
+      }
+      send.onclick=async()=>{
+        const [number,invoice,advance]=fields;
+        if(!number.value.trim()){bankStatus.textContent='Въведи номер на фактура.';return;}
+        send.disabled=true;
+        try{
+          const payload={id:Number(id),invoiceNo:number.value.trim(),invoiceFile:await encodeInvoice(invoice.files[0])};
+          if(advance.files[0])payload.initialPaymentInvoiceFile=await encodeInvoice(advance.files[0]);
+          await req('api/admin-financing-invoice.php',payload);
+          f.invoice_state='sent';uploads.hidden=true;
+          bankStatus.textContent='Фактурата е приета за обработка от UniCredit.';
+        }catch(error){
+          bankStatus.textContent=({
+            invalid_invoice:'Избери валидна PDF фактура до 2 MB.',
+            invoice_too_large:'Файловете надвишават допустимия размер.',
+            contract_required:'Договорът трябва да е сключен и да чака фактура.',
+            invoice_review_required:'Провери приемането на фактурата в UniCredit.',
+            financing_unavailable:'Услугата временно е недостъпна.',
+          })[error.message]||error.message;
+        }finally{send.disabled=false;}
+      };
+      if(f.invoice_state)bankStatus.textContent+=' · Фактура: '+
+        ({sent:'изпратена',pending:'в обработка',review:'провери в UniCredit'}[f.invoice_state]);
+      root.append(bankStatus,refreshBank,uploads);
+    }
     const label=node('label','Статус '),select=node('select');select.setAttribute('aria-label','Статус на поръчката');for(const [key,text] of Object.entries(labels)){const option=new Option(text,key);select.add(option);}select.value=o.status;label.append(select);const save=node('button','Запази статуса');save.type='button';
     save.onclick=async()=>{save.disabled=true;try{const result=await req('api/admin-orders.php',{id:Number(id),status:select.value});$('status').textContent=result.warranty==='sent'?'Гаранционната карта е приета за изпращане.':result.warranty==='review'?'Гаранционната карта изисква проверка преди повторно изпращане.':result.warranty==='pending'?'Статусът е запазен. Гаранционната карта още не е изпратена.':'Статусът е запазен.';await list();}catch(e){error(e);}finally{save.disabled=false;}};
     const actions=node('div');actions.className='actions';actions.append(label,save);root.append(actions);
@@ -27,6 +85,22 @@
     }
   }
   async function list(){const data=await req('api/admin-orders.php?page='+page);$('orders').replaceChildren();for(const o of data.orders){const b=node('button');b.type='button';b.append(node('strong',(o.order_number.startsWith('PDG-Q-')?'Бърза поръчка · ':'')+o.order_number),node('div',o.customer_name),node('div',money(o.total_cents)+' · '+labels[o.status]),node('small',o.created_at));b.onclick=()=>{current=Number(o.id);open(current).catch(error);};$('orders').append(b);}if(!data.orders.length)$('orders').append(node('p','Все още няма поръчки.'));$('page').textContent='Страница '+page+' · '+data.total+' поръчки';$('prev').disabled=page<=1;$('next').disabled=page*30>=data.total;}
+  const financeCheck=node('button','Провери UniCredit в тестова среда');
+  financeCheck.type='button';
+  const financeStatus=node('p');
+  financeStatus.setAttribute('role','status');
+  $('reload').after(financeCheck,financeStatus);
+  financeCheck.onclick=async()=>{
+    financeCheck.disabled=true;
+    financeStatus.textContent='Проверка…';
+    try {
+      const {products}=await req('api/admin-financing.php');
+      financeStatus.textContent=products.map(({code,status,terms})=>code+' · '+(
+        status==='ready'?terms.map(term=>term.months).join(', ')+' мес.':
+        status==='disabled'?'Тестовата среда е изключена':'Няма достъпни условия')).join(' | ');
+    }catch{financeStatus.textContent='Проверката е неуспешна.';}
+    finally{financeCheck.disabled=false;}
+  };
   $('reload').onclick=()=>list().catch(error);$('prev').onclick=()=>{page=Math.max(1,page-1);list().catch(error);};$('next').onclick=()=>{page++;list().catch(error);};
   (async()=>{try{const s=await req('api/account-draft.php?action=session');if(s.user?.role!=='admin'){const a=node('a','Вход в профила');a.href='auth.html';$('status').replaceChildren(node('span','Необходим е администраторски вход. '),a);return;}csrf=s.csrf;await list();$('orders-app').hidden=false;const wanted=Number(new URLSearchParams(location.search).get('order_id'));if(Number.isSafeInteger(wanted)&&wanted>0){current=wanted;await open(wanted);}$('status').textContent='Поръчките се записват в базата на магазина.';}catch(e){error(e);}})();
 })();

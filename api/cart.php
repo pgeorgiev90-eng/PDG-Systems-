@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require __DIR__.'/shop-common.php';
+require __DIR__.'/smartucf.php';
 try {
     $db=shop_db();
     $account=pdg_pricing_account($db,true);
@@ -8,7 +9,7 @@ try {
     shop_customer_cart();
     pdg_commerce_schema($db);
     $db->exec(file_get_contents(dirname(__DIR__).'/database/orders-schema.sql'));
-    if ($_SERVER['REQUEST_METHOD']==='GET') shop_answer(200,shop_quote($db,$account));
+    if ($_SERVER['REQUEST_METHOD']==='GET') shop_answer(200,shop_quote($db,$account) + ['financingPreview'=>smartucf_systems_preview_enabled(), 'financingApplications'=>smartucf_systems_applications_enabled()]);
     $input=shop_input();
     $action=$input['action']??'';
     if ($action==='clear') {
@@ -28,5 +29,5 @@ try {
         }
     } else shop_answer(422,['error'=>'invalid_action']);
     $_SESSION['checkout_key']=bin2hex(random_bytes(32));
-    shop_answer(200,shop_quote($db,$account));
+    shop_answer(200,shop_quote($db,$account) + ['financingPreview'=>smartucf_systems_preview_enabled(), 'financingApplications'=>smartucf_systems_applications_enabled()]);
 } catch (Throwable $e) { shop_answer(503,['error'=>'shop_unavailable']); }

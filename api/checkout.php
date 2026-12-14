@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require __DIR__.'/shop-common.php';
+require __DIR__.'/smartucf.php';
 try {
     $db=shop_db();
     $account=pdg_pricing_account($db,true);
@@ -22,6 +23,26 @@ try {
     if (!filter_var($customer['email'],FILTER_VALIDATE_EMAIL)||!preg_match('/^[+0-9() .-]{6,40}$/D',$customer['phone'])||($input['acknowledge']??false)!==true) shop_answer(422,['error'=>'invalid_customer']);
     $delivery=$input['delivery_method']??'quote';
     if(!in_array($delivery,['quote','courier','pickup','heavy'],true))shop_answer(422,['error'=>'invalid_delivery']);
+    $bank = null;
+    $term = null;
+    $code = null;
+    if (isset($input['financingMonths'])) {
+        if (!is_int($input['financingMonths']) || ($bank = smartucf_systems_application_settings()) === null) {
+            shop_answer(422, ['error'=>'financing_unavailable']);
+        }
+        $ids = array_keys($_SESSION['cart']);
+        if (!$ids) shop_answer(422, ['error'=>'empty_cart']);
+        $q = $db->prepare('SELECT category FROM products WHERE id IN ('.implode(',',array_fill(0,count($ids),'?')).')');
+        $q->execute($ids);
+        $categories = $q->fetchAll(PDO::FETCH_COLUMN);
+        if (count($categories) !== count($ids)) shop_answer(409, ['error'=>'cart_changed']);
+        $code = smartucf_systems_order_code($categories);
+        foreach (smartucf_systems_terms($code) as $candidate) {
+            if ($candidate['months'] === $input['financingMonths']) $term = $candidate;
+        }
+        if (!$term) shop_answer(422, ['error'=>'financing_unavailable']);
+    }
+    $bankPayload = null;
     $db->exec(file_get_contents(dirname(__DIR__).'/database/orders-schema.sql'));
     // Serialize the per-IP counter independently of session cookies.
     $s=require dirname(__DIR__,2).'/pdg-shop-db.php';
@@ -46,6 +67,17 @@ try {
         $q=$db->prepare('INSERT INTO pdg_orders (order_number,request_key,customer_name,email,phone,city,address,notes,subtotal_cents,vat_cents,total_cents) VALUES (?,?,?,?,?,?,?,?,?,?,?)');
         $q->execute([$number,$request,$customer['name'],$customer['email'],$customer['phone'],$customer['city'],$customer['address'],$customer['notes'],$quote['subtotal_cents'],$quote['vat_cents'],$quote['total_cents']]);
         $id=(int)$db->lastInsertId();
+        if ($term !== null) {
+            $q = $db->prepare('SELECT category FROM products WHERE id IN ('.implode(',',array_fill(0,count($ids),'?')).')');
+            $q->execute($ids);
+            if (smartucf_systems_order_code($q->fetchAll(PDO::FETCH_COLUMN)) !== $code) {
+                $db->rollBack();
+                shop_answer(409, ['error'=>'cart_changed']);
+            }
+            $bankPayload = smartucf_systems_payload($quote, $term['months'], $term['coefficient'], $code);
+            $q = $db->prepare('INSERT INTO pdg_smartucf_applications (order_id,bank_order_no) VALUES (?,?)');
+            $q->execute([$id, $bankPayload['orderNo']]);
+        }
         $q=$db->prepare('INSERT INTO pdg_order_items (order_id,product_id,code,name,quantity,unit_cents,line_cents) VALUES (?,?,?,?,?,?,?)');
         foreach ($quote['items'] as $item) $q->execute([$id,$item['id'],$item['code'],$item['name'],$item['quantity'],$item['unit_cents'],$item['line_cents']]);
         $owner=$db->prepare('INSERT INTO pdg_order_owners(order_id,user_id,delivery_method) VALUES(?,?,?)');$owner->execute([$id,$account['id'],$delivery]);
@@ -60,8 +92,28 @@ try {
     } else {$number=$previous['order_number'];$quote['total_cents']=(int)$previous['total_cents'];}
     $db->commit();
     $receipt=['ok'=>true,'order_number'=>$number,'total_cents'=>$quote['total_cents'],'currency'=>'EUR'];
-    $_SESSION['last_order']=['key'=>$key,'receipt'=>$receipt];
+    $retryReceipt=$receipt;
+    if ($bankPayload !== null) $retryReceipt['financing']=['review'=>true];
+    $_SESSION['last_order']=['key'=>$key,'receipt'=>$retryReceipt];
     $_SESSION['cart']=[];$_SESSION['checkout_key']=bin2hex(random_bytes(32));
+    session_write_close();
+    if ($bankPayload !== null) {
+        try {
+            $receipt['financing'] = ['redirect'=>smartucf_systems_session($bank, $bankPayload)];
+            $status = '05';
+            $message = 'Създадена банковата сесия';
+        } catch (Throwable $e) {
+            $receipt['financing'] = ['review'=>true];
+            $status = 'review';
+            $message = 'Неуспешен или непотвърден старт. Проверете в UniCredit.';
+        }
+        try {
+            $q = $db->prepare("UPDATE pdg_smartucf_applications SET status=?,message=? WHERE order_id=? AND status='pending'");
+            $q->execute([$status,$message,$id]);
+        } catch (Throwable $e) {
+            error_log('Unable to record SmartUCF start outcome');
+        }
+    }
     shop_answer(200,$receipt);
 } catch (Throwable $e) {
     if (isset($db)&&$db->inTransaction()) $db->rollBack();
