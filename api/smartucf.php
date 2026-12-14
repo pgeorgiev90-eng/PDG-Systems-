@@ -41,6 +41,86 @@ function smartucf_systems_preview_enabled(): bool
     return smartucf_systems_sandbox_enabled() && getenv('SMARTUCF_SYSTEMS_PREVIEW') === 'true';
 }
 
+function smartucf_systems_application_settings(): ?array
+{
+    if (!smartucf_systems_preview_enabled() || getenv('SMARTUCF_SYSTEMS_APPLICATIONS') !== 'true') return null;
+    $settings = smartucf_systems_settings();
+    foreach (['START_URL', 'STATUS_URL', 'INVOICE_URL', 'REDIRECT_URL'] as $name) {
+        $url = getenv('SMARTUCF_SYSTEMS_'.$name) ?: '';
+        $parts = parse_url($url);
+        if (!filter_var($url, FILTER_VALIDATE_URL) || ($parts['scheme'] ?? '') !== 'https' ||
+            empty($parts['host']) || isset($parts['pass']) ||
+            isset($parts['user']) || isset($parts['fragment'])) {
+            throw new RuntimeException('Invalid SmartUCF application URL');
+        }
+        $settings[$name] = $url;
+    }
+    $field = getenv('SMARTUCF_SYSTEMS_POST_FIELD') ?: '';
+    if (!preg_match('/^[A-Za-z][A-Za-z0-9_]{0,59}$/D', $field)) {
+        throw new RuntimeException('Invalid SmartUCF POST field');
+    }
+    $settings['POST_FIELD'] = $field;
+    return $settings;
+}
+
+function smartucf_systems_applications_enabled(): bool
+{
+    try { return smartucf_systems_application_settings() !== null; }
+    catch (Throwable $e) { return false; }
+}
+
+function smartucf_systems_session(array $settings, array $payload): array
+{
+    $reply = smartucf_systems_post($settings, $settings['START_URL'], $payload);
+    $sessionId = $reply['sucfOnlineSessionID'] ?? null;
+    if (!is_string($sessionId) || trim($sessionId) === '' || strlen($sessionId) > 200) {
+        throw new RuntimeException('Invalid SmartUCF session');
+    }
+    return ['action'=>$settings['REDIRECT_URL'], 'fields'=>[[$settings['POST_FIELD'], $sessionId]]];
+}
+
+function smartucf_systems_refresh(PDO $db, array $settings, array $row): array
+{
+    $reply = smartucf_systems_post($settings, $settings['STATUS_URL'], ['orderNo'=>$row['bank_order_no']]);
+    $code = (string)($reply['reqStatusCode'] ?? '');
+    if (!preg_match('/^[0-9]{2}$/D', $code)) throw new RuntimeException('Invalid SmartUCF status');
+    $message = mb_substr((string)($reply['reqStatusText'] ?? ''), 0, 100);
+    $query = $db->prepare('UPDATE pdg_smartucf_applications SET status=?, message=? WHERE order_id=?');
+    $query->execute([$code, $message, $row['order_id']]);
+    return ['status'=>$code, 'message'=>$message];
+}
+
+function smartucf_systems_payload(array $quote, int $months, float $coefficient, string $code): array
+{
+    $items = [];
+    $net = 0;
+    $gross = 0;
+    foreach ($quote['items'] as $item) {
+        $net += $item['line_cents'];
+        $next = $net + intdiv($net * 20 + 50, 100);
+        $quantity = $item['quantity'];
+        $unit = intdiv($next - $gross, $quantity);
+        $extra = ($next - $gross) % $quantity;
+        $line = ['name'=>mb_substr($item['name'], 0, 100), 'code'=>mb_substr($item['code'], 0, 50)];
+        foreach ([[$quantity - $extra, $unit], [$extra, $unit + 1]] as [$count, $price]) {
+            if ($count) $items[] = $line + ['count'=>$count, 'singlePrice'=>smartucf_systems_money($price)];
+        }
+        $gross = $next;
+    }
+    $monthly = round($gross * $coefficient);
+    if ($gross !== $quote['total_cents'] || $monthly <= 0 || $monthly > PHP_INT_MAX) {
+        throw new InvalidArgumentException('invalid_financing_total');
+    }
+    return ['orderNo'=>'S'.bin2hex(random_bytes(9)), 'onlineProductCode'=>$code,
+        'totalPrice'=>smartucf_systems_money($gross), 'initialPayment'=>'0.00',
+        'installmentCount'=>$months, 'monthlyPayment'=>smartucf_systems_money((int)$monthly), 'items'=>$items];
+}
+
+function smartucf_systems_money(int $cents): string
+{
+    return intdiv($cents, 100).'.'.str_pad((string)($cents % 100), 2, '0', STR_PAD_LEFT);
+}
+
 function smartucf_systems_settings(): array
 {
     $keys = ['COEFF_URL', 'CERT_PATH', 'KEY_PATH', 'USER', 'PASS'];
