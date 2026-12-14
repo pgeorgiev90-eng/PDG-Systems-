@@ -14,6 +14,7 @@
         }).catch(() => {});
     }
     function pageEvents() {
+        if (preference() !== 'yes') return;
         const campaign = (params.get('utm_source') || '').toLowerCase();
         let referrer;
         try { referrer = new URL(document.referrer); } catch {}
@@ -52,14 +53,18 @@
     const panel = document.createElement('section');
     panel.className = 'pdg-cookie-panel';
     panel.setAttribute('aria-label','Настройки за бисквитки');
-    panel.hidden = !!preference();
-    panel.innerHTML = '<strong>Настройки за бисквитки</strong><p>Необходимите бисквитки поддържат входа и количката. С разрешение събираме обобщена статистика за посещения, CAD, магазина и контактите.</p><div><button type="button" data-choice="no">Само необходимите</button><button type="button" data-choice="yes">Разреши статистика</button></div>';
+    panel.hidden = ['yes', 'no'].includes(preference());
+    panel.innerHTML = '<strong>Настройки за бисквитки</strong><p>Необходимите бисквитки поддържат входа и количката. Статистиката е по избор. <a href="/poveritelnost.html#biskvitki">Политика за бисквитките</a></p><div><button type="button" data-choice="no">Само необходимите</button><button type="button" data-choice="yes">Разреши статистика</button></div>';
     const settings = document.createElement('button');
     settings.type = 'button';
     settings.className = 'pdg-cookie-settings';
-    settings.textContent = 'Бисквитки';
+    settings.textContent = 'Настройки за бисквитки';
+    settings.setAttribute('aria-expanded', String(!panel.hidden));
+    panel.id = 'pdg-cookie-preferences';
+    settings.setAttribute('aria-controls', panel.id);
     settings.addEventListener('click', () => {
         panel.hidden = !panel.hidden;
+        settings.setAttribute('aria-expanded', String(!panel.hidden));
         if (!panel.hidden) panel.querySelector('button').focus();
     });
     panel.addEventListener('click', event => {
@@ -68,9 +73,15 @@
         const previous = preference();
         document.cookie = cookie + '=' + choice + '; Max-Age=15552000; Path=/; Secure; SameSite=Lax';
         panel.hidden = true;
+        settings.setAttribute('aria-expanded', 'false');
         settings.focus();
         if (choice === 'no') {
-            try { sessionStorage.removeItem('pdg_metrics_source'); } catch {}
+            try {
+                for (const key of Object.keys(sessionStorage)) {
+                    if (key === 'pdg_metrics_source' || key.startsWith('pdg_metrics_order:')) sessionStorage.removeItem(key);
+                }
+            } catch {}
+            reportedOrders.clear();
         } else if (previous !== 'yes') pageEvents();
     });
     document.body.append(settings, panel);
