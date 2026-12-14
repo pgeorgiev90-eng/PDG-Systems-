@@ -8,8 +8,8 @@
   notice.setAttribute('role','status'); notice.setAttribute('aria-live','polite'); document.body.append(notice);
   let noticeTimer;
   function tell(text) {notice.textContent=text;notice.hidden=false;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>{notice.hidden=true;},6000);}
-  async function request(url, data) {
-    const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),20000);
+  async function request(url, data, timeoutMs=20000) {
+    const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),timeoutMs);
     const options={credentials:'same-origin',cache:'no-store',signal:controller.signal};
     if(data!==undefined){options.method='POST';options.headers={'Content-Type':'application/json','X-CSRF-Token':cart?.csrf||''};options.body=JSON.stringify(data);}
     try{const response=await fetch(url,options);const result=await response.json().catch(()=>({}));
@@ -29,6 +29,45 @@
   const summary=document.getElementById('cart-summary');
   const financing=document.getElementById('cart-unicredit');
   const financingTotal=document.getElementById('cart-unicredit-total');
+  const financingButton=document.getElementById('cart-unicredit-preview');
+  const financingResult=document.getElementById('cart-unicredit-result');
+  const financingPending=document.getElementById('cart-unicredit-pending');
+  const financingChoice=document.getElementById('cart-unicredit-choice');
+  const financingTerm=document.getElementById('cart-unicredit-term');
+  function clearTerms(){
+    if (financingTerm) financingTerm.length=1;
+    if (financingChoice) financingChoice.hidden=true;
+  }
+  function postToBank(redirect){
+    const bankForm=node('form');
+    bankForm.method='POST';
+    bankForm.action=redirect.action;
+    for (const [name,value] of redirect.fields) {
+      const field=node('input');field.type='hidden';field.name=name;field.value=value;bankForm.append(field);
+    }
+    document.body.append(bankForm);
+    bankForm.submit();
+  }
+  if(financingButton) financingButton.onclick=async()=>{
+    const revision=cart.revision;
+    financingButton.disabled=true;
+    clearTerms();
+    financingResult.textContent='Изчисляване…';
+    try {
+      const data=await request('api/financing-quote.php',{revision});
+      if (cart?.revision!==revision) return;
+      const terms=node('ul');
+      for (const term of data.terms) {
+        const label=term.months+' мес. × '+money(term.monthlyCents);
+        terms.append(node('li',label));
+        if (cart.financingApplications) financingTerm.add(new Option('UniCredit тест · '+label,term.months));
+      }
+      if (financingChoice) financingChoice.hidden=!cart.financingApplications;
+      financingResult.replaceChildren('Ориентировъчни вноски върху '+money(data.totalCents)+' с ДДС, при 0 € първоначална вноска.',terms);
+    } catch {
+      if (cart?.revision===revision) financingResult.textContent='Калкулаторът временно не е достъпен.';
+    } finally { financingButton.disabled=false; }
+  };
   function failed(error){
     cart=null;cartState=error.message==='authentication_required'?'login':'error';updateBadge();
     if(!root)return;root.replaceChildren();summary?.replaceChildren();if(form)form.hidden=true;
@@ -46,6 +85,10 @@
     if(financing&&financingTotal){
       financing.hidden=!cart.can_checkout||!cart.items.length||cart.total_cents<=0;
       financingTotal.textContent=financing.hidden?'':money(cart.total_cents);
+      if (financingButton) financingButton.hidden=!cart.financingPreview;
+      if (financingPending) financingPending.hidden=!!cart.financingPreview;
+      if (financingResult) financingResult.textContent='';
+      clearTerms();
     }
     if(!cart.items.length){root.append(node('p','Количката е празна. Разгледайте каталога и добавете продукти.'));form.hidden=true;return;}
     form.hidden=false;
@@ -78,7 +121,8 @@
       await queue;
       const data=Object.fromEntries(new FormData(form));
       data.acknowledge=form.elements.acknowledge.checked;data.checkout_key=cart.checkout_key;data.revision=cart.revision;
-      const receipt=await request('api/checkout.php',data);
+      if (financingTerm?.value) data.financingMonths=Number(financingTerm.value);
+      const receipt=await request('api/checkout.php',data,data.financingMonths?40000:20000);
       window.PDGTrackOrder?.(receipt.order_number);
       form.reset();form.hidden=true;root.replaceChildren();summary.replaceChildren();
       if(financing)financing.hidden=true;
@@ -86,6 +130,12 @@
       confirmation.append(node('h1','Поръчката е приета'),node('p','Номер: '+receipt.order_number),node('p','Продукти с ДДС: '+money(receipt.total_cents)),node('p','Запазете номера. Ще се свържем с вас за наличност, доставка и начин на плащане. На този етап не е извършено плащане.'));
       const back=node('a','Продължи пазаруването','button');back.href='catalog.html';confirmation.append(back);root.append(confirmation);confirmation.focus();setStatus('');
       cart={...cart,items:[]};updateBadge();
+      if (receipt.financing?.redirect) {
+        confirmation.append(node('p','Прехвърляне към UniCredit…'));
+        postToBank(receipt.financing.redirect);
+      } else if (receipt.financing?.review) {
+        confirmation.append(node('p','Заявката към UniCredit изисква проверка от търговеца.'));
+      }
     } catch(e) {
       setStatus(errors[e.message]||'Не успяхме да потвърдим поръчката. Опитайте отново.');
       if(e.message==='cart_changed'){try{await refresh();render();}catch(_){}}

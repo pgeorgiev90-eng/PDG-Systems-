@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require __DIR__.'/admin-common.php';
+require __DIR__.'/smartucf.php';
 require_once __DIR__.'/commerce-common.php';
 require_once __DIR__.'/order-warranty.php';
 require_once __DIR__.'/order-installation.php';
@@ -14,6 +15,15 @@ try {
         if ((int)($_SERVER['CONTENT_LENGTH']??0)>2048) pdg_answer(413,['error'=>'invalid_input']);
         $input=json_decode(file_get_contents('php://input',false,null,0,2049),true);
         $id=$input['id']??null;$status=$input['status']??null;
+        if (is_int($id) && $id>0 && ($input['refreshFinancing'] ?? null) === true) {
+            $bank = smartucf_systems_application_settings();
+            $q = $db->prepare('SELECT * FROM pdg_smartucf_applications WHERE order_id=?');
+            $q->execute([$id]);
+            $application = $q->fetch();
+            if (!$bank || !$application) pdg_answer(404, ['error'=>'financing_not_found']);
+            session_write_close();
+            pdg_answer(200, smartucf_systems_refresh($db, $bank, $application));
+        }
         if (is_int($id) && $id>0 && is_string($input['installationAt']??null)) {
             $db->beginTransaction();
             pdg_schedule_installation($db,$id,$input['installationAt']);
@@ -23,7 +33,17 @@ try {
         if (!is_int($id)||$id<1||!in_array($status,['new','confirmed','processing','shipped','completed','cancelled'],true)) pdg_answer(422,['error'=>'invalid_input']);
         $db->beginTransaction();
         $q=$db->prepare('SELECT status FROM pdg_orders WHERE id=? FOR UPDATE');$q->execute([$id]);
-        if(!$q->fetchColumn()){$db->rollBack();pdg_answer(404,['error'=>'not_found']);}
+        $oldStatus=$q->fetchColumn();
+        if(!$oldStatus){$db->rollBack();pdg_answer(404,['error'=>'not_found']);}
+        if ($status==='shipped' && $oldStatus!=='shipped') {
+            $q=$db->prepare('SELECT status FROM pdg_smartucf_applications WHERE order_id=? FOR UPDATE');
+            $q->execute([$id]);
+            $bankStatus=$q->fetchColumn();
+            if ($bankStatus!==false && !in_array($bankStatus,['60','65'],true)) {
+                $db->rollBack();
+                pdg_answer(409,['error'=>'financing_contract_required']);
+            }
+        }
         pdg_adjust_order_stock($db,$id,$status!=='cancelled');
         $q=$db->prepare('UPDATE pdg_orders SET status=? WHERE id=?');$q->execute([$status,$id]);
         if ($status==='shipped') pdg_warranty_prepare($db,$id);
@@ -41,7 +61,9 @@ try {
         $q->execute([$id]);
         $at=$q->fetchColumn();
         $order['installation_at']=$at ? str_replace(' ','T',substr($at,0,16)) : '';
-        pdg_answer(200,['order'=>$order,'items'=>$items]);
+        $q=$db->prepare('SELECT bank_order_no,status,message,invoice_state FROM pdg_smartucf_applications WHERE order_id=?');
+        $q->execute([$id]);
+        pdg_answer(200,['order'=>$order,'items'=>$items,'financing'=>$q->fetch() ?: null]);
     }
     $page=max(1,min(100000,(int)($_GET['page']??1)));$offset=($page-1)*30;
     $orders=$db->query('SELECT id,order_number,customer_name,total_cents,currency,status,created_at FROM pdg_orders ORDER BY id DESC LIMIT 30 OFFSET '.$offset)->fetchAll();

@@ -1,6 +1,12 @@
 name: Test and publish online shop
 on:
+  pull_request:
+    paths:
+      - '.github/workflows/shop-release.yml'
+      - 'api/*financing*.php'
+      - 'api/smartucf.php'
   push:
+    branches: [main]
     paths:
       - '.github/workflows/shop-release.yml'
   workflow_dispatch:
@@ -16,43 +22,64 @@ jobs:
       mysql:
         image: mysql:8.0
         env:
-          MYSQL_ROOT_PASSWORD: ci-only-password
+          MYSQL_ROOT_PASSWORD: test-root-password
+          MYSQL_ROOT_HOST: '%'
           MYSQL_DATABASE: pdg_test
         ports:
           - 3306:3306
         options: >-
-          --health-cmd="mysqladmin ping -h localhost -pci-only-password"
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -ptest-root-password"
           --health-interval=5s --health-timeout=5s --health-retries=20
     steps:
       - uses: actions/checkout@v4
       - name: PHP syntax and JavaScript checks
         run: |
           php -v
-          for file in api/product-details.php api/shop-common.php api/cart.php api/checkout.php api/order-installation.php api/order-warranty.php api/admin-orders.php tests/shop-router.php; do php -l "$file"; done
+          for file in api/product-details.php api/shop-common.php api/cart.php api/checkout.php api/order-installation.php api/order-warranty.php api/admin-orders.php api/smartucf.php api/admin-financing.php api/admin-financing-invoice.php api/financing-quote.php; do php -l "$file"; done
           node --check product.js
           node --check store.js
           node --check admin-orders.js
-      - name: Configure isolated test database
-        shell: python
+      - name: Test authenticated cart and SmartUCF disabled by default
         run: |
-          from pathlib import Path
-          Path('../pdg-shop-db.php').write_text("<?php return ['host'=>'127.0.0.1','database'=>'pdg_test','username'=>'root','password'=>'ci-only-password'];")
-      - name: Prepare product fixtures
-        run: |
-          php -r '$s=require dirname(getcwd())."/pdg-shop-db.php";$d=new PDO("mysql:host=".$s["host"].";dbname=".$s["database"],$s["username"],$s["password"]);$d->exec(file_get_contents("database/schema.sql"));$d->exec("INSERT INTO products (brand,category,code,name,price) VALUES (\"Enerack\",\"Test\",\"TEST-1\",\"Test product\",3.44),(\"SolaX\",\"Test\",\"TEST-2\",\"Price on request\",NULL)");'
-      - name: Integration tests on isolated server
-        run: |
-          php -S 127.0.0.1:8091 tests/shop-router.php > /tmp/shop-server.log 2>&1 &
+          php tests/bootstrap-account-ci.php
+          php -r '$s=require dirname(getcwd())."/pdg-shop-db.php";$d=new PDO("mysql:host=".$s["host"].";dbname=".$s["database"],$s["username"],$s["password"]);$d->exec("INSERT INTO products(brand,category,code,name,price) VALUES(\"Test\",\"Test\",\"CART-CI-TEST\",\"Cart test\",10.00)");'
+          php -d auto_prepend_file=/tmp/pdg-test-https.php -S 127.0.0.1:8199 -t . > /tmp/shop-release.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" || true' EXIT
-          for attempt in $(seq 1 20); do curl -s http://127.0.0.1:8091/api/cart.php >/dev/null && break; sleep 1; done
-          python tests/shop_integration.py
+          for i in $(seq 1 20); do
+            if curl -s -o /dev/null http://127.0.0.1:8199/api/cart.php; then break; fi
+            sleep 1
+          done
+          python tests/authenticated_cart_security.py
+          python - <<'PYTHON'
+          exec(open('tests/my_projects_security.py').read().split('a,ac=login')[0])
+          user, csrf = login('customer@example.test', 'Customer-test-123456')
+          admin, _ = login('admin@example.test', 'Admin-test-123456')
+          import subprocess
+          product = int(subprocess.check_output(['php','-r',r'$s=require dirname(getcwd())."/pdg-shop-db.php";$d=new PDO("mysql:host=".$s["host"].";dbname=".$s["database"],$s["username"],$s["password"]);echo $d->query("SELECT id FROM products WHERE code=\"CART-CI-TEST\"")->fetchColumn();']))
+          code, cart = req(user, 'api/cart.php', {'action':'add','id':product,'quantity':2}, csrf)
+          assert code == 200 and not cart['financingApplications'] and not cart['financingPreview'], cart
+          order = dict(name='CI Test', email='customer@example.test', phone='+359888123456', city='Sofia', address='Test address', acknowledge=True, checkout_key=cart['checkout_key'], revision=cart['revision'])
+          assert req(user, 'api/checkout.php', dict(order, financingMonths=12), csrf)[0] == 422
+          code, receipt = req(user, 'api/checkout.php', order, csrf)
+          assert code == 200 and receipt['total_cents'] == 2400 and 'financing' not in receipt, receipt
+          assert req(user, 'api/checkout.php', order, csrf) == (200, receipt)
+          assert req(user, 'api/admin-financing.php')[0] == 403
+          code, finance = req(admin, 'api/admin-financing.php')
+          assert code == 200 and all(p['status'] == 'disabled' for p in finance['products']), finance
+          PYTHON
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8199/api/financing-quote.php)" = 404
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8199/api/admin-financing.php)" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8199/api/admin-financing-invoice.php)" = 401
   deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: test
     runs-on: ubuntu-latest
     environment: production
     steps:
       - uses: actions/checkout@v4
+      - name: Reject an outdated production release
+        run: test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
       - name: Publish only shop files through verified FTPS
         env:
           FTP_HOST: ${{ secrets.FTP_HOST }}
@@ -62,7 +89,7 @@ jobs:
         run: |
           import ftplib, ssl, os, io
           from pathlib import Path
-          files = ['product.html','product.js','api/product-details.php','admin-products-draft.html','database/orders-schema.sql','api/shop-common.php','api/cart.php','api/checkout.php','api/order-installation.php','api/order-warranty.php','api/admin-orders.php','store.css','store.js','admin-orders.js','cart.html','admin-orders.html','admin-dashboard.html','catalog.html','shop.html']
+          files = ['api/smartucf.php','api/admin-financing.php','api/admin-financing-invoice.php','api/financing-quote.php','product.html','product.js','api/product-details.php','admin-products-draft.html','database/orders-schema.sql','api/shop-common.php','api/cart.php','api/checkout.php','api/order-installation.php','api/order-warranty.php','api/admin-orders.php','store.css','store.js','admin-orders.js','cart.html','admin-orders.html','admin-dashboard.html','catalog.html','shop.html']
           ftp=ftplib.FTP_TLS(context=ssl.create_default_context(),timeout=30)
           ftp.connect(os.environ['FTP_HOST'],21)
           ftp.login(os.environ['FTP_USER'],os.environ['FTP_PASSWORD'])
@@ -78,32 +105,24 @@ jobs:
               assert check.getvalue()==data, 'Upload mismatch: '+path
               print('Verified:',path)
           ftp.quit()
-      - name: Verify production catalog and cart without placing an order
+      - name: Verify production cart and financing access
         shell: python
         run: |
-          import json, urllib.request, urllib.error, http.cookiejar
-          base='https://pdgsystems.bg/'
-          client=urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
-          def api(path,data=None,csrf=None):
-              headers={'Content-Type':'application/json'}
-              if csrf: headers['X-CSRF-Token']=csrf
-              request=urllib.request.Request(base+path,data=None if data is None else json.dumps(data).encode(),headers=headers)
-              return json.load(client.open(request,timeout=30))
-          products=api('api/products.php')['products']
-          product=next(p for p in products if p['price'] is not None and float(p['price'])>0)
-          cart=api('api/cart.php')
-          assert cart['items']==[]
-          csrf=cart['csrf']
-          try:
-              cart=api('api/cart.php',{'action':'add','id':int(product['id']),'quantity':2},csrf)
-              assert cart['items'][0]['quantity']==2 and cart['can_checkout']
-              cart=api('api/cart.php',{'action':'set','id':int(product['id']),'quantity':1},csrf)
-              assert cart['items'][0]['quantity']==1
-          finally:
-              assert api('api/cart.php',{'action':'clear'},csrf)['items']==[]
-          for path in ['product.html','product.js','cart.html','admin-orders.html','catalog.html','shop.html']:
-              assert client.open(base+path,timeout=30).status==200
-          try: client.open(base+'api/admin-orders.php',timeout=30)
-          except urllib.error.HTTPError as e: assert e.code==401
-          else: raise AssertionError('Admin endpoint is public')
-          print('PASS: live database catalog, add/update/clear cart, pages and private order administration')
+          import json, os, urllib.request, urllib.error
+          from pathlib import Path
+          base = 'https://pdgsystems.bg/'
+          marker = '?release=' + os.environ['GITHUB_SHA']
+          for path in ('cart.html', 'store.js', 'admin-orders.js'):
+              with urllib.request.urlopen(base + path + marker, timeout=30) as response:
+                  assert response.read() == Path(path).read_bytes(), path
+          for path in ('api/cart.php', 'api/admin-orders.php', 'api/admin-financing.php', 'api/admin-financing-invoice.php', 'api/financing-quote.php'):
+              method = 'POST' if path.endswith(('financing-quote.php', 'financing-invoice.php')) else 'GET'
+              request = urllib.request.Request(base + path + marker, data=b'{}' if method == 'POST' else None, method=method)
+              try:
+                  urllib.request.urlopen(request, timeout=30)
+              except urllib.error.HTTPError as error:
+                  assert error.code == (404 if path.endswith('financing-quote.php') else 401), (path, error.code)
+              else:
+                  raise AssertionError('Unexpected public access: ' + path)
+          with urllib.request.urlopen(base + 'api/products.php', timeout=30) as response:
+              assert json.load(response)['products']
