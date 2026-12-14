@@ -48,6 +48,11 @@
 .pdg-store-catalog .catalog-sections a { border-color:var(--line); color:#093e94; }
 .pdg-store-catalog .catalog-sections a[aria-current=page] { color:#fff; }
 .pdg-store-product .image-panel { border:1px solid var(--line); }
+.pdg-store-catalog :is(.solax-photo,.product-photo),
+.pdg-store-shop #shop-featured-grid img,
+.pdg-store-product :is(.image-panel,.product-image,.sprite,.related-main img) {
+  background-color: #fff;
+}
 @media (min-width:1050px) {
   .pdg-store-catalog .grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
 }
