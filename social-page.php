@@ -133,7 +133,6 @@ try {
             $template=pdg_seo_fill($template,'enquiry-product-name',pdg_social_escape($p['name']));
             $template=str_replace('id="enquiry-product-id" name="product_id" value=""',
                 'id="enquiry-product-id" name="product_id" value="'.(int)$p['id'].'"', $template);
-            $template=str_replace('</details>', '</details><p><a href="tel:+359876323109">Консултация: 0876 323 109</a></p>', $template);
             $related=$db->prepare('SELECT id,name FROM products WHERE active=1 AND category=? AND id<>? ORDER BY id LIMIT 12');$related->execute([$p['category'],$p['id']]);
             $publicContent='<section id="pdg-category-fallback" class="tools-panel"><h2>Още от тази категория</h2><ul>';
             foreach($related->fetchAll() as $r)$publicContent.='<li><a href="'.pdg_social_escape(pdg_product_url($r)).'">'.pdg_social_escape($r['name']).'</a></li>';
