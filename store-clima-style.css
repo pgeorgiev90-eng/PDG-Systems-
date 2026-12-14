@@ -1,0 +1,62 @@
+.pdg-store {
+  color-scheme: light;
+  --bg: #fafbfc;
+  --card: #fff;
+  --line: #dbe3ee;
+  --muted: #435574;
+  --mint: #0645df;
+  background: var(--bg);
+  color: #071b43;
+  font: 16px/1.5 Arial, system-ui, sans-serif;
+}
+.pdg-store :is(.wrap, main:not(.wrap), header > div) { max-width: 1440px; }
+.pdg-store header { background: #fff; border-bottom: 1px solid var(--line); box-shadow: none; }
+.pdg-store header nav { color: #071b43; font-weight: 700; }
+.pdg-store :is(a, .tag, .eyebrow, .crumb, .status, .price) { color: #093e94; }
+.pdg-store :is(h1,h2,h3) { color: #071b43; letter-spacing: -.025em; }
+.pdg-store :is(.muted,.small,.code,.photo-caption,.product-no-photo,.hero p,.banner p) { color: var(--muted); }
+.pdg-store :is(.card,.panel,.cart-row,.image-panel,.order-success) {
+  background: #fff; border-color: var(--line); border-radius: 16px;
+  box-shadow: 0 4px 18px #1229490a;
+}
+.pdg-store :is(.card[role=link],.card.clickable):hover { border-color: #9db8ec; box-shadow: 0 6px 20px #12294915; }
+.pdg-store :is(.cart-link,.notice,.banner,.badge,.store-toast) { background: #fff; border-color: var(--line); color: #183966; }
+.pdg-store .notice { margin-block: 16px; }
+.pdg-store :is(button,.btn,.button,.more,.filter[aria-pressed=true],.cart-link [data-cart-count],.catalog-sections a[aria-current=page]) {
+  background: #0645df; border-color: #0645df; color: #fff; border-radius: 9px;
+}
+.pdg-store :is(button,.btn,.button,.more):not(:disabled):hover { background:#073ab0; border-color:#073ab0; color:#fff; }
+.pdg-store :is(button.secondary,.filter:not([aria-pressed=true]),.menu-toggle) { background:#fff; border-color:var(--line); color:#071b43; }
+.pdg-store :is(button.secondary,.filter:not([aria-pressed=true]),.menu-toggle):hover { background:#edf3fb; color:#071b43; }
+.pdg-store :is(input,textarea,select,.search) { background:#fff; border-color:#aabbd2; color:#071b43; }
+.pdg-store :is(a,button,input,textarea,select,summary):focus-visible { outline:2px solid #0645df; outline-offset:3px; }
+.pdg-store :is(th,td,.sum-line:nth-child(3)) { border-color:var(--line); }
+.pdg-store th { color:var(--muted); }
+.pdg-store footer { background:#e9f0fa; border-color:var(--line); color:var(--muted); }
+.pdg-store .unicredit-choice button:disabled { background:#edf1f7; border-color:var(--line); color:#435574; }
+.pdg-store-shop .hero { max-width: min(1440px, calc(100% - 32px)); margin: 14px auto 0; padding: 0; background:#edf3fb; border-radius:20px; overflow:hidden; }
+.pdg-store-shop .hero > .wrap { display:grid; grid-template-columns: minmax(0,1.15fr) minmax(0,1fr); align-items:stretch; padding:0; }
+.pdg-store-shop .shop-hero-copy { align-self:center; padding:clamp(22px,4vw,55px); }
+.pdg-store-shop .hero h1 { font-size:clamp(31px,4.2vw,58px); margin:12px 0; }
+.pdg-store-shop .shop-hero-image { width:100%; height:100%; max-height:430px; min-height:290px; object-fit:cover; display:block; }
+.pdg-store-shop .main { padding-top:32px; }
+.pdg-store-shop .art { background:#edf3fb; }
+.pdg-store-shop :is(.art span,.icon) { color:#093e94; }
+.pdg-store-shop .icon { border-color:#c3d5ef; }
+.pdg-store-catalog .solax-photo { height:clamp(118px,15vw,190px); }
+.pdg-store-catalog .card .product-link { color:#071b43; }
+.pdg-store-catalog .catalog-sections a { border-color:var(--line); color:#093e94; }
+.pdg-store-catalog .catalog-sections a[aria-current=page] { color:#fff; }
+.pdg-store-product .image-panel { border:1px solid var(--line); }
+@media (min-width:1050px) {
+  .pdg-store-catalog .grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
+}
+@media (max-width:680px) {
+  .pdg-store-shop .hero > .wrap { grid-template-columns:minmax(0,1fr); }
+  .pdg-store-shop .shop-hero-image { min-height:0; height:200px; }
+  .pdg-store-shop .hero h1 { font-size:clamp(28px,6.6vw,42px); }
+  .pdg-store-catalog .grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+  .pdg-store-catalog .card { padding:10px; min-width:0; }
+  .pdg-store-catalog .card h2 { font-size:15px; overflow-wrap:anywhere; }
+  .pdg-store-catalog .product-photo { max-width:100%; }
+}
