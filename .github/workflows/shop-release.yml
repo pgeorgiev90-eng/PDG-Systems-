@@ -23,7 +23,7 @@ jobs:
         image: mysql:8.0
         env:
           MYSQL_ROOT_PASSWORD: test-root-password
-        MYSQL_ROOT_HOST: '%'
+          MYSQL_ROOT_HOST: '%'
           MYSQL_DATABASE: pdg_test
         ports:
           - 3306:3306
@@ -51,6 +51,23 @@ jobs:
             sleep 1
           done
           python tests/authenticated_cart_security.py
+          python - <<'PYTHON'
+          exec(open('tests/my_projects_security.py').read().split('a,ac=login')[0])
+          user, csrf = login('customer@example.test', 'Customer-test-123456')
+          admin, _ = login('admin@example.test', 'Admin-test-123456')
+          import subprocess
+          product = int(subprocess.check_output(['php','-r',r'$s=require dirname(getcwd())."/pdg-shop-db.php";$d=new PDO("mysql:host=".$s["host"].";dbname=".$s["database"],$s["username"],$s["password"]);echo $d->query("SELECT id FROM products WHERE code=\"CART-CI-TEST\"")->fetchColumn();']))
+          code, cart = req(user, 'api/cart.php', {'action':'add','id':product,'quantity':2}, csrf)
+          assert code == 200 and not cart['financingApplications'] and not cart['financingPreview'], cart
+          order = dict(name='CI Test', email='customer@example.test', phone='+359888123456', city='Sofia', address='Test address', acknowledge=True, checkout_key=cart['checkout_key'], revision=cart['revision'])
+          assert req(user, 'api/checkout.php', dict(order, financingMonths=12), csrf)[0] == 422
+          code, receipt = req(user, 'api/checkout.php', order, csrf)
+          assert code == 200 and receipt['total_cents'] == 2400 and 'financing' not in receipt, receipt
+          assert req(user, 'api/checkout.php', order, csrf) == (200, receipt)
+          assert req(user, 'api/admin-financing.php')[0] == 403
+          code, finance = req(admin, 'api/admin-financing.php')
+          assert code == 200 and all(p['status'] == 'disabled' for p in finance['products']), finance
+          PYTHON
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8199/api/financing-quote.php)" = 404
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8199/api/admin-financing.php)" = 401
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8199/api/admin-financing-invoice.php)" = 401
