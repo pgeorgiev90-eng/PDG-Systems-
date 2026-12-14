@@ -67,4 +67,73 @@
   search.addEventListener('input', () => {limit = 24; clearTimeout(timer); timer = setTimeout(render, 150);});
   more.addEventListener('click', () => {limit += 24; render();});
   render();
+
+  function featureProducts(catalog) {
+    const section = document.getElementById('shop-featured');
+    if (!section) return;
+    const groups = new Map();
+    const seenImages = new Set();
+    for (const product of catalog.products) {
+      if (!Number.isSafeInteger(Number(product.id)) || Number(product.id) < 1 ||
+          !product.name || !product.category || product.category === 'Архивни модели' ||
+          !product.imageUrl || !/^(?:https:\/\/|\/?assets\/)/i.test(product.imageUrl) ||
+          seenImages.has(product.imageUrl)) continue;
+      seenImages.add(product.imageUrl);
+      if (!groups.has(product.category)) groups.set(product.category, []);
+      groups.get(product.category).push(product);
+    }
+    const selected = [];
+    const queues = [...groups.values()];
+    while (selected.length < 16 && queues.some(queue => queue.length)) {
+      for (const queue of queues) {
+        if (queue.length) selected.push(queue.shift());
+        if (selected.length === 16) break;
+      }
+    }
+    if (!selected.length) return;
+    const cardsPerPage = 4;
+    const pages = Math.ceil(selected.length / cardsPerPage);
+    const track = document.getElementById('shop-featured-grid');
+    const pause = section.querySelector('[data-featured-pause]');
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    const format = new Intl.NumberFormat('bg-BG', { style:'currency', currency:'EUR' });
+    let page = 0;
+    let paused = reducedMotion.matches;
+    const render = () => {
+      const products = selected.slice(page * cardsPerPage, (page + 1) * cardsPerPage);
+      track.replaceChildren(...products.map(product => {
+        const card = document.createElement('a');
+        card.href = 'product.html?id=' + encodeURIComponent(product.id);
+        const photo = document.createElement('img');
+        photo.src = product.imageUrl;
+        photo.alt = '';
+        photo.loading = 'lazy';
+        photo.decoding = 'async';
+        const title = document.createElement('strong');
+        title.textContent = product.name;
+        const price = document.createElement('span');
+        price.textContent = catalog.prices_visible && Number(product.price) > 0
+          ? format.format(Number(product.price)) + ' без ДДС'
+          : catalog.prices_visible ? 'Цена по запитване' : 'Цена след регистрация';
+        card.append(photo, title, price);
+        return card;
+      }));
+      section.hidden = Boolean(search.value.trim());
+    };
+    const step = delta => { page = (page + delta + pages) % pages; render(); };
+    section.querySelector('[data-featured-previous]').addEventListener('click', () => step(-1));
+    section.querySelector('[data-featured-next]').addEventListener('click', () => step(1));
+    pause.textContent = paused ? 'Пусни' : 'Пауза';
+    pause.addEventListener('click', () => {
+      paused = !paused;
+      pause.textContent = paused ? 'Пусни' : 'Пауза';
+    });
+    search.addEventListener('input', () => { section.hidden = Boolean(search.value.trim()); });
+    section.querySelector('.featured-controls').hidden = pages <= 1;
+    render();
+    if (pages > 1) setInterval(() => {
+      if (!paused && !document.hidden && !section.hidden && !section.matches(':hover, :focus-within')) step(1);
+    }, 7500);
+  }
+  if (document.getElementById('shop-featured')) load().then(featureProducts).catch(() => {});
 })();
