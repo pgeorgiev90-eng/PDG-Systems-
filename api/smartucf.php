@@ -5,7 +5,7 @@ declare(strict_types=1);
 const SMARTUCF_SYSTEMS_SOLAR_CODE = 'POS SCE COM3';
 const SMARTUCF_SYSTEMS_ELECTRONICS_CODE = 'POS ETR COM3';
 
-function smartucf_systems_product_code(string $category): ?string
+function smartucf_systems_product_code(string $category): string
 {
     $category = trim($category);
     if (in_array($category, [
@@ -14,11 +14,7 @@ function smartucf_systems_product_code(string $category): ?string
     ], true) || preg_match('/^(?:фотоволтаични|соларни) системи(?:\\s*\\/|$)/iu', $category)) {
         return SMARTUCF_SYSTEMS_SOLAR_CODE;
     }
-    if (in_array($category, ['Електроапаратура', 'Защити и апаратура', 'Табла и кутии'], true) ||
-        preg_match('/^електроапаратура\\s*\\/\\s*\\S/iu', $category)) {
-        return SMARTUCF_SYSTEMS_ELECTRONICS_CODE;
-    }
-    return null;
+    return SMARTUCF_SYSTEMS_ELECTRONICS_CODE;
 }
 
 function smartucf_systems_order_code(array $categories): ?string
@@ -26,13 +22,12 @@ function smartucf_systems_order_code(array $categories): ?string
     if ($categories === []) {
         return null;
     }
-    $first = smartucf_systems_product_code($categories[0]);
     foreach ($categories as $category) {
-        if (smartucf_systems_product_code($category) !== $first) {
-            return null;
+        if (smartucf_systems_product_code($category) === SMARTUCF_SYSTEMS_SOLAR_CODE) {
+            return SMARTUCF_SYSTEMS_SOLAR_CODE;
         }
     }
-    return $first;
+    return SMARTUCF_SYSTEMS_ELECTRONICS_CODE;
 }
 
 function smartucf_systems_settings(): array
