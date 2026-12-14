@@ -83,15 +83,16 @@
       groups.get(product.category).push(product);
     }
     const selected = [];
+    const selectionLimit = 48;
     const queues = [...groups.values()];
-    while (selected.length < 16 && queues.some(queue => queue.length)) {
+    while (selected.length < selectionLimit && queues.some(queue => queue.length)) {
       for (const queue of queues) {
         if (queue.length) selected.push(queue.shift());
-        if (selected.length === 16) break;
+        if (selected.length === selectionLimit) break;
       }
     }
     if (!selected.length) return;
-    const cardsPerPage = 4;
+    const cardsPerPage = 6;
     const pages = Math.ceil(selected.length / cardsPerPage);
     const track = document.getElementById('shop-featured-grid');
     const pause = section.querySelector('[data-featured-pause]');
