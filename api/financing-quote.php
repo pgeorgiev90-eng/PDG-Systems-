@@ -12,9 +12,19 @@ try {
     if ($account === null) shop_answer(401, ['error'=>'authentication_required']);
     shop_customer_cart();
     $input = shop_input();
-    $quote = shop_quote($db, $account);
-    if (!$quote['can_checkout'] || !is_string($input['revision'] ?? null) ||
-        !hash_equals($quote['revision'], $input['revision'])) shop_answer(409, ['error'=>'cart_changed']);
+    $single = array_key_exists('productId', $input);
+    $lines = null;
+    if ($single) {
+        $id = $input['productId'];
+        $quantity = $input['quantity'] ?? null;
+        if (!is_int($id) || $id < 1 || !is_int($quantity) || $quantity < 1 || $quantity > 999) {
+            shop_answer(422, ['error'=>'invalid_input']);
+        }
+        $lines = [$id=>$quantity];
+    }
+    $quote = shop_quote($db, $account, $lines);
+    if (!$quote['can_checkout'] || (!$single && (!is_string($input['revision'] ?? null) ||
+        !hash_equals($quote['revision'], $input['revision'])))) shop_answer(409, ['error'=>'cart_changed']);
     $ids = array_column($quote['items'], 'id');
     $query = $db->prepare('SELECT category FROM products WHERE id IN ('.implode(',', array_fill(0, count($ids), '?')).')');
     $query->execute($ids);

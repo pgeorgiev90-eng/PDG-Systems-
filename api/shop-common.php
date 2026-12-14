@@ -54,15 +54,16 @@ function shop_customer_cart(): void {
     $_SESSION['csrf']??=bin2hex(random_bytes(32));
     $_SESSION['checkout_key']??=bin2hex(random_bytes(32));
 }
-function shop_quote(PDO $db, array $account): array {
+function shop_quote(PDO $db, array $account, ?array $selection = null): array {
     pdg_commerce_schema($db);
     $items=[]; $subtotal=0; $unavailable=false;
-    $ids=array_keys($_SESSION['cart']);
+    $lines=$selection ?? $_SESSION['cart'];
+    $ids=array_keys($lines);
     if ($ids) {
         $q=$db->prepare('SELECT id,code,name,price,active FROM products WHERE id IN ('.implode(',',array_fill(0,count($ids),'?')).')');
         $q->execute($ids); $rows=[];
         foreach ($q->fetchAll() as $row) $rows[(int)$row['id']]=$row;
-        foreach ($_SESSION['cart'] as $id=>$quantity) {
+        foreach ($lines as $id=>$quantity) {
             $p=$rows[$id]??null;
             $unit=$p && (int)$p['active']===1 ? shop_cents($p['price']) : null;
             $unit=$unit===null?null:pdg_discounted_cents($unit,$account['discount_bp']);

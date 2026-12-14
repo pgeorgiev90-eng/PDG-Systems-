@@ -89,7 +89,29 @@
   financeCheck.type='button';
   const financeStatus=node('p');
   financeStatus.setAttribute('role','status');
-  $('reload').after(financeCheck,financeStatus);
+  const financeSetup=node('details');
+  const financeForm=node('form');
+  const user=node('input');user.name='user';user.required=true;user.maxLength=160;user.autocomplete='off';
+  const pass=node('input');pass.name='pass';pass.type='password';pass.required=true;pass.maxLength=200;pass.autocomplete='off';
+  const userLabel=node('label','Тестов SUOS потребител');userLabel.append(user);
+  const passLabel=node('label','Тестова SUOS парола');passLabel.append(pass);
+  const verify=node('button','Провери връзката с UniCredit');verify.type='submit';
+  financeForm.append(userLabel,passLabel,verify);
+  financeSetup.append(node('summary','Настройки на UniCredit · тестова връзка'),
+    node('p','Въведете данните за SUOS API. Използват се само за тази проверка.'),financeForm);
+  $('reload').after(financeSetup,financeCheck,financeStatus);
+  financeForm.onsubmit=async event=>{
+    event.preventDefault();
+    verify.disabled=true;
+    financeStatus.textContent='Проверка…';
+    try {
+      const {products}=await req('api/admin-financing.php',{user:user.value,pass:pass.value});
+      financeStatus.textContent=products.map(item=>item.code+' · '+(item.status==='ready'?'Връзката работи':'Проверете достъпа и кода')).join(' | ');
+    }catch(error){
+      financeStatus.textContent=error.message==='client_certificate_required'
+        ?'Липсва клиентски сертификат за теста.':'Тестовата връзка не беше потвърдена.';
+    }finally{pass.value='';verify.disabled=false;}
+  };
   financeCheck.onclick=async()=>{
     financeCheck.disabled=true;
     financeStatus.textContent='Проверка…';

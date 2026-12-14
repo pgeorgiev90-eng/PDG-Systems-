@@ -2,6 +2,9 @@
 declare(strict_types=1);
 
 // Online product codes from the PDG Systems UniCredit mapping (sheet "Мапинг", E2:E3).
+const SMARTUCF_TEST_API = 'https://onlinetest.ucfin.bg/suos/api/otp/';
+const SMARTUCF_TEST_FORM = 'https://onlinetest.ucfin.bg/sucf-online/Request/Create';
+
 const SMARTUCF_SYSTEMS_SOLAR_CODE = 'POS SCE COM3';
 const SMARTUCF_SYSTEMS_ELECTRONICS_CODE = 'POS ETR COM3';
 
@@ -45,8 +48,15 @@ function smartucf_systems_application_settings(): ?array
 {
     if (!smartucf_systems_preview_enabled() || getenv('SMARTUCF_SYSTEMS_APPLICATIONS') !== 'true') return null;
     $settings = smartucf_systems_settings();
-    foreach (['START_URL', 'STATUS_URL', 'INVOICE_URL', 'REDIRECT_URL'] as $name) {
-        $url = getenv('SMARTUCF_SYSTEMS_'.$name) ?: '';
+    if (!isset($settings['CERT_PATH'])) return null;
+    $endpoints = [
+        'START_URL'=>SMARTUCF_TEST_API.'sucfOnlineSessionStart',
+        'STATUS_URL'=>SMARTUCF_TEST_API.'getOrderStatus',
+        'INVOICE_URL'=>SMARTUCF_TEST_API.'sendInvoice',
+        'REDIRECT_URL'=>SMARTUCF_TEST_FORM,
+    ];
+    foreach ($endpoints as $name => $default) {
+        $url = getenv('SMARTUCF_SYSTEMS_'.$name) ?: $default;
         $parts = parse_url($url);
         if (!filter_var($url, FILTER_VALIDATE_URL) || ($parts['scheme'] ?? '') !== 'https' ||
             empty($parts['host']) || isset($parts['pass']) ||
@@ -55,7 +65,7 @@ function smartucf_systems_application_settings(): ?array
         }
         $settings[$name] = $url;
     }
-    $field = getenv('SMARTUCF_SYSTEMS_POST_FIELD') ?: '';
+    $field = getenv('SMARTUCF_SYSTEMS_POST_FIELD') ?: 'suosId';
     if (!preg_match('/^[A-Za-z][A-Za-z0-9_]{0,59}$/D', $field)) {
         throw new RuntimeException('Invalid SmartUCF POST field');
     }
@@ -123,20 +133,32 @@ function smartucf_systems_money(int $cents): string
 
 function smartucf_systems_settings(): array
 {
-    $keys = ['COEFF_URL', 'CERT_PATH', 'KEY_PATH', 'USER', 'PASS'];
     if (!smartucf_systems_sandbox_enabled()) {
         throw new RuntimeException('SmartUCF Systems sandbox is disabled');
     }
-    $settings = [];
-    foreach ($keys as $key) {
-        $value = getenv('SMARTUCF_SYSTEMS_' . $key);
-        if ($value === false || $value === '') {
-            throw new RuntimeException('Missing SmartUCF setting: ' . $key);
-        }
-        $settings[$key] = $value;
+    return smartucf_systems_test_settings(
+        (string)getenv('SMARTUCF_SYSTEMS_USER'),
+        (string)getenv('SMARTUCF_SYSTEMS_PASS'),
+        getenv('SMARTUCF_SYSTEMS_COEFF_URL') ?: SMARTUCF_TEST_API.'getCoeff'
+    );
+}
+
+function smartucf_systems_test_settings(string $user, string $pass, string $url = SMARTUCF_TEST_API.'getCoeff'): array
+{
+    if (trim($user) === '' || $pass === '' || strlen($user) > 160 || strlen($pass) > 200) {
+        throw new InvalidArgumentException('Missing or invalid SUOS credentials');
     }
-    $settings['KEY_PASSPHRASE'] = getenv('SMARTUCF_SYSTEMS_KEY_PASSPHRASE') ?: '';
-    return $settings;
+    $cert = getenv('SMARTUCF_SYSTEMS_CERT_PATH') ?: '';
+    $key = getenv('SMARTUCF_SYSTEMS_KEY_PATH') ?: '';
+    if ($cert === '' && $key === '' && getenv('SMARTUCF_SYSTEMS_TEST_WITHOUT_CLIENT_CERT') === 'true'
+        && $url === SMARTUCF_TEST_API.'getCoeff') {
+        return ['USER'=>$user, 'PASS'=>$pass, 'COEFF_URL'=>$url];
+    }
+    if ($cert === '' || $key === '' || !is_readable($cert) || !is_readable($key)) {
+        throw new RuntimeException('SmartUCF test certificate is missing');
+    }
+    return ['USER'=>$user, 'PASS'=>$pass, 'COEFF_URL'=>$url, 'CERT_PATH'=>$cert, 'KEY_PATH'=>$key,
+        'KEY_PASSPHRASE'=>getenv('SMARTUCF_SYSTEMS_KEY_PASSPHRASE') ?: ''];
 }
 
 function smartucf_systems_post(array $settings, string $endpoint, array $fields): array
@@ -145,6 +167,9 @@ function smartucf_systems_post(array $settings, string $endpoint, array $fields)
     if (!$url || ($url['scheme'] ?? '') !== 'https' || empty($url['host']) ||
         isset($url['user']) || isset($url['pass']) || isset($url['fragment'])) {
         throw new RuntimeException('Invalid SmartUCF HTTPS endpoint');
+    }
+    if (!isset($settings['CERT_PATH']) && $endpoint !== SMARTUCF_TEST_API.'getCoeff') {
+        throw new RuntimeException('Client certificate required for this operation');
     }
     $curl = curl_init($endpoint);
     if ($curl === false) {
@@ -158,9 +183,6 @@ function smartucf_systems_post(array $settings, string $endpoint, array $fields)
             CURLOPT_POST => true,
             CURLOPT_POSTFIELDS => json_encode($fields, JSON_THROW_ON_ERROR),
             CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Accept: application/json'],
-            CURLOPT_SSLCERT => $settings['CERT_PATH'],
-            CURLOPT_SSLKEY => $settings['KEY_PATH'],
-            CURLOPT_KEYPASSWD => $settings['KEY_PASSPHRASE'],
             CURLOPT_SSL_VERIFYPEER => true,
             CURLOPT_SSL_VERIFYHOST => 2,
             CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
@@ -175,6 +197,10 @@ function smartucf_systems_post(array $settings, string $endpoint, array $fields)
                 return strlen($bytes);
             },
         ]);
+        if (isset($settings['CERT_PATH'])) {
+            curl_setopt_array($curl, [CURLOPT_SSLCERT=>$settings['CERT_PATH'], CURLOPT_SSLKEY=>$settings['KEY_PATH'],
+                CURLOPT_KEYPASSWD=>$settings['KEY_PASSPHRASE']]);
+        }
         if (curl_exec($curl) === false) {
             throw new RuntimeException('SmartUCF connection failed, cURL code ' . curl_errno($curl));
         }
@@ -192,9 +218,9 @@ function smartucf_systems_post(array $settings, string $endpoint, array $fields)
     }
 }
 
-function smartucf_systems_terms(string $code): array
+function smartucf_systems_terms(string $code, ?array $settings = null): array
 {
-    $settings = smartucf_systems_settings();
+    $settings ??= smartucf_systems_settings();
     $reply = smartucf_systems_post($settings, $settings['COEFF_URL'], ['onlineProductCode'=>$code]);
     $terms = [];
     foreach (is_array($reply['coeffList'] ?? null) ? $reply['coeffList'] : [] as $row) {
