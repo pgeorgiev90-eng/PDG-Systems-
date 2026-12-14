@@ -20,7 +20,12 @@ function pdg_social_tags(array $data): string {
         $local = realpath(dirname(__DIR__).$imagePath);
         $assets = realpath(dirname(__DIR__).'/assets');
         $size = $local && $assets && str_starts_with($local, $assets.DIRECTORY_SEPARATOR) ? @getimagesize($local) : false;
-        if (!$size || $size[0] < 200 || $size[1] < 200) $image = 'https://pdgsystems.bg/assets/pdg-social.jpg';
+        if (!$size) {
+            $image = 'https://pdgsystems.bg/assets/pdg-social.jpg';
+        } elseif (($data['type'] ?? '') === 'product' && ($size[0] < 200 || $size[1] < 200)
+            && in_array($size[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_GIF, IMAGETYPE_WEBP], true)) {
+            $image = 'https://pdgsystems.bg/api/product-social-image.php?asset='.rawurlencode($imagePath);
+        }
     }
     $defaultImage = $image === 'https://pdgsystems.bg/assets/pdg-social.jpg';
     $image = $e($image);
