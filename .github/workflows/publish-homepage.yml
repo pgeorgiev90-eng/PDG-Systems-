@@ -1,6 +1,7 @@
 name: Publish PDG homepage
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths:
@@ -178,7 +179,7 @@ jobs:
         run: |
           import hashlib, os, urllib.request
           from pathlib import Path
-          for path in ('electrical-panels.html', 'photovoltaic-systems.html', 'solax-support.html', 'index.html'):
+          for path in ('electrical-panels.html', 'photovoltaic-systems.html', 'solax-support.html', 'index.html', 'product.html', 'cart.html', 'store.js'):
               with urllib.request.urlopen('https://pdgsystems.bg/'+path+'?release='+os.environ['GITHUB_SHA'], timeout=40) as response:
                   assert response.status == 200
                   assert hashlib.sha256(response.read()).digest() == hashlib.sha256(Path(path).read_bytes()).digest(), path
