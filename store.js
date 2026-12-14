@@ -27,9 +27,12 @@
   window.PDGStore={add:async(id,quantity=1)=>{try{await mutate({action:'add',id:Number(id),quantity});window.PDGTrack?.('cart_add');tell('Продуктът е добавен в количката.');}catch(e){tell(errors[e.message]||'Неуспешно добавяне. Опитайте отново.');throw e;}},money};
   const root=document.getElementById('cart-content'),form=document.getElementById('checkout-form'),status=document.getElementById('cart-status');
   const summary=document.getElementById('cart-summary');
+  const financing=document.getElementById('cart-unicredit');
+  const financingTotal=document.getElementById('cart-unicredit-total');
   function failed(error){
     cart=null;cartState=error.message==='authentication_required'?'login':'error';updateBadge();
     if(!root)return;root.replaceChildren();summary?.replaceChildren();if(form)form.hidden=true;
+    if(financing)financing.hidden=true;
     if(cartState==='login'){
       setStatus('');root.append(node('h2','Влезте, за да използвате количката'),node('p','След вход ще видите продуктите, цените и отстъпката за вашия профил.'));
       for(const [label,mode]of [['Вход','login'],['Регистрация','register']]){const link=node('a',label,'button');link.href='auth.html?next=cart.html'+(mode==='register'?'&mode=register':'');link.style.marginRight='10px';root.append(link);}
@@ -40,6 +43,10 @@
   function render() {
     if(!root)return;
     root.replaceChildren();summary.replaceChildren();
+    if(financing&&financingTotal){
+      financing.hidden=!cart.can_checkout||!cart.items.length||cart.total_cents<=0;
+      financingTotal.textContent=financing.hidden?'':money(cart.total_cents);
+    }
     if(!cart.items.length){root.append(node('p','Количката е празна. Разгледайте каталога и добавете продукти.'));form.hidden=true;return;}
     form.hidden=false;
     for(const p of cart.items){
@@ -74,6 +81,7 @@
       const receipt=await request('api/checkout.php',data);
       window.PDGTrackOrder?.(receipt.order_number);
       form.reset();form.hidden=true;root.replaceChildren();summary.replaceChildren();
+      if(financing)financing.hidden=true;
       const confirmation=node('section',undefined,'order-success');confirmation.setAttribute('tabindex','-1');
       confirmation.append(node('h1','Поръчката е приета'),node('p','Номер: '+receipt.order_number),node('p','Продукти с ДДС: '+money(receipt.total_cents)),node('p','Запазете номера. Ще се свържем с вас за наличност, доставка и начин на плащане. На този етап не е извършено плащане.'));
       const back=node('a','Продължи пазаруването','button');back.href='catalog.html';confirmation.append(back);root.append(confirmation);confirmation.focus();setStatus('');
