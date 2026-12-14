@@ -89,7 +89,7 @@ jobs:
         run: |
           import ftplib, ssl, os, io
           from pathlib import Path
-          files = ['api/smartucf.php','api/admin-financing.php','api/admin-financing-invoice.php','api/financing-quote.php','product.html','product.js','api/product-details.php','admin-products-draft.html','database/orders-schema.sql','api/shop-common.php','api/cart.php','api/checkout.php','api/order-installation.php','api/order-warranty.php','api/admin-orders.php','store.css','store.js','admin-orders.js','cart.html','admin-orders.html','admin-dashboard.html','catalog.html','shop.html']
+          files = ['api/smartucf.php','api/admin-financing.php','api/admin-financing-invoice.php','api/financing-quote.php','product.html','product.js','api/product-details.php','admin-products-draft.html','database/orders-schema.sql','api/shop-common.php','api/cart.php','api/checkout.php','api/order-installation.php','api/order-warranty.php','api/admin-orders.php','store.css','store.js','admin-orders.js','cart.html','admin-orders.html','admin-dashboard.html','catalog.html','assets/pdg-shop-categories.webp','shop.html']
           ftp=ftplib.FTP_TLS(context=ssl.create_default_context(),timeout=30)
           ftp.connect(os.environ['FTP_HOST'],21)
           ftp.login(os.environ['FTP_USER'],os.environ['FTP_PASSWORD'])
@@ -112,7 +112,7 @@ jobs:
           from pathlib import Path
           base = 'https://pdgsystems.bg/'
           marker = '?release=' + os.environ['GITHUB_SHA']
-          for path in ('cart.html', 'store.js', 'admin-orders.js'):
+          for path in ('cart.html', 'store.js', 'admin-orders.js', 'assets/pdg-shop-categories.webp'):
               with urllib.request.urlopen(base + path + marker, timeout=30) as response:
                   assert response.read() == Path(path).read_bytes(), path
           for path in ('api/cart.php', 'api/admin-orders.php', 'api/admin-financing.php', 'api/admin-financing-invoice.php', 'api/financing-quote.php'):
