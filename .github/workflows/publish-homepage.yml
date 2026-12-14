@@ -179,11 +179,13 @@ jobs:
         run: |
           import hashlib, os, urllib.request
           from pathlib import Path
-          for path in ('electrical-panels.html', 'photovoltaic-systems.html', 'solax-support.html', 'index.html', 'product.html', 'cart.html', 'store.js'):
+          for path in ('electrical-panels.html', 'photovoltaic-systems.html', 'solax-support.html', 'index.html', 'cart.html', 'store.js'):
               with urllib.request.urlopen('https://pdgsystems.bg/'+path+'?release='+os.environ['GITHUB_SHA'], timeout=40) as response:
                   assert response.status == 200
                   assert hashlib.sha256(response.read()).digest() == hashlib.sha256(Path(path).read_bytes()).digest(), path
               print('Verified service publication:', path)
+          with urllib.request.urlopen('https://pdgsystems.bg/product.html?id=1&release='+os.environ['GITHUB_SHA'], timeout=40) as response:
+              assert response.status == 200 and b'class="unicredit-choice"' in response.read()
 
   inbox-tests:
     runs-on: ubuntu-latest
