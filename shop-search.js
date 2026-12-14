@@ -71,45 +71,41 @@
   function featureProducts(catalog) {
     const section = document.getElementById('shop-featured');
     if (!section) return;
-    const groups = new Map();
-    const seenImages = new Set();
-    for (const product of catalog.products) {
-      if (!Number.isSafeInteger(Number(product.id)) || Number(product.id) < 1 ||
-          !product.name || !product.category || product.category === 'Архивни модели' ||
-          !product.imageUrl || !/^(?:https:\/\/|\/?assets\/)/i.test(product.imageUrl) ||
-          seenImages.has(product.imageUrl)) continue;
-      seenImages.add(product.imageUrl);
-      if (!groups.has(product.category)) groups.set(product.category, []);
-      groups.get(product.category).push(product);
-    }
     const selected = [];
-    const selectionLimit = 48;
-    const queues = [...groups.values()];
-    while (selected.length < selectionLimit && queues.some(queue => queue.length)) {
-      for (const queue of queues) {
-        if (queue.length) selected.push(queue.shift());
-        if (selected.length === selectionLimit) break;
-      }
+    const seenIds = new Set();
+    for (const product of catalog.products) {
+      const id = Number(product.id);
+      if (!Number.isSafeInteger(id) || id < 1 || !product.name || seenIds.has(id)) continue;
+      seenIds.add(id);
+      selected.push(product);
+    }
+    for (let index = selected.length - 1; index > 0; index--) {
+      const other = Math.floor(Math.random() * (index + 1));
+      [selected[index], selected[other]] = [selected[other], selected[index]];
     }
     if (!selected.length) return;
-    const cardsPerPage = 6;
+    const cardsPerPage = 12;
     const pages = Math.ceil(selected.length / cardsPerPage);
     const track = document.getElementById('shop-featured-grid');
-    const pause = section.querySelector('[data-featured-pause]');
-    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    const pageStatus = document.getElementById('shop-featured-page');
     const format = new Intl.NumberFormat('bg-BG', { style:'currency', currency:'EUR' });
     let page = 0;
-    let paused = reducedMotion.matches;
     const render = () => {
       const products = selected.slice(page * cardsPerPage, (page + 1) * cardsPerPage);
       track.replaceChildren(...products.map(product => {
         const card = document.createElement('a');
         card.href = 'product.html?id=' + encodeURIComponent(product.id);
-        const photo = document.createElement('img');
-        photo.src = product.imageUrl;
-        photo.alt = '';
-        photo.loading = 'lazy';
-        photo.decoding = 'async';
+        const hasPhoto = /^(?:https:\/\/|\/?assets\/)/i.test(product.imageUrl || '');
+        const photo = document.createElement(hasPhoto ? 'img' : 'span');
+        if (hasPhoto) {
+          photo.src = product.imageUrl;
+          photo.alt = '';
+          photo.loading = 'lazy';
+          photo.decoding = 'async';
+        } else {
+          photo.className = 'featured-no-photo';
+          photo.textContent = 'Снимка предстои';
+        }
         const title = document.createElement('strong');
         title.textContent = product.name;
         const price = document.createElement('span');
@@ -119,22 +115,15 @@
         card.append(photo, title, price);
         return card;
       }));
+      pageStatus.textContent = 'Страница ' + (page + 1) + ' от ' + pages + ' · ' + selected.length + ' артикула';
       section.hidden = Boolean(search.value.trim());
     };
     const step = delta => { page = (page + delta + pages) % pages; render(); };
     section.querySelector('[data-featured-previous]').addEventListener('click', () => step(-1));
     section.querySelector('[data-featured-next]').addEventListener('click', () => step(1));
-    pause.textContent = paused ? 'Пусни' : 'Пауза';
-    pause.addEventListener('click', () => {
-      paused = !paused;
-      pause.textContent = paused ? 'Пусни' : 'Пауза';
-    });
     search.addEventListener('input', () => { section.hidden = Boolean(search.value.trim()); });
     section.querySelector('.featured-controls').hidden = pages <= 1;
     render();
-    if (pages > 1) setInterval(() => {
-      if (!paused && !document.hidden && !section.hidden && !section.matches(':hover, :focus-within')) step(1);
-    }, 7500);
   }
   if (document.getElementById('shop-featured')) load().then(featureProducts).catch(() => {});
 })();

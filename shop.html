@@ -48,6 +48,8 @@
 #shop-featured { margin-top:28px; }
 #shop-featured .featured-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:9px; margin-bottom:11px; }
 #shop-featured h2 { margin:0; font-size:clamp(21px,2.4vw,27px); }
+#shop-featured-page { margin:0 0 8px; font-size:13px; }
+#shop-featured-grid .featured-no-photo { display:grid; place-items:center; min-height:80px; color:#435574; font-weight:400; margin:0; }
 #shop-featured .featured-controls { display:flex; align-items:center; gap:6px; }
 #shop-featured .featured-controls button { min-width:36px; min-height:36px; padding:4px 10px; background:#fff; color:#093e94; border:1px solid #dbe3ee; cursor:pointer; font-weight:700; }
 #shop-featured .featured-controls button:hover { background:#edf3fb; color:#093e94; }
@@ -87,16 +89,16 @@
 </div><p id="empty" class="empty" hidden>Не намерихме категория. Опитайте с друга дума.</p>
 <section id="shop-featured" aria-labelledby="shop-featured-title" hidden>
   <div class="featured-heading">
-    <h2 id="shop-featured-title">Избрани артикули</h2>
+    <h2 id="shop-featured-title">Артикули от каталога</h2>
     <div class="featured-controls" role="group" aria-label="Прелистване на избраните артикули">
       <button type="button" data-featured-previous aria-label="Предишни артикули">‹</button>
       <button type="button" data-featured-next aria-label="Следващи артикули">›</button>
-      <button type="button" data-featured-pause>Пауза</button>
     </div>
   </div>
+  <p id="shop-featured-page" class="muted" role="status"></p>
   <div id="shop-featured-grid"></div>
 </section><section id="product-search" hidden aria-label="Резултати от търсене"><p id="product-search-status" role="status" aria-live="polite"></p><div class="grid" id="product-search-grid"></div><button id="product-search-more" class="filter" type="button" hidden style="margin-top:20px">Покажи още</button></section><div class="banner"><div><span class="eyebrow">Фотоволтаични продукти</span><h2>Каталог с кодове и цени</h2><p>Прегледайте добавените артикули Enerack и SolaX. Цените са без ДДС.</p></div><a class="btn" href="catalog.html">Отвори каталога →</a></div><div class="banner"><div><span class="eyebrow">Работите по проект?</span><h2>Започнете с CAD Cloud.</h2><p>Подгответе чертежа и обсъдете необходимите компоненти с PDG Systems.</p></div><a class="btn" href="/#cad">Разгледай CAD инструментите →</a></div><p class="note">Цените в каталога са без ДДС. Количката показва стойността с ДДС. Наличността, доставката и начинът на плащане се потвърждават преди изпращане.</p></div></section></main><footer><div class="wrap">© <span id="year"></span> PDG Systems · CAD Cloud &nbsp; · &nbsp; <a href="/#contact">Контакти</a></div></footer>
-<script>const cards=[...document.querySelectorAll('#categories .category-tile')],buttons=[...document.querySelectorAll('[data-filter]')],search=document.getElementById('search'),empty=document.getElementById('empty');let filter='all';function update(){if(search.value.trim()){cards.forEach(c=>c.hidden=true);empty.hidden=true;return;}let n=0;const q=search.value.trim().toLocaleLowerCase('bg');cards.forEach(c=>{const show=(filter==='all'||c.dataset.type===filter)&&(!q||(c.dataset.search+' '+c.innerText).toLocaleLowerCase('bg').includes(q));c.hidden=!show;if(show)n++});empty.hidden=n>0}buttons.forEach(b=>b.addEventListener('click',()=>{filter=b.dataset.filter;buttons.forEach(x=>x.setAttribute('aria-pressed',String(x===b)));update()}));search.addEventListener('input',update);const requestedType=new URLSearchParams(location.search).get('type');buttons.find(button=>button.dataset.filter===requestedType)?.click();document.getElementById('year').textContent=new Date().getFullYear();</script><script src="product-share.js?v=1" defer></script><script src="shop-search.js?v=featured-48" defer></script><script src="store.js?v=20261202" defer></script><script src="pdg-helper.js" defer></script><script src="site-navigation.js?v=20261105" defer></script><!-- pdg-ai-chat-widget:start -->
+<script>const cards=[...document.querySelectorAll('#categories .category-tile')],buttons=[...document.querySelectorAll('[data-filter]')],search=document.getElementById('search'),empty=document.getElementById('empty');let filter='all';function update(){if(search.value.trim()){cards.forEach(c=>c.hidden=true);empty.hidden=true;return;}let n=0;const q=search.value.trim().toLocaleLowerCase('bg');cards.forEach(c=>{const show=(filter==='all'||c.dataset.type===filter)&&(!q||(c.dataset.search+' '+c.innerText).toLocaleLowerCase('bg').includes(q));c.hidden=!show;if(show)n++});empty.hidden=n>0}buttons.forEach(b=>b.addEventListener('click',()=>{filter=b.dataset.filter;buttons.forEach(x=>x.setAttribute('aria-pressed',String(x===b)));update()}));search.addEventListener('input',update);const requestedType=new URLSearchParams(location.search).get('type');buttons.find(button=>button.dataset.filter===requestedType)?.click();document.getElementById('year').textContent=new Date().getFullYear();</script><script src="product-share.js?v=1" defer></script><script src="shop-search.js?v=all-products-12" defer></script><script src="store.js?v=20261202" defer></script><script src="pdg-helper.js" defer></script><script src="site-navigation.js?v=20261105" defer></script><!-- pdg-ai-chat-widget:start -->
 <style>
 #pdg-ai-chat-panel{position:fixed;inset:auto 20px 132px auto;z-index:10000;margin:0;width:min(380px,calc(100vw - 28px));height:min(430px,calc(100dvh - 155px));padding:0;border:1px solid #b8d8cf;border-radius:16px;background:#fff;color:#142521;box-shadow:0 12px 38px #0004;overflow:hidden}
 #pdg-ai-chat-panel[open]{display:flex;flex-direction:column}
