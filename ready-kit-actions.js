@@ -34,6 +34,12 @@
     add.textContent = 'Добави в кошницата';
     add.setAttribute('aria-label', 'Добави в кошницата: ' + name);
     actions.prepend(add);
+    const finance = document.createElement('button');
+    finance.type = 'button';
+    finance.className = 'action kit-add';
+    finance.textContent = 'На изплащане';
+    finance.setAttribute('aria-label', 'На изплащане с UniCredit: ' + name);
+    actions.append(finance);
     const share = window.PDGProductShare?.(name, link, 'kit-share');
     if (share) actions.append(share);
 
@@ -44,8 +50,9 @@
       status.replaceChildren(message + ' ', anchor);
     }
 
-    add.addEventListener('click', async () => {
+    async function addKit(financing) {
       add.disabled = true;
+      finance.disabled = true;
       status.textContent = 'Проверяваме комплектовката…';
       let adding = false;
       try {
@@ -60,10 +67,14 @@
         adding = true;
         await request('/api/customer-tools.php', { action: 'add_batch', items, revision: preview.revision }, session.csrf);
         window.PDGTrack?.('cart_add');
+        if (financing) {
+          location.href = '/cart.html#cart-unicredit';
+          return;
+        }
         showLink('Комплектът е добавен · ' + money.format(preview.total_cents / 100) + ' с ДДС.', '/cart.html', 'Виж кошницата');
       } catch (error) {
         if (error.message === 'authentication_required') {
-          showLink('Влез, за да добавиш комплекта.', '/auth.html?next=' + encodeURIComponent(location.pathname), 'Вход');
+          showLink(financing ? 'Влез, за да купиш комплекта на изплащане.' : 'Влез, за да добавиш комплекта.', '/auth.html?next=' + encodeURIComponent(location.pathname), 'Вход');
         } else if (adding && !errors[error.message]) {
           showLink('Добавянето не беше потвърдено. Провери количката, преди да опиташ пак.', '/cart.html', 'Виж кошницата');
         } else {
@@ -71,7 +82,10 @@
         }
       } finally {
         add.disabled = false;
+        finance.disabled = false;
       }
-    });
+    }
+    add.addEventListener('click', () => addKit(false));
+    finance.addEventListener('click', () => addKit(true));
   }
 })();

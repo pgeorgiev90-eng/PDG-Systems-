@@ -16,40 +16,50 @@
     const share = window.PDGProductShare?.(name, url);
     if (share) target.append(share);
   }
-  async function initFinancing(productId) {
+  function initFinancing(productId, hasPrice) {
     const panel=$('product-unicredit'),button=$('product-unicredit-quote'),result=$('product-unicredit-result');
     const quantity=$('quantity');
     if(!panel||!button||!result)return;
-    try {
-      const response=await fetch('api/cart.php',{cache:'no-store'});
-      if(!response.ok)return;
-      const cart=await response.json();
-      if(!cart.financingPreview||!cart.csrf)return;
-      panel.hidden=false;
-      quantity.addEventListener('input',()=>{result.textContent='';});
-      button.onclick=async()=>{
-        if(!quantity.reportValidity())return;
-        const units=Number(quantity.value);
-        button.disabled=true;
-        result.textContent='Изчисляване…';
-        try{
-          const reply=await fetch('api/financing-quote.php',{method:'POST',
-            headers:{'Content-Type':'application/json','X-CSRF-Token':cart.csrf},
-            body:JSON.stringify({productId:Number(productId),quantity:units})});
-          const offer=await reply.json();
-          if(!reply.ok)throw Error();
-          if(Number(quantity.value)!==units)return;
-          const list=document.createElement('ul');
-          for(const term of offer.terms){
-            const row=document.createElement('li');
-            row.textContent=term.months+' мес. × '+money(term.monthlyCents/100);
-            list.append(row);
-          }
-          result.replaceChildren('Ориентировъчни вноски при 0 € първоначална вноска.',list);
-        }catch{if(Number(quantity.value)===units)result.textContent='Условията временно са недостъпни.';}
-        finally{button.disabled=false;}
-      };
-    }catch{}
+    panel.hidden=false;
+    if(!hasPrice) {
+      button.hidden=true;
+      result.textContent='За покупка на изплащане първо поискайте оферта за този артикул.';
+      return;
+    }
+    quantity.addEventListener('input',()=>{result.textContent='';});
+    button.onclick=async()=>{
+      if(!quantity.reportValidity())return;
+      const units=Number(quantity.value);
+      button.disabled=true;
+      result.textContent='Изчисляване…';
+      try{
+        const response=await fetch('api/cart.php',{cache:'no-store'});
+        if(response.status===401){
+          const login=document.createElement('a');
+          login.href='auth.html?next='+encodeURIComponent(location.pathname+location.search);
+          login.textContent='Вход за изчисляване на вноски';
+          result.replaceChildren(login);
+          return;
+        }
+        if(!response.ok)throw Error();
+        const cart=await response.json();
+        if(!cart.financingPreview||!cart.csrf)throw Error();
+        const reply=await fetch('api/financing-quote.php',{method:'POST',
+          headers:{'Content-Type':'application/json','X-CSRF-Token':cart.csrf},
+          body:JSON.stringify({productId:Number(productId),quantity:units})});
+        const offer=await reply.json();
+        if(!reply.ok)throw Error();
+        if(Number(quantity.value)!==units)return;
+        const list=document.createElement('ul');
+        for(const term of offer.terms){
+          const row=document.createElement('li');
+          row.textContent=term.months+' мес. × '+money(term.monthlyCents/100);
+          list.append(row);
+        }
+        result.replaceChildren('Ориентировъчни вноски при 0 € първоначална вноска.',list);
+      }catch{if(Number(quantity.value)===units)result.textContent='Условията временно са недостъпни.';}
+      finally{button.disabled=false;}
+    };
   }
   async function load() {
     if(!id || !/^[1-9][0-9]*$/.test(id)) {$('status').textContent='Невалиден продукт. Изберете артикул от каталога.';return;}
@@ -93,9 +103,9 @@
           if (hint?.tagName === 'SMALL') quickSlot.append(hint);
           quickSlot.hidden = false;
         }
-        void initFinancing(p.id);
         $('add').onclick=async()=>{if(!$('quantity').reportValidity())return;$('add').disabled=true;try{await window.PDGStore.add(p.id,Number($('quantity').value));}catch(e){}finally{$('add').disabled=false;}};
       } else {$('price').textContent='Цена по запитване';}
+      if(data.financing_available) initFinancing(p.id, Number(p.price)>0);
       row('Производител',p.brand);row('Категория',p.category);row('Код на продукта',p.code);
       if(p.availability){const op=p.availability;row('Наличност',op.stock_quantity!==null?op.stock_quantity+' бр. (към последната актуализация)':({in_stock:'В наличност',on_order:'По заявка',unavailable:'Не се предлага',confirm:'За потвърждение'}[op.availability]||'За потвърждение'));row('Срок за доставка',op.lead_days===null?'За потвърждение':op.lead_days+' дни, след потвърждение на поръчката');}
       const tools=$('product-tools');

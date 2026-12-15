@@ -84,10 +84,7 @@ jobs:
               url = base + share_paths.get(route, route)
               if route not in previews and not route.startswith('gotov-komplekt-'):
                   url += '?ready=' + sha
-              headers = {}
-              if route in previews or route.startswith('gotov-komplekt-'):
-                  headers['User-Agent'] = 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)'
-              request = Request(url, headers=headers)
+              request = Request(url)
               for attempt in range(4):
                   try:
                       with urlopen(request, timeout=20) as res:

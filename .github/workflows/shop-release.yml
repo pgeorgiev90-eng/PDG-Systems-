@@ -10,6 +10,7 @@ on:
     paths:
       - '.github/workflows/shop-release.yml'
       - 'api/smartucf.php'
+      - 'api/product-details.php'
   workflow_dispatch:
 permissions:
   contents: read
@@ -90,7 +91,7 @@ jobs:
         run: |
           import ftplib, ssl, os, io
           from pathlib import Path
-          files = ['api/smartucf.php','api/admin-financing.php','api/admin-financing-invoice.php','api/financing-quote.php','product.html','product.js','api/product-details.php','admin-products-draft.html','database/orders-schema.sql','api/shop-common.php','api/cart.php','api/checkout.php','api/order-installation.php','api/order-warranty.php','api/admin-orders.php','store.css','store.js','admin-orders.js','cart.html','admin-orders.html','admin-dashboard.html','catalog.html','assets/pdg-shop-categories.webp','shop-search.js','shop.html']
+          files = ['ready-kit-actions.js','gotovi-reshenia.html','gotov-komplekt-deye-5.html','gotov-komplekt-deye-10.html','gotov-komplekt-solax-5.html','gotov-komplekt-solax-10.html','api/smartucf.php','api/admin-financing.php','api/admin-financing-invoice.php','api/financing-quote.php','product.html','product.js','api/product-details.php','admin-products-draft.html','database/orders-schema.sql','api/shop-common.php','api/cart.php','api/checkout.php','api/order-installation.php','api/order-warranty.php','api/admin-orders.php','store.css','store.js','admin-orders.js','cart.html','admin-orders.html','admin-dashboard.html','catalog.html','assets/pdg-shop-categories.webp','shop-search.js','shop.html']
           ftp=ftplib.FTP_TLS(context=ssl.create_default_context(),timeout=30)
           ftp.connect(os.environ['FTP_HOST'],21)
           ftp.login(os.environ['FTP_USER'],os.environ['FTP_PASSWORD'])
@@ -122,7 +123,7 @@ jobs:
               try:
                   urllib.request.urlopen(request, timeout=30)
               except urllib.error.HTTPError as error:
-                  assert error.code == (404 if path.endswith('financing-quote.php') else 401), (path, error.code)
+                  assert error.code in ((401, 404) if path.endswith('financing-quote.php') else (401,)), (path, error.code)
               else:
                   raise AssertionError('Unexpected public access: ' + path)
           with urllib.request.urlopen(base + 'api/products.php', timeout=30) as response:

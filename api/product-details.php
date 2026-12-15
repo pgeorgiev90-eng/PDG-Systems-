@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__.'/product-copy.php';
 require_once __DIR__.'/commerce-common.php';
+require_once __DIR__.'/smartucf.php';
 header('Content-Type: application/json; charset=utf-8');header('Cache-Control: no-store');header('X-Content-Type-Options: nosniff');
 function result(int $status,array $data): void {http_response_code($status);echo json_encode($data,JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE);exit;}
 $id=filter_input(INPUT_GET,'id',FILTER_VALIDATE_INT);
@@ -30,6 +31,6 @@ try{
  require_once __DIR__.'/customer-pricing.php';
  $account=pdg_pricing_account($db);
  $product['price']=pdg_product_price($product['price'],$account);
- result(200,['product'=>$product,'fields'=>$fields,'prices_visible'=>true]);
+ result(200,['product'=>$product,'fields'=>$fields,'prices_visible'=>true,'financing_available'=>smartucf_systems_preview_enabled()]);
 }catch(Throwable $e){result(503,['error'=>'service_unavailable']);}
 
