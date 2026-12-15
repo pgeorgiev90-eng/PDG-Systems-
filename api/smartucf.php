@@ -39,14 +39,49 @@ function smartucf_systems_sandbox_enabled(): bool
         getenv('SMARTUCF_SYSTEMS_MODE') === 'sandbox-json';
 }
 
+function smartucf_systems_production_enabled(): bool
+{
+    return getenv('SMARTUCF_SYSTEMS_ENABLED') === 'true'
+        && getenv('SMARTUCF_SYSTEMS_MODE') === 'production-json';
+}
+
+function smartucf_systems_production_settings(): array
+{
+    $prefix = 'SMARTUCF_SYSTEMS_PRODUCTION_';
+    $urls = [];
+    foreach (['COEFF_URL', 'START_URL', 'STATUS_URL', 'INVOICE_URL', 'REDIRECT_URL'] as $name) {
+        $url = (string)getenv($prefix.$name);
+        $parts = parse_url($url);
+        if (!filter_var($url, FILTER_VALIDATE_URL) || ($parts['scheme'] ?? '') !== 'https'
+            || empty($parts['host'])
+            || isset($parts['user']) || isset($parts['pass']) || isset($parts['fragment'])
+            || preg_match('/test|sandbox|staging/i', $parts['host'])) {
+            throw new RuntimeException('Invalid or missing production setting '.$prefix.$name);
+        }
+        $urls[$name] = $url;
+    }
+    $settings = smartucf_systems_test_settings((string)getenv($prefix.'USER'), (string)getenv($prefix.'PASS'),
+        $urls['COEFF_URL'], $prefix);
+    $field = getenv($prefix.'POST_FIELD') ?: 'suosId';
+    if (!preg_match('/^[A-Za-z][A-Za-z0-9_]{0,59}$/D', $field)) {
+        throw new RuntimeException('Invalid production SmartUCF POST field');
+    }
+    return $settings + $urls + ['POST_FIELD'=>$field, 'ORDER_PREFIX'=>'P'];
+}
+
 function smartucf_systems_preview_enabled(): bool
 {
-    return smartucf_systems_sandbox_enabled() && getenv('SMARTUCF_SYSTEMS_PREVIEW') === 'true';
+    if (getenv('SMARTUCF_SYSTEMS_PREVIEW') !== 'true') return false;
+    if (smartucf_systems_sandbox_enabled()) return true;
+    if (!smartucf_systems_production_enabled()) return false;
+    try { smartucf_systems_production_settings(); return true; }
+    catch (Throwable $e) { return false; }
 }
 
 function smartucf_systems_application_settings(): ?array
 {
     if (!smartucf_systems_preview_enabled() || getenv('SMARTUCF_SYSTEMS_APPLICATIONS') !== 'true') return null;
+    if (smartucf_systems_production_enabled()) return smartucf_systems_production_settings();
     $settings = smartucf_systems_settings();
     if (!isset($settings['CERT_PATH'])) return null;
     $endpoints = [
@@ -91,6 +126,9 @@ function smartucf_systems_session(array $settings, array $payload): array
 
 function smartucf_systems_refresh(PDO $db, array $settings, array $row): array
 {
+    if (!str_starts_with($row['bank_order_no'], $settings['ORDER_PREFIX'] ?? 'S')) {
+        throw new RuntimeException('SmartUCF order belongs to a different environment');
+    }
     $reply = smartucf_systems_post($settings, $settings['STATUS_URL'], ['orderNo'=>$row['bank_order_no']]);
     $code = (string)($reply['reqStatusCode'] ?? '');
     if (!preg_match('/^[0-9]{2}$/D', $code)) throw new RuntimeException('Invalid SmartUCF status');
@@ -121,7 +159,7 @@ function smartucf_systems_payload(array $quote, int $months, float $coefficient,
     if ($gross !== $quote['total_cents'] || $monthly <= 0 || $monthly > PHP_INT_MAX) {
         throw new InvalidArgumentException('invalid_financing_total');
     }
-    return ['orderNo'=>'S'.bin2hex(random_bytes(9)), 'onlineProductCode'=>$code,
+    return ['orderNo'=>(smartucf_systems_production_enabled() ? 'P' : 'S').bin2hex(random_bytes(9)), 'onlineProductCode'=>$code,
         'totalPrice'=>smartucf_systems_money($gross), 'initialPayment'=>'0.00',
         'installmentCount'=>$months, 'monthlyPayment'=>smartucf_systems_money((int)$monthly), 'items'=>$items];
 }
@@ -133,6 +171,7 @@ function smartucf_systems_money(int $cents): string
 
 function smartucf_systems_settings(): array
 {
+    if (smartucf_systems_production_enabled()) return smartucf_systems_production_settings();
     if (!smartucf_systems_sandbox_enabled()) {
         throw new RuntimeException('SmartUCF Systems sandbox is disabled');
     }
@@ -143,22 +182,23 @@ function smartucf_systems_settings(): array
     );
 }
 
-function smartucf_systems_test_settings(string $user, string $pass, string $url = SMARTUCF_TEST_API.'getCoeff'): array
+function smartucf_systems_test_settings(string $user, string $pass, string $url = SMARTUCF_TEST_API.'getCoeff',
+    string $prefix = 'SMARTUCF_SYSTEMS_'): array
 {
     if (trim($user) === '' || $pass === '' || strlen($user) > 160 || strlen($pass) > 200) {
         throw new InvalidArgumentException('Missing or invalid SUOS credentials');
     }
-    $cert = getenv('SMARTUCF_SYSTEMS_CERT_PATH') ?: '';
-    $key = getenv('SMARTUCF_SYSTEMS_KEY_PATH') ?: '';
-    if ($cert === '' && $key === '' && getenv('SMARTUCF_SYSTEMS_TEST_WITHOUT_CLIENT_CERT') === 'true'
+    $cert = getenv($prefix.'CERT_PATH') ?: '';
+    $key = getenv($prefix.'KEY_PATH') ?: '';
+    if ($prefix === 'SMARTUCF_SYSTEMS_' && $cert === '' && $key === '' && getenv('SMARTUCF_SYSTEMS_TEST_WITHOUT_CLIENT_CERT') === 'true'
         && $url === SMARTUCF_TEST_API.'getCoeff') {
         return ['USER'=>$user, 'PASS'=>$pass, 'COEFF_URL'=>$url];
     }
     if ($cert === '' || $key === '' || !is_readable($cert) || !is_readable($key)) {
-        throw new RuntimeException('SmartUCF test certificate is missing');
+        throw new RuntimeException('SmartUCF client certificate or key is missing');
     }
     return ['USER'=>$user, 'PASS'=>$pass, 'COEFF_URL'=>$url, 'CERT_PATH'=>$cert, 'KEY_PATH'=>$key,
-        'KEY_PASSPHRASE'=>getenv('SMARTUCF_SYSTEMS_KEY_PASSPHRASE') ?: ''];
+        'KEY_PASSPHRASE'=>getenv($prefix.'KEY_PASSPHRASE') ?: ''];
 }
 
 function smartucf_systems_post(array $settings, string $endpoint, array $fields): array
@@ -248,7 +288,7 @@ if (PHP_SAPI !== 'cli') {
 try {
     foreach ([SMARTUCF_SYSTEMS_SOLAR_CODE, SMARTUCF_SYSTEMS_ELECTRONICS_CODE] as $code) {
         smartucf_systems_terms($code);
-        fwrite(STDOUT, "SmartUCF: sandbox coefficient check passed for " . $code . PHP_EOL);
+        fwrite(STDOUT, "SmartUCF: coefficient check passed for " . $code . PHP_EOL);
     }
 } catch (Throwable $error) {
     $message = $error instanceof RuntimeException ? $error->getMessage() : 'Invalid SmartUCF response or local runtime configuration';

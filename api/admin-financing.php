@@ -27,7 +27,7 @@ try {
     $products = [];
     foreach ([SMARTUCF_SYSTEMS_SOLAR_CODE, SMARTUCF_SYSTEMS_ELECTRONICS_CODE] as $code) {
         $product = ['code'=>$code, 'status'=>'disabled'];
-        if ($settings !== null || smartucf_systems_sandbox_enabled()) {
+        if ($settings !== null || smartucf_systems_sandbox_enabled() || smartucf_systems_production_enabled()) {
             try {
                 $product['terms'] = smartucf_systems_terms($code, $settings);
                 $product['status'] = 'ready';
