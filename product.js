@@ -66,14 +66,18 @@
       $('description').textContent=p.description||'';$('description-section').hidden=!p.description;
       $('image-caption').textContent=p.imageCaption||(p.imageUrl?'Изображение на продуктовата серия.':'');
       $('image-caption').hidden=!$('image-caption').textContent;
-      $('photo').replaceChildren();$('specs').replaceChildren();
-      const imageIndex=Number(p.imageIndex);
-      if(p.imageUrl && /^https?:\/\//i.test(p.imageUrl)) {
-        const img=document.createElement('img');img.className='product-image';img.src=p.imageUrl;img.alt=p.name;img.referrerPolicy='no-referrer';
-        img.onerror=()=>{$('photo').textContent='Снимката временно не е достъпна';};$('photo').append(img);
-      } else if(p.imageIndex!==null && Number.isInteger(imageIndex) && imageIndex>=0) {
-        const photo=document.createElement('div');photo.className='sprite';photo.style.backgroundPosition=(-150*(imageIndex%10))+'px '+(-150*Math.floor(imageIndex/10))+'px';photo.setAttribute('role','img');photo.setAttribute('aria-label',p.name);$('photo').append(photo);
-      } else {$('photo').textContent='Снимка предстои';}
+      $('specs').replaceChildren();
+      const renderedPhoto = $('photo').querySelector('img.product-image');
+      if (!renderedPhoto || (renderedPhoto.complete && !renderedPhoto.naturalWidth)) {
+        $('photo').replaceChildren();
+        const imageIndex=Number(p.imageIndex);
+        if(p.imageUrl && /^https?:\/\//i.test(p.imageUrl)) {
+          const img=document.createElement('img');img.className='product-image';img.src=p.imageUrl;img.alt=p.name;img.referrerPolicy='no-referrer';
+          img.onerror=()=>{$('photo').textContent='Снимката временно не е достъпна';};$('photo').append(img);
+        } else if(p.imageIndex!==null && Number.isInteger(imageIndex) && imageIndex>=0) {
+          const photo=document.createElement('div');photo.className='sprite';photo.style.backgroundPosition=(-150*(imageIndex%10))+'px '+(-150*Math.floor(imageIndex/10))+'px';photo.setAttribute('role','img');photo.setAttribute('aria-label',p.name);$('photo').append(photo);
+        } else {$('photo').textContent='Снимка предстои';}
+      }
       if(!pricesVisible){
         $('price').textContent='Цена след регистрация';$('buy').hidden=true;
         const links=document.createElement('span');links.style.cssText='display:flex;gap:14px;margin-top:10px';
