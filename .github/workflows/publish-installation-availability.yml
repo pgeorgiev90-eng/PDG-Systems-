@@ -1,0 +1,64 @@
+name: Publish installation availability
+on:
+  push:
+    branches: [main]
+    paths: ['api/admin-orders.php', 'admin-orders.js', 'admin-orders.html', '.github/workflows/publish-installation-availability.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: pdg-installation-availability
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          php -l api/admin-orders.php
+          node --check admin-orders.js
+      - name: Publish and verify the installation controls
+        env:
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        shell: python
+        run: |
+          import ftplib, io, os, ssl, urllib.request, urllib.error
+          from pathlib import Path
+          paths = ('api/admin-orders.php', 'admin-orders.js', 'admin-orders.html')
+          suffix = '.pdg-installation-' + os.environ['GITHUB_SHA'][:12]
+          def fetch(ftp, path):
+              result = io.BytesIO()
+              ftp.retrbinary('RETR ' + path, result.write)
+              return result.getvalue()
+          def put(ftp, path, data):
+              with io.BytesIO(data) as source:
+                  ftp.storbinary('STOR ' + path + suffix, source)
+              assert fetch(ftp, path + suffix) == data, path
+              ftp.rename(path + suffix, path)
+          with ftplib.FTP_TLS(context=ssl.create_default_context(), timeout=45) as ftp:
+              ftp.connect(os.environ['FTP_HOST'], 21)
+              ftp.login(os.environ['FTP_USER'], os.environ['FTP_PASSWORD'])
+              ftp.prot_p()
+              ftp.cwd('/')
+              backups = {path: fetch(ftp, path) for path in paths}
+              replaced = []
+              try:
+                  for path in paths:
+                      put(ftp, path, Path(path).read_bytes())
+                      replaced.append(path)
+                  root = 'https://pdgsystems.bg/'
+                  for path in paths[1:]:
+                      req = urllib.request.Request(root + path + '?revision=' + os.environ['GITHUB_SHA'], headers={'Cache-Control': 'no-cache'})
+                      with urllib.request.urlopen(req, timeout=25) as response:
+                          assert response.read() == Path(path).read_bytes(), path
+                  try:
+                      urllib.request.urlopen(root + 'api/admin-orders.php?installationMonth=2026-12', timeout=25)
+                  except urllib.error.HTTPError as error:
+                      assert error.code == 401, error.code
+                  else:
+                      raise ValueError('Guest request was accepted')
+              except Exception:
+                  for path in reversed(replaced):
+                      put(ftp, path, backups[path])
+                  raise

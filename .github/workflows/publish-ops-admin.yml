@@ -2,7 +2,7 @@ name: Publish PDG Ops admin integration
 on:
   push:
     branches: [main]
-    paths: ['admin-dashboard.html', 'admin-orders.html', 'admin-orders.js', 'api/admin-orders.php', 'api/admin-ops.php', 'api/order-installation.php', 'api/erp-feed.php', '.github/workflows/publish-ops-admin.yml']
+    paths: ['admin-dashboard.html', 'api/admin-ops.php', 'api/order-installation.php', 'api/erp-feed.php', '.github/workflows/publish-ops-admin.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,8 +17,6 @@ jobs:
       - uses: actions/checkout@v4
       - name: Check API and dashboard
         run: |
-          php -l api/admin-orders.php
-          node --check admin-orders.js
           php -l api/admin-ops.php
           php -l api/order-installation.php
           php -l api/erp-feed.php
@@ -43,7 +41,7 @@ jobs:
         run: |
           import ftplib, io, os, ssl, time, urllib.request, urllib.error
           from pathlib import Path
-          paths=('api/my-projects-common.php','api/my-projects.php','my-projects.js','customer-panel.js','my-projects.php','api/order-installation.php','api/admin-ops.php','api/erp-feed.php','admin-dashboard.html','api/admin-orders.php','admin-orders.js','admin-orders.html')
+          paths=('api/my-projects-common.php','api/my-projects.php','my-projects.js','customer-panel.js','my-projects.php','api/order-installation.php','api/admin-ops.php','api/erp-feed.php','admin-dashboard.html')
           suffix='.pdg-ops-'+os.environ['GITHUB_SHA'][:12]
           root='https://pdgsystems.bg/'
           def fetch(ftp,path):
@@ -82,9 +80,6 @@ jobs:
                       time.sleep(3)
                   else:
                       raise ValueError('Published Ops administration revision is missing')
-                  for path in ('admin-orders.html', 'admin-orders.js'):
-                      with urllib.request.urlopen(root+path+'?ops='+os.environ['GITHUB_SHA'],timeout=25) as response:
-                          assert response.read()==Path(path).read_bytes(),path
                   try:
                       urllib.request.urlopen(root+'api/admin-ops.php',timeout=25)
                   except urllib.error.HTTPError as error:
