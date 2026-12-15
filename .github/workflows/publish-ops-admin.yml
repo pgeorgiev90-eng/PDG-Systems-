@@ -82,6 +82,9 @@ jobs:
                       time.sleep(3)
                   else:
                       raise ValueError('Published Ops administration revision is missing')
+                  for path in ('admin-orders.html', 'admin-orders.js'):
+                      with urllib.request.urlopen(root+path+'?ops='+os.environ['GITHUB_SHA'],timeout=25) as response:
+                          assert response.read()==Path(path).read_bytes(),path
                   try:
                       urllib.request.urlopen(root+'api/admin-ops.php',timeout=25)
                   except urllib.error.HTTPError as error:
