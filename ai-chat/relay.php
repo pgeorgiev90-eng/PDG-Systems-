@@ -22,6 +22,20 @@ function feedbackSchema(PDO $db): void {
     )');
 }
 
+$op = $_GET['op'] ?? '';
+if (in_array($op, ['submit', 'status'], true)) {
+    header('Vary: Origin');
+    if (($_SERVER['HTTP_ORIGIN'] ?? '') === 'https://pdgclima.bg') {
+        header('Access-Control-Allow-Origin: https://pdgclima.bg');
+        if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+            header('Access-Control-Allow-Methods: GET, POST');
+            header('Access-Control-Allow-Headers: Content-Type');
+            http_response_code(204);
+            exit;
+        }
+    }
+}
+
 try {
     $private = getenv('PDG_CHAT_PRIVATE_DIR') ?: dirname(__DIR__, 2) . '/.pdg-site-chat';
     umask(0077);
@@ -56,8 +70,6 @@ try {
     )');
     $now = time();
     $method = $_SERVER['REQUEST_METHOD'];
-    $op = $_GET['op'] ?? '';
-
     if ($method === 'GET' && $op === 'status') {
         $id = $_GET['id'] ?? '';
         if (!is_string($id) || !preg_match('/^[a-f0-9]{48}$/D', $id)) {
