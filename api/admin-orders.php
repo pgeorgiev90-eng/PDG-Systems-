@@ -51,6 +51,25 @@ try {
         pdg_answer(200,['ok'=>true,'warranty'=>$status==='shipped' ? pdg_warranty_send($db,$id) : null]);
     }
     if ($_SERVER['REQUEST_METHOD']!=='GET') pdg_answer(405,['error'=>'method_not_allowed']);
+    if (isset($_GET['installationMonth'])) {
+        if ($admin !== (int)$db->query("SELECT MIN(id) FROM pdg_users WHERE role='admin'")->fetchColumn())
+            pdg_answer(403, ['error'=>'forbidden']);
+        $month = $_GET['installationMonth'];
+        if (!is_string($month) || !preg_match('/^\d{4}-(0[1-9]|1[0-2])$/D', $month))
+            pdg_answer(422, ['error'=>'invalid_month']);
+        $row = $db->query('SELECT payload, UNIX_TIMESTAMP(updated) AS updated FROM pdg_ops_snapshot WHERE id=1')->fetch();
+        if (!$row || time() - (int)$row['updated'] > 120) pdg_answer(503, ['error'=>'ops_unavailable']);
+        $snapshot = json_decode($row['payload'], true, 512, JSON_THROW_ON_ERROR);
+        $slots = [];
+        foreach (array_merge($snapshot['orders'], $snapshot['tasks']) as $event) {
+            $day = $event['due_date'] ?? '';
+            if (!empty($event['completed_at']) || !str_starts_with($day, $month.'-')) continue;
+            $time = $event['visit_time'] ?? '';
+            $slots[$day.'T'.$time] = ['date'=>$day, 'time'=>$time];
+        }
+        ksort($slots);
+        pdg_answer(200, ['slots'=>array_values($slots)]);
+    }
     $id=filter_input(INPUT_GET,'id',FILTER_VALIDATE_INT);
     if ($id) {
         $q=$db->prepare('SELECT id,order_number,customer_name,email,phone,city,address,notes,subtotal_cents,vat_cents,total_cents,currency,status,created_at FROM pdg_orders WHERE id=?');$q->execute([$id]);$order=$q->fetch();
@@ -63,7 +82,7 @@ try {
         $order['installation_at']=$at ? str_replace(' ','T',substr($at,0,16)) : '';
         $q=$db->prepare('SELECT bank_order_no,status,message,invoice_state FROM pdg_smartucf_applications WHERE order_id=?');
         $q->execute([$id]);
-        pdg_answer(200,['order'=>$order,'items'=>$items,'financing'=>$q->fetch() ?: null]);
+        pdg_answer(200,['order'=>$order,'items'=>$items,'installationAvailability'=>$admin===(int)$db->query("SELECT MIN(id) FROM pdg_users WHERE role='admin'")->fetchColumn(),'financing'=>$q->fetch() ?: null]);
     }
     $page=max(1,min(100000,(int)($_GET['page']??1)));$offset=($page-1)*30;
     $orders=$db->query('SELECT id,order_number,customer_name,total_cents,currency,status,created_at FROM pdg_orders ORDER BY id DESC LIMIT 30 OFFSET '.$offset)->fetchAll();

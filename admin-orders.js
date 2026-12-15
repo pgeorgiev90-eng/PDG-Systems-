@@ -6,6 +6,43 @@
   let csrf='',page=1,current=null;
   async function req(url,data){const options={cache:'no-store',credentials:'same-origin'};if(data){options.method='POST';options.headers={'Content-Type':'application/json','X-CSRF-Token':csrf};options.body=JSON.stringify(data);}const r=await fetch(url,options),d=await r.json();if(!r.ok)throw Error(d.error);return d;}
   function error(e){if(e.message==='financing_contract_required'){$('status').textContent='Обнови банковия статус. Изпращането изисква сключен договор.';return;}$('status').textContent=['authentication_required','forbidden','session_expired'].includes(e.message)?'Необходим е администраторски вход. Влезте от страницата за вход.':'Неуспешна операция. Опитайте отново.';}
+  function showOpsAvailability(input, target, request) {
+    let version = 0;
+    let monthCache;
+    async function update() {
+      const current = ++version;
+      const day = input.value.slice(0, 10);
+      const month = (day || new Intl.DateTimeFormat('sv-SE', {timeZone:'Europe/Sofia'}).format(new Date())).slice(0, 7);
+      target.textContent = 'Проверка на заетостта в OPS…';
+      try {
+        if (monthCache?.month !== month || monthCache.expires < Date.now()) {
+          monthCache = {month, expires:Date.now() + 15000, data:request(month)};
+        }
+        const {slots} = await monthCache.data;
+        if (current !== version) return;
+        if (!Array.isArray(slots)) throw Error('OPS');
+        const times = slots.filter(slot => slot.date === day && slot.time).map(slot => slot.time);
+        const untimed = slots.some(slot => slot.date === day && !slot.time);
+        const days = [...new Set(slots.map(slot => Number(slot.date.slice(-2))))];
+        const selectedTime = input.value.slice(11, 16);
+        const dayStatus = !day ? '' : times.length || untimed
+          ? (selectedTime && times.includes(selectedTime) ? 'Избраният час е зает. ' : '') +
+            (times.length ? 'Заети часове: ' + times.join(', ') + '. ' : '') +
+            (untimed ? 'Има и ангажимент без зададен час. ' : '')
+          : 'Няма записани ангажименти за избраната дата. ';
+        target.textContent = dayStatus + (days.length
+          ? 'Дати с ангажименти през месеца: ' + days.join(', ') + '.'
+          : 'Няма записани ангажименти през месеца.');
+      } catch {
+        if (current === version) {
+          monthCache = undefined;
+          target.textContent = 'Заетостта в OPS временно е недостъпна.';
+        }
+      }
+    }
+    input.addEventListener('focus', update);
+    input.addEventListener('input', update);
+  }
   async function open(id){
     const data=await req('api/admin-orders.php?id='+id);if(current!==id)return;
     const o=data.order,root=$('detail');root.replaceChildren(node('h2',o.order_number));
@@ -81,7 +118,12 @@
         schedule.disabled=true;try{await req('api/admin-orders.php',{id:Number(id),installationAt:at.value});$('status').textContent='Монтажът е насрочен.';}
         catch(e){error(e);}finally{schedule.disabled=false;}
       };
-      root.append(dateLabel,schedule);
+      const availability=node('p');
+      availability.setAttribute('role','status');
+      if (data.installationAvailability === true) {
+        showOpsAvailability(at, availability, month => req('api/admin-orders.php?installationMonth='+month));
+      }
+      root.append(dateLabel,availability,schedule);
     }
   }
   async function list(){const data=await req('api/admin-orders.php?page='+page);$('orders').replaceChildren();for(const o of data.orders){const b=node('button');b.type='button';b.append(node('strong',(o.order_number.startsWith('PDG-Q-')?'Бърза поръчка · ':'')+o.order_number),node('div',o.customer_name),node('div',money(o.total_cents)+' · '+labels[o.status]),node('small',o.created_at));b.onclick=()=>{current=Number(o.id);open(current).catch(error);};$('orders').append(b);}if(!data.orders.length)$('orders').append(node('p','Все още няма поръчки.'));$('page').textContent='Страница '+page+' · '+data.total+' поръчки';$('prev').disabled=page<=1;$('next').disabled=page*30>=data.total;}
