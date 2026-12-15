@@ -27,7 +27,19 @@
 .pdg-store-shop > main { width:min(1440px,calc(100% - 40px)); margin-inline:auto; padding-inline:0; }
 .pdg-store-shop > main > .hero { width:100%; max-width:none; }
 .pdg-store-shop .hero > .wrap { margin:0; max-width:none; }
-.pdg-store-shop .shop-hero-image { min-height:235px; max-height:310px; }
+.pdg-store-shop > main > .hero { background:#f9f2e7; }
+.pdg-store-shop .hero > .wrap { grid-template-columns:minmax(0,57fr) minmax(0,43fr); min-height:clamp(235px,22vw,310px); }
+.pdg-store-shop .shop-hero-copy { position:relative; z-index:1; padding:24px clamp(20px,4vw,55px); }
+.pdg-store-shop .shop-hero-copy .crumb { color:#091b3e; }
+.pdg-store-shop .shop-hero-copy h1 { margin:12px 0 0; color:#091b3e; font-size:clamp(26px,3.8vw,52px); }
+.pdg-store-shop .shop-hero-copy h1 span { display:block; }
+.pdg-store-shop .shop-hero-image { min-width:0; min-height:0; max-height:310px; object-position:right center; mask-image:linear-gradient(to right,transparent,#000 20%); }
+@media (max-width:760px) {
+  .pdg-store-shop .hero > .wrap { grid-template-columns:minmax(0,1fr); min-height:0; }
+  .pdg-store-shop .shop-hero-copy { padding:18px 18px 16px; }
+  .pdg-store-shop .shop-hero-copy h1 { font-size:clamp(22px,6.1vw,36px); }
+  .pdg-store-shop .shop-hero-image { width:100%; height:auto; max-height:none; aspect-ratio:2/1; mask-image:none; }
+}
 .pdg-store-shop .main > .wrap { padding-inline:0; }
 .pdg-store-shop #categories { width:100%; }
 .pdg-store-shop .shop-category-group + .shop-category-group { margin-top:17px; }
@@ -62,7 +74,7 @@
 #shop-featured-grid span { margin-top:auto; color:#093e94; font-size:13px; font-weight:700; }
 @media(max-width:680px) { #shop-featured-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 </style></head><body class="pdg-store pdg-store-shop"><header><div class="wrap"><a class="logo" href="/" aria-label="PDG Systems начало"><img src="assets/pdg-systems-logo.svg?v=roof-plug-ltd" alt="PDG Systems LTD" width="438" height="66" style="display:block;width:clamp(128px,17vw,190px);height:auto;max-width:100%;background:#fff;border-radius:4px"></a><button class="menu-toggle" type="button" data-menu-toggle aria-controls="site-navigation" aria-expanded="false"><span class="menu-icon" aria-hidden="true"></span><span class="menu-label">Меню</span></button><nav aria-label="Основно меню" id="site-navigation" class="site-navigation"><a href="/">Начало</a><a href="/#services">Дейности</a><a href="/#cad">CAD инструменти</a><a href="shop.html" aria-current="page">Магазин</a><span data-store-cart-link></span><a href="/#contact">Контакти</a><a href="shopping-tools.html">Инструменти</a></nav></div></header>
-<main><section class="hero"><div class="wrap"><div class="shop-hero-copy"><a class="crumb" href="/">Начало / Магазин</a><h1>Соларно оборудване и електроапаратура</h1></div><img class="shop-hero-image" src="assets/shop-solar-components.webp" alt="Оборудване за фотоволтаична система" fetchpriority="high"></div></section>
+<main><section class="hero"><div class="wrap"><div class="shop-hero-copy"><a class="crumb" href="/">Начало / Магазин</a><h1>Соларно оборудване <span>и електроапаратура</span></h1></div><img class="shop-hero-image" src="assets/pdg-shop-house-hero.jpg" width="1240" height="620" alt="Къща с фотоволтаични панели, електрическо табло, инвертор и батерия" fetchpriority="high"></div></section>
 <section class="main"><div class="wrap"><div class="heading"><div><h2>Категории</h2></div></div><div class="controls"><label style="position:absolute;left:-10000px" for="search">Търсене във всички артикули</label><input id="search" class="search" type="search" placeholder="Търсене във всички артикули…" autocomplete="off"><button class="filter" type="button" data-filter="all" aria-pressed="true">Всички</button><button class="filter" type="button" data-filter="solar" aria-pressed="false">Соларни</button><button class="filter" type="button" data-filter="electrical" aria-pressed="false">Електро</button></div>
 <div id="categories">
 <section class="shop-category-group" data-type="solar"><h3>Соларно оборудване</h3><div class="shop-category-grid">
