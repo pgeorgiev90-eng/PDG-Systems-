@@ -39,10 +39,23 @@ function smartucf_systems_sandbox_enabled(): bool
         getenv('SMARTUCF_SYSTEMS_MODE') === 'sandbox-json';
 }
 
+function smartucf_systems_config(string $name): string
+{
+    $env = getenv($name);
+    if ($env !== false) return $env;
+    static $private = null;
+    if ($private === null) {
+        $path = dirname(__DIR__, 2).'/pdg-smartucf-systems.ini';
+        $private = is_readable($path) ? (@parse_ini_file($path, false, INI_SCANNER_RAW) ?: []) : [];
+        if (($private['SMARTUCF_SYSTEMS_MODE'] ?? '') !== 'production-json') $private = [];
+    }
+    return is_string($private[$name] ?? null) ? $private[$name] : '';
+}
+
 function smartucf_systems_production_enabled(): bool
 {
-    return getenv('SMARTUCF_SYSTEMS_ENABLED') === 'true'
-        && getenv('SMARTUCF_SYSTEMS_MODE') === 'production-json';
+    return smartucf_systems_config('SMARTUCF_SYSTEMS_ENABLED') === 'true'
+        && smartucf_systems_config('SMARTUCF_SYSTEMS_MODE') === 'production-json';
 }
 
 function smartucf_systems_production_settings(): array
@@ -50,7 +63,7 @@ function smartucf_systems_production_settings(): array
     $prefix = 'SMARTUCF_SYSTEMS_PRODUCTION_';
     $urls = [];
     foreach (['COEFF_URL', 'START_URL', 'STATUS_URL', 'INVOICE_URL', 'REDIRECT_URL'] as $name) {
-        $url = (string)getenv($prefix.$name);
+        $url = (string)smartucf_systems_config($prefix.$name);
         $parts = parse_url($url);
         if (!filter_var($url, FILTER_VALIDATE_URL) || ($parts['scheme'] ?? '') !== 'https'
             || empty($parts['host'])
@@ -60,9 +73,9 @@ function smartucf_systems_production_settings(): array
         }
         $urls[$name] = $url;
     }
-    $settings = smartucf_systems_test_settings((string)getenv($prefix.'USER'), (string)getenv($prefix.'PASS'),
+    $settings = smartucf_systems_test_settings((string)smartucf_systems_config($prefix.'USER'), (string)smartucf_systems_config($prefix.'PASS'),
         $urls['COEFF_URL'], $prefix);
-    $field = getenv($prefix.'POST_FIELD') ?: 'suosId';
+    $field = smartucf_systems_config($prefix.'POST_FIELD') ?: 'suosId';
     if (!preg_match('/^[A-Za-z][A-Za-z0-9_]{0,59}$/D', $field)) {
         throw new RuntimeException('Invalid production SmartUCF POST field');
     }
@@ -71,7 +84,7 @@ function smartucf_systems_production_settings(): array
 
 function smartucf_systems_preview_enabled(): bool
 {
-    if (getenv('SMARTUCF_SYSTEMS_PREVIEW') !== 'true') return false;
+    if (smartucf_systems_config('SMARTUCF_SYSTEMS_PREVIEW') !== 'true') return false;
     if (smartucf_systems_sandbox_enabled()) return true;
     if (!smartucf_systems_production_enabled()) return false;
     try { smartucf_systems_production_settings(); return true; }
@@ -80,7 +93,7 @@ function smartucf_systems_preview_enabled(): bool
 
 function smartucf_systems_application_settings(): ?array
 {
-    if (!smartucf_systems_preview_enabled() || getenv('SMARTUCF_SYSTEMS_APPLICATIONS') !== 'true') return null;
+    if (!smartucf_systems_preview_enabled() || smartucf_systems_config('SMARTUCF_SYSTEMS_APPLICATIONS') !== 'true') return null;
     if (smartucf_systems_production_enabled()) return smartucf_systems_production_settings();
     $settings = smartucf_systems_settings();
     if (!isset($settings['CERT_PATH'])) return null;
@@ -91,7 +104,7 @@ function smartucf_systems_application_settings(): ?array
         'REDIRECT_URL'=>SMARTUCF_TEST_FORM,
     ];
     foreach ($endpoints as $name => $default) {
-        $url = getenv('SMARTUCF_SYSTEMS_'.$name) ?: $default;
+        $url = smartucf_systems_config('SMARTUCF_SYSTEMS_'.$name) ?: $default;
         $parts = parse_url($url);
         if (!filter_var($url, FILTER_VALIDATE_URL) || ($parts['scheme'] ?? '') !== 'https' ||
             empty($parts['host']) || isset($parts['pass']) ||
@@ -100,7 +113,7 @@ function smartucf_systems_application_settings(): ?array
         }
         $settings[$name] = $url;
     }
-    $field = getenv('SMARTUCF_SYSTEMS_POST_FIELD') ?: 'suosId';
+    $field = smartucf_systems_config('SMARTUCF_SYSTEMS_POST_FIELD') ?: 'suosId';
     if (!preg_match('/^[A-Za-z][A-Za-z0-9_]{0,59}$/D', $field)) {
         throw new RuntimeException('Invalid SmartUCF POST field');
     }
@@ -176,9 +189,9 @@ function smartucf_systems_settings(): array
         throw new RuntimeException('SmartUCF Systems sandbox is disabled');
     }
     return smartucf_systems_test_settings(
-        (string)getenv('SMARTUCF_SYSTEMS_USER'),
-        (string)getenv('SMARTUCF_SYSTEMS_PASS'),
-        getenv('SMARTUCF_SYSTEMS_COEFF_URL') ?: SMARTUCF_TEST_API.'getCoeff'
+        (string)smartucf_systems_config('SMARTUCF_SYSTEMS_USER'),
+        (string)smartucf_systems_config('SMARTUCF_SYSTEMS_PASS'),
+        smartucf_systems_config('SMARTUCF_SYSTEMS_COEFF_URL') ?: SMARTUCF_TEST_API.'getCoeff'
     );
 }
 
@@ -188,9 +201,9 @@ function smartucf_systems_test_settings(string $user, string $pass, string $url 
     if (trim($user) === '' || $pass === '' || strlen($user) > 160 || strlen($pass) > 200) {
         throw new InvalidArgumentException('Missing or invalid SUOS credentials');
     }
-    $cert = getenv($prefix.'CERT_PATH') ?: '';
-    $key = getenv($prefix.'KEY_PATH') ?: '';
-    if ($prefix === 'SMARTUCF_SYSTEMS_' && $cert === '' && $key === '' && getenv('SMARTUCF_SYSTEMS_TEST_WITHOUT_CLIENT_CERT') === 'true'
+    $cert = smartucf_systems_config($prefix.'CERT_PATH') ?: '';
+    $key = smartucf_systems_config($prefix.'KEY_PATH') ?: '';
+    if ($prefix === 'SMARTUCF_SYSTEMS_' && $cert === '' && $key === '' && smartucf_systems_config('SMARTUCF_SYSTEMS_TEST_WITHOUT_CLIENT_CERT') === 'true'
         && $url === SMARTUCF_TEST_API.'getCoeff') {
         return ['USER'=>$user, 'PASS'=>$pass, 'COEFF_URL'=>$url];
     }
@@ -198,7 +211,7 @@ function smartucf_systems_test_settings(string $user, string $pass, string $url 
         throw new RuntimeException('SmartUCF client certificate or key is missing');
     }
     return ['USER'=>$user, 'PASS'=>$pass, 'COEFF_URL'=>$url, 'CERT_PATH'=>$cert, 'KEY_PATH'=>$key,
-        'KEY_PASSPHRASE'=>getenv($prefix.'KEY_PASSPHRASE') ?: ''];
+        'KEY_PASSPHRASE'=>smartucf_systems_config($prefix.'KEY_PASSPHRASE') ?: ''];
 }
 
 function smartucf_systems_post(array $settings, string $endpoint, array $fields): array
