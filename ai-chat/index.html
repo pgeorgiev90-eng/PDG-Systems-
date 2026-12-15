@@ -545,12 +545,27 @@ form.addEventListener('submit',async event=>{
       rememberTurn(question,compatibility);
       return;
     }
-    const req=await data(await fetch(api('submit'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:contextualRequest})}));
-    const deadline=Date.now()+55*60*1000;
+    const service = /\b(?:PDG\s+)?OPS\b/i.test(question) ? {
+      text:'PDG OPS управлява работни поръчки, задачи, доставки, сервиз и работа с партньори.',
+      url:'/pdg-ops/'
+    } : /\b(?:PDG\s+)?EMS\b/i.test(question) ? {
+      text:'PDG EMS е платформа за мониторинг и управление на фотоволтаични централи.',
+      url:'/pdg-ems/'
+    } : null;
+    if (service && /какво\s+е|какви\s+услуги|за\s+какво|какво\s+предлага/i.test(question)) {
+      bubble.textContent=service.text;
+      const link=make('a','Вижте повече');
+      link.href=service.url; link.target='_top';
+      bubble.after(link);
+      rememberTurn(question,service.text);
+      return;
+    }
+    const req=await data(await fetch(api('submit'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:contextualRequest}),signal:AbortSignal.timeout(10000)}));
+    const deadline=Date.now()+100_000;
     while(Date.now()<deadline){
       await new Promise(resolve=>setTimeout(resolve,queued?4000:2000));
       let response;
-      try{response=await fetch(api('status')+'&id='+encodeURIComponent(req.id));}
+      try{response=await fetch(api('status')+'&id='+encodeURIComponent(req.id),{signal:AbortSignal.timeout(8000)});}
       catch{continue;}
       if(response.status>=500)continue;
       const status=await data(response);
@@ -573,7 +588,12 @@ form.addEventListener('submit',async event=>{
         return;
       }
     }
-    bubble.textContent='Времето за изчакване изтече. Можете да опитате пак или да изпратите запитване през контактите на сайта.';
+    bubble.textContent='AI помощникът се забави.';
+    const catalog=make('a','Отвори каталога');
+    catalog.href='/catalog.html'; catalog.target='_top';
+    const contact=make('a','Изпрати запитване');
+    contact.href='/#contact'; contact.target='_top';
+    bubble.after(catalog,document.createTextNode(' · '),contact);
   }catch(error){
     bubble.textContent=error.message||'Връзката прекъсна.';
   }finally{
