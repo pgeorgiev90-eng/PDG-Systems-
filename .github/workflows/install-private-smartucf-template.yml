@@ -1,0 +1,76 @@
+name: Install private PDG Systems SmartUCF template
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/install-private-smartucf-template.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Install blank template outside the verified document root
+        env:
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        shell: python
+        run: |
+          import ftplib, io, os, posixpath, ssl, uuid
+          body = b"""\
+          ; Put this file one directory above the site's document root.
+          ; Enter merchant credentials directly in File Manager and set permissions to 0600.
+          SMARTUCF_SYSTEMS_ENABLED = "true"
+          SMARTUCF_SYSTEMS_MODE = "production-json"
+          SMARTUCF_SYSTEMS_PREVIEW = "false"
+          SMARTUCF_SYSTEMS_APPLICATIONS = "false"
+          SMARTUCF_SYSTEMS_PRODUCTION_USER = ""
+          SMARTUCF_SYSTEMS_PRODUCTION_PASS = ""
+          SMARTUCF_SYSTEMS_PRODUCTION_CERT_PATH = ""
+          SMARTUCF_SYSTEMS_PRODUCTION_KEY_PATH = ""
+          SMARTUCF_SYSTEMS_PRODUCTION_COEFF_URL = "https://online.ucfin.bg/suos/api/otp/getCoeff"
+          SMARTUCF_SYSTEMS_PRODUCTION_START_URL = "https://online.ucfin.bg/suos/api/otp/sucfOnlineSessionStart"
+          SMARTUCF_SYSTEMS_PRODUCTION_STATUS_URL = "https://online.ucfin.bg/suos/api/otp/getOrderStatus"
+          SMARTUCF_SYSTEMS_PRODUCTION_INVOICE_URL = "https://online.ucfin.bg/suos/api/otp/sendInvoice"
+          SMARTUCF_SYSTEMS_PRODUCTION_REDIRECT_URL = "https://online.ucfin.bg/sucf-online/Request/Create"
+          SMARTUCF_SYSTEMS_PRODUCTION_POST_FIELD = "suosId"
+          """
+          filename = 'pdg-smartucf-systems.ini'
+          with ftplib.FTP_TLS(context=ssl.create_default_context(), timeout=25) as ftp:
+              ftp.connect(os.environ['FTP_HOST'], 21)
+              ftp.login(os.environ['FTP_USER'], os.environ['FTP_PASSWORD'])
+              ftp.prot_p()
+              ftp.cwd('/')
+              account = ftp.pwd()
+              try:
+                  ftp.cwd('public_html')
+                  document_root = ftp.pwd()
+                  source = io.BytesIO()
+                  ftp.retrbinary('RETR api/smartucf.php', source.write)
+              except ftplib.error_perm:
+                  raise SystemExit('FTPS account root does not expose a verifiable public_html child. No upload performed.')
+              if posixpath.dirname(document_root.rstrip('/')) != account.rstrip('/') and not (account == '/' and document_root == '/public_html'):
+                  raise SystemExit('Could not verify the private parent directory. No upload performed.')
+              if b'function smartucf_systems_config' not in source.getvalue():
+                  raise SystemExit('Expected PDG Systems production module was not found. No upload performed.')
+              ftp.cwd(account)
+              if filename in {posixpath.basename(name) for name in ftp.nlst()}:
+                  print('Private configuration already exists. It was preserved.')
+              else:
+                  staging = '.pdg-smartucf-template-' + uuid.uuid4().hex
+                  ftp.storbinary('STOR ' + staging, io.BytesIO(body))
+                  try:
+                      ftp.sendcmd('SITE CHMOD 600 ' + staging)
+                      check = io.BytesIO()
+                      ftp.retrbinary('RETR ' + staging, check.write)
+                      if check.getvalue() != body:
+                          raise RuntimeError('Uploaded template did not match.')
+                      if filename in {posixpath.basename(name) for name in ftp.nlst()}:
+                          raise RuntimeError('Private configuration appeared during upload.')
+                      ftp.rename(staging, filename)
+                  except Exception:
+                      ftp.delete(staging)
+                      raise
+                  print('Blank template uploaded next to public_html with mode 0600.')
