@@ -1,5 +1,6 @@
 name: Publish catalog crawlability
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths: ['.github/workflows/catalog-seo.yml', 'scripts/publish_catalog_seo.py']

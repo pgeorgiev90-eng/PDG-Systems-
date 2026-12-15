@@ -138,7 +138,7 @@ def verify():
         assert '<a id="inquiry" class="button" href="/#contact">' in html
         print('Verified product, price and breadcrumbs:',p['id'],flush=True)
     html=get('catalog.html')[0].decode()
-    assert 'Каталожен указател' in html and 'href="solar-cad.html"' in html
+    assert 'id="catalog-sections"' in html and 'href="solar-cad.html"' in html
     print('PASS: public CAD pages, product offers, request-only pages, breadcrumbs and internal links',flush=True)
 backup=Path('production-backup');backup.mkdir(exist_ok=True)
 with ftplib.FTP_TLS(context=ssl.create_default_context(),timeout=60) as ftp:

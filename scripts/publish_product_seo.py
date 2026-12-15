@@ -28,7 +28,7 @@ def verify():
         assert data['url']=='https://pdgsystems.bg/product.html?id='+str(p['id'])
         print('Verified product SEO:',p['id'],flush=True)
     assert get('product.js')==Path('product.js').read_bytes()
-    assert 'Каталожен указател' in get('catalog.html').decode()
+    assert 'id="catalog-sections"' in get('catalog.html').decode()
     print('PASS: product titles, VAT-inclusive offers, canonical URLs, public prices and catalog',flush=True)
 with ftplib.FTP_TLS(context=ssl.create_default_context(),timeout=60) as ftp:
     ftp.connect(os.environ['FTP_HOST'],21);ftp.login(os.environ['FTP_USER'],os.environ['FTP_PASSWORD']);ftp.prot_p();ftp.cwd('/')
