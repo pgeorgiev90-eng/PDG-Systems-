@@ -65,3 +65,69 @@
   .pdg-store-catalog .card h2 { font-size:15px; overflow-wrap:anywhere; }
   .pdg-store-catalog .product-photo { max-width:100%; }
 }
+
+/* Product page uses the spacing and hierarchy of the Clima storefront. */
+.pdg-store-product main { width:min(1440px,100%); padding:clamp(16px,3vw,34px) clamp(16px,3.8vw,42px); }
+.pdg-store-product .product-layout {
+  grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);
+  gap:clamp(24px,4vw,48px); align-items:start;
+}
+.pdg-store-product .image-panel {
+  min-height:clamp(290px,32vw,455px); border-radius:18px;
+  padding:clamp(16px,4vw,42px); box-shadow:none;
+}
+.pdg-store-product .product-image { display:block; width:100%; height:auto; max-height:420px; object-fit:scale-down; }
+.pdg-store-product .sprite { margin:0 auto; max-width:100%; }
+.pdg-store-product :is(#category,#code,#image-caption) { margin:0 0 10px; }
+.pdg-store-product #image-caption { margin-top:10px; }
+.pdg-store-product h1 { margin:0 0 14px; font-size:clamp(28px,3.5vw,47px); line-height:1.13; }
+.pdg-store-product .product-prices { margin:10px 0 14px; }
+.pdg-store-product .product-prices p { margin:0; }
+.pdg-store-product #vat:empty { display:none; }
+.pdg-store-product #vat,
+.pdg-store-product #vat:empty + #price { font-size:clamp(25px,3vw,36px); font-weight:750; color:var(--mint); }
+.pdg-store-product #vat:not(:empty) + #price { font-size:15px; color:var(--muted); font-weight:400; }
+.pdg-store-product .product-action-stack { display:grid; gap:12px; margin:14px 0; min-width:0; }
+.pdg-store-product .product-action-stack .buy-controls:not([hidden]) {
+  display:flex; flex-wrap:wrap; align-items:center; gap:8px; max-width:none; margin:0;
+}
+.pdg-store-product .buy-controls input { width:68px; min-width:0; }
+.pdg-store-product .product-action-stack .unicredit-choice { border:0; background:transparent; padding:0; margin:0; }
+.pdg-store-product .product-action-stack .unicredit-partner-logo { margin:5px 0 8px; }
+.pdg-store-product .product-contact-actions { display:flex; flex-wrap:wrap; align-items:start; gap:10px; }
+.pdg-store-product .product-contact-actions .product-enquiry { margin:0; min-width:0; }
+.pdg-store-product .product-contact-actions .product-enquiry[open] { flex-basis:100%; }
+.pdg-store-product .product-contact-actions > p { flex-basis:100%; margin:0; }
+.pdg-store-product #product-quick-action small { margin-top:5px; line-height:1.35; color:var(--muted); }
+.pdg-store-product .product-tools-bar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.pdg-store-product .product-tools-bar :is(#product-tools,#product-share) { display:contents; }
+.pdg-store-product :is(#quick-order-button,summary.button,.product-tools-bar button,.product-tools-bar a,.product-direct-call) {
+  display:inline-flex; align-items:center; justify-content:center;
+  min-height:44px; margin:0; padding:8px 13px;
+  border:1px solid #aebfdb; border-radius:9px; background:#fff; color:#071b43;
+  font:700 14px/1.3 Arial,system-ui,sans-serif; text-decoration:none; text-align:center;
+}
+.pdg-store-product :is(#quick-order-button,summary.button,.product-tools-bar button,.product-tools-bar a,.product-direct-call):hover {
+  background:#edf3fb; color:#093e94; border-color:#aebfdb;
+}
+.pdg-store-product .product-direct-call { justify-self:start; }
+.pdg-store-product #add { min-height:44px; padding:8px 14px; }
+.pdg-store-product #description-section { border-top:1px solid var(--line); margin-top:18px; padding-top:14px; }
+.pdg-store-product #description-section h2 { margin:0 0 7px; font-size:22px; }
+.pdg-store-product #description-section p { margin:0; }
+.pdg-store-product .product-specification {
+  margin-top:24px; padding:clamp(14px,3vw,28px); background:#fff; border:1px solid var(--line); border-radius:16px;
+}
+.pdg-store-product .product-specification h2 { margin:0 0 14px; font-size:clamp(22px,3vw,29px); }
+.pdg-store-product .product-specification tr:nth-child(odd) { background:#f4f7fc; }
+.pdg-store-product .product-specification :is(th,td) { padding:10px 12px; }
+.pdg-store-catalog .grid { gap:clamp(10px,1.3vw,18px); }
+.pdg-store-catalog .card { padding:clamp(12px,1.5vw,19px); }
+.pdg-store-catalog .card h2 { line-height:1.35; }
+.pdg-store-catalog .solax-photo { object-fit:scale-down; }
+.pdg-store .cart-layout { gap:clamp(14px,2.4vw,30px); }
+@media (max-width:760px) {
+  .pdg-store-product .product-layout { grid-template-columns:minmax(0,1fr); gap:18px; }
+  .pdg-store-product .image-panel { min-height:210px; }
+  .pdg-store-product .product-image { max-height:310px; }
+}
