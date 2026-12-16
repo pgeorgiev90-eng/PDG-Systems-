@@ -27,7 +27,7 @@ offer_only = offer_api in changed and changed <= {
 }
 assistant_page = 'ai-asistent.html'
 assistant_only = assistant_page in changed and changed <= {
-    assistant_page, 'index.html', 'scripts/publish_sales_seo.py'
+    assistant_page, 'index.html', 'auth.html', 'api/pdg-ai-login.php', 'scripts/publish_sales_seo.py'
 }
 catalog_audit_paths = (
     'site-metrics.js', 'store.js', 'quick-order.js', 'product.html', 'catalog.html',
@@ -37,7 +37,7 @@ catalog_audit = 'shop.html' in changed and 'social-page.php' in changed
 if catalog_audit:
     paths = [path for path in catalog_audit_paths if path in changed]
 elif assistant_only:
-    paths = [assistant_page]
+    paths = [path for path in (assistant_page, 'auth.html', 'api/pdg-ai-login.php') if path in changed]
 elif offer_only:
     paths = [offer_api, 'index.html']
 elif homepage_only:
@@ -71,7 +71,10 @@ def verify():
         return
     if assistant_only:
         for path in paths:
-            assert get(path)[0] == Path(path).read_bytes(), path
+            if path != 'api/pdg-ai-login.php':
+                assert get(path)[0] == Path(path).read_bytes(), path
+        if 'api/pdg-ai-login.php' in paths:
+            assert b'BEGIN PUBLIC KEY' in get('api/pdg-ai-login.php?key=1')[0]
         assistant = Path(assistant_page).read_text()
         assert 'href="https://pdg-ai.com/studio/"' in assistant
         assert '<iframe' not in assistant
@@ -148,7 +151,7 @@ with ftplib.FTP_TLS(context=ssl.create_default_context(),timeout=60) as ftp:
         old=io.BytesIO()
         try:ftp.retrbinary('RETR '+path,old.write);prior[path]=old.getvalue()
         except ftplib.error_perm as e:
-            if path not in (*cad_pages, offer_api, assistant_page) or not str(e).startswith('550'):raise
+            if path not in (*cad_pages, offer_api, assistant_page, 'api/pdg-ai-login.php') or not str(e).startswith('550'):raise
             prior[path]=None
         if prior[path] is not None:
             dest=backup/path;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(prior[path])
