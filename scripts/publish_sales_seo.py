@@ -27,7 +27,7 @@ offer_only = offer_api in changed and changed <= {
 }
 assistant_page = 'ai-asistent.html'
 assistant_only = assistant_page in changed and changed <= {
-    assistant_page, 'index.html', 'auth.html', 'api/pdg-ai-login.php', 'scripts/publish_sales_seo.py'
+    assistant_page, 'index.html', 'auth.html', 'api/pdg-ai-login.php', 'scripts/publish_sales_seo.py', '.github/workflows/sales-seo.yml'
 }
 catalog_audit_paths = (
     'site-metrics.js', 'store.js', 'quick-order.js', 'product.html', 'catalog.html',
