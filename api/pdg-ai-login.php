@@ -34,7 +34,7 @@ try {
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET' || empty($_SERVER['HTTPS']) || $_SERVER['HTTPS'] === 'off') {
         pdg_answer(400, ['error' => 'invalid_request']);
     }
-    header('Referrer-Policy: no-referrer');
+    header('Referrer-Policy: strict-origin');
     if (($_GET['key'] ?? '') === '1') {
         $details = openssl_pkey_get_details(pdg_ai_private_key());
         if (!$details) throw new RuntimeException('signer unavailable');
