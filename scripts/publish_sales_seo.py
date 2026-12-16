@@ -37,7 +37,7 @@ catalog_audit = 'shop.html' in changed and 'social-page.php' in changed
 if catalog_audit:
     paths = [path for path in catalog_audit_paths if path in changed]
 elif assistant_only:
-    paths = [assistant_page, 'index.html']
+    paths = [assistant_page]
 elif offer_only:
     paths = [offer_api, 'index.html']
 elif homepage_only:
@@ -70,14 +70,14 @@ def verify():
         assert 'store.js?v=20261202' in get('cart.html')[0].decode()
         return
     if assistant_only:
-        for path in (assistant_page, 'index.html'):
+        for path in paths:
             assert get(path)[0] == Path(path).read_bytes(), path
-        assert 'src="/ai-chat.html"' in Path(assistant_page).read_text()
-        assert 'href="/ai-asistent.html">AI асистент' in Path('index.html').read_text()
-        chat, headers = get('ai-chat.html')
-        assert b'id="chat"' in chat
-        assert headers.get('X-Frame-Options', '').upper() != 'DENY'
-        print('PASS: AI assistant page, menu entry and embedded chat verified', flush=True)
+        assistant = Path(assistant_page).read_text()
+        assert 'href="https://pdg-ai.com/studio/"' in assistant
+        assert '<iframe' not in assistant
+        with urllib.request.urlopen('https://pdg-ai.com/studio/', timeout=20) as studio:
+            assert studio.status == 200 and b'PDG AI' in studio.read()
+        print('PASS: AI assistant page and public PDG AI chat verified', flush=True)
         return
     if offer_only:
         body, _ = get('index.html')
