@@ -20,6 +20,7 @@ jobs:
       - name: Validate SEO renderer
         run: |
           php -l social-page.php
+          if test -f api/pdg-ai-login.php; then php -l api/pdg-ai-login.php; fi
           php tests/product_seo.php
           php tests/seo_render.php
           php tests/social_metadata.php
