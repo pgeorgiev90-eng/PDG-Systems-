@@ -340,7 +340,7 @@ try {
          LEFT JOIN pdg_price_offer found ON found.id=(
            SELECT o.id FROM pdg_price_offer o
            WHERE o.job_id=j.id AND o.price>0 AND o.match_status<>'rejected'
-           ORDER BY (o.currency=j.currency) DESC,o.price,o.id LIMIT 1
+           ORDER BY CASE WHEN o.currency='BGN' THEN o.price/1.95583 ELSE o.price END,o.id LIMIT 1
          )
          WHERE j.product_id=? AND j.status IN ('done','failed')
          ORDER BY j.completed_at DESC,j.id DESC LIMIT 90"
