@@ -202,7 +202,11 @@
       const row = observations.insertRow();
       const compared = entry.own_price !== null && entry.competitor_price !== null;
       const difference = compared ? Number(entry.competitor_price) - Number(entry.own_price) : null;
-      for (const value of [time(entry.checked_at), money(entry.own_price, entry.currency),
+      const found = entry.found_price == null ? '—' :
+        money(entry.found_price, entry.found_currency) +
+        (entry.found_availability === 'out_of_stock' ? ' · Изчерпана' :
+          entry.found_status === 'confirmed' && entry.found_availability === 'in_stock' ? ' · Потвърдена' : ' · За проверка');
+      for (const value of [time(entry.checked_at), money(entry.own_price, entry.currency), found,
         money(entry.competitor_price, entry.currency), money(difference, entry.currency)]) {
         row.insertCell().textContent = value;
       }
@@ -226,7 +230,7 @@
       const labels = { confirmed: 'Потвърдена', review: 'За преглед', rejected: 'Отхвърлена' };
       const delivery = offer.delivery === null ? 'Неизвестна доставка' : 'Доставка ' + money(offer.delivery, offer.currency);
       const availability = { in_stock: 'В наличност', out_of_stock: 'Изчерпана', unknown: 'Неизвестна наличност' };
-      item.append(link, ' · ' + money(offer.price, offer.currency) + ' · ' + delivery + ' · '
+      item.append(link, ' · ' + money(offer.price, offer.currency) + ' · ' + time(offer.observed_at) + ' · ' + delivery + ' · '
         + availability[offer.availability] + ' · ' + labels[offer.match_status] + ' · ' + offer.evidence);
       offers.append(item);
     }
