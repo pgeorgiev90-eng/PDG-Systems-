@@ -331,10 +331,18 @@ try {
     }
     $historyQuery = $db->prepare(
         "SELECT j.id, j.run_id, j.completed_at AS checked_at, j.own_price, j.currency,
+          found.price AS found_price, found.currency AS found_currency, found.match_status AS found_status,
+          found.availability AS found_availability,
           (SELECT MIN(ROUND(o.price / 1.20,2)) FROM pdg_price_offer o
            WHERE o.job_id=j.id AND o.currency=j.currency
              AND o.match_status='confirmed' AND o.availability='in_stock') AS competitor_price
-         FROM pdg_price_job j WHERE j.product_id=? AND j.status='done'
+         FROM pdg_price_job j
+         LEFT JOIN pdg_price_offer found ON found.id=(
+           SELECT o.id FROM pdg_price_offer o
+           WHERE o.job_id=j.id AND o.price>0 AND o.match_status<>'rejected'
+           ORDER BY (o.currency=j.currency) DESC,o.price,o.id LIMIT 1
+         )
+         WHERE j.product_id=? AND j.status IN ('done','failed')
          ORDER BY j.completed_at DESC,j.id DESC LIMIT 90"
     );
     $historyQuery->execute([$id]);
@@ -344,9 +352,12 @@ try {
     if ($history) {
         $offerQuery = $db->prepare(
             'SELECT merchant,source_url,price,delivery,currency,availability,match_status,evidence,'
-            .' found_by,reviewed_by,observed_at FROM pdg_price_offer WHERE job_id=? ORDER BY price,id'
+            .' found_by,reviewed_by,observed_at FROM pdg_price_offer WHERE price>0 AND match_status<>\'rejected\' AND job_id=('
+            .' SELECT j.id FROM pdg_price_job j WHERE j.product_id=? AND j.status IN (\'done\',\'failed\')'
+            .' AND EXISTS(SELECT 1 FROM pdg_price_offer o WHERE o.job_id=j.id AND o.price>0 AND o.match_status<>\'rejected\')'
+            .' ORDER BY j.completed_at DESC,j.id DESC LIMIT 1) ORDER BY currency,price,id'
         );
-        $offerQuery->execute([$history[count($history)-1]['id']]);
+        $offerQuery->execute([$id]);
         $offers = $offerQuery->fetchAll();
     }
     if (price_ready($db,true)) {
