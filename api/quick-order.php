@@ -59,8 +59,8 @@ try {
     $db->commit();
     $receipt=['ok'=>true,'order_number'=>$number,'total_cents'=>$total,'currency'=>'EUR'];
     $_SESSION['quick_receipt']=[$request=>$receipt];$_SESSION['quick_key']=bin2hex(random_bytes(32));
-    $body="Нова бърза поръчка: $number\nИме: {$customer['name']}\nТелефон: {$customer['phone']}\nПродукт: {$p['name']} ({$p['code']})\nКоличество: $qty\nПродукти с ДДС: ".number_format($total/100,2,'.','')." EUR\nБележка: {$customer['notes']}\nАдминистрация: https://pdgsystems.bg/admin-orders.html?order_id=$orderId";
-    try{$sent=mail('pdg2019@abv.bg','PDG Systems - Quick order '.$number,$body,['From'=>'no-reply@pdgsystems.bg','Content-Type'=>'text/plain; charset=UTF-8']);}catch(Throwable $e){$sent=false;}
+    $body="Нова бърза поръчка: $number\nНачин на плащане: Директно плащане (уточнява се с търговеца)\nПлащането не е потвърдено.\nИме: {$customer['name']}\nТелефон: {$customer['phone']}\nПродукт: {$p['name']} ({$p['code']})\nКоличество: $qty\nПродукти с ДДС: ".number_format($total/100,2,'.','')." EUR\nБележка: {$customer['notes']}\nАдминистрация: https://pdgsystems.bg/admin-orders.html?order_id=$orderId";
+    try{$sent=mail('pdg2019@abv.bg',(function_exists('mb_encode_mimeheader') ? mb_encode_mimeheader('PDG Systems · Бърза поръчка · Директно плащане · '.$number,'UTF-8','B',"\r\n") : 'PDG Systems - Quick order - Direct payment '.$number),$body,['From'=>'no-reply@pdgsystems.bg','Content-Type'=>'text/plain; charset=UTF-8']);}catch(Throwable $e){$sent=false;}
     if(!$sent)error_log('PDG quick order notification failed: '.$number);
     shop_answer(201,$receipt);
 } catch(Throwable $e){

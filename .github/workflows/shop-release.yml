@@ -5,12 +5,27 @@ on:
       - '.github/workflows/shop-release.yml'
       - 'api/*financing*.php'
       - 'api/smartucf.php'
+      - 'api/admin-orders.php'
+      - 'api/checkout.php'
+      - 'api/shop-common.php'
+      - 'admin-orders.js'
+      - 'admin-orders.html'
+      - 'tests/admin_order_payment_test.py'
+      - 'tests/admin_orders_payment_ui_test.cjs'
   push:
     branches: [main]
     paths:
       - '.github/workflows/shop-release.yml'
       - 'api/smartucf.php'
       - 'api/product-details.php'
+      - 'api/admin-orders.php'
+      - 'api/checkout.php'
+      - 'api/shop-common.php'
+      - 'admin-orders.js'
+      - 'admin-orders.html'
+      - 'store.css'
+      - 'tests/admin_order_payment_test.py'
+      - 'tests/admin_orders_payment_ui_test.cjs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -41,11 +56,13 @@ jobs:
           node --check product.js
           node --check store.js
           node --check admin-orders.js
+          node --test tests/admin_orders_payment_ui_test.cjs
       - name: Test authenticated cart and SmartUCF disabled by default
         run: |
           php tests/bootstrap-account-ci.php
           php -r '$s=require dirname(getcwd())."/pdg-shop-db.php";$d=new PDO("mysql:host=".$s["host"].";dbname=".$s["database"],$s["username"],$s["password"]);$d->exec("INSERT INTO products(brand,category,code,name,price) VALUES(\"Test\",\"Test\",\"CART-CI-TEST\",\"Cart test\",10.00)");'
-          php -d auto_prepend_file=/tmp/pdg-test-https.php -S 127.0.0.1:8199 -t . > /tmp/shop-release.log 2>&1 &
+          chmod +x tests/capture-mail-ci.sh
+          php -d auto_prepend_file=/tmp/pdg-test-https.php -d sendmail_path="$PWD/tests/capture-mail-ci.sh" -S 127.0.0.1:8199 -t . > /tmp/shop-release.log 2>&1 &
           server_pid=$!
           trap 'kill "$server_pid" || true' EXIT
           for i in $(seq 1 20); do
@@ -65,11 +82,18 @@ jobs:
           assert req(user, 'api/checkout.php', dict(order, financingMonths=12), csrf)[0] == 422
           code, receipt = req(user, 'api/checkout.php', order, csrf)
           assert code == 200 and receipt['total_cents'] == 2400 and 'financing' not in receipt, receipt
+          from pathlib import Path
+          mail = Path('/tmp/pdg-captured-mail.txt')
+          text = mail.read_text(encoding='utf-8')
+          assert 'Начин на плащане: Директно плащане' in text and 'Плащането не е потвърдено' in text and receipt['order_number'] in text, text
+          mail.unlink()
           assert req(user, 'api/checkout.php', order, csrf) == (200, receipt)
+          assert not mail.exists(), 'Repeat checkout sent duplicate mail'
           assert req(user, 'api/admin-financing.php')[0] == 403
           code, finance = req(admin, 'api/admin-financing.php')
           assert code == 200 and all(p['status'] == 'disabled' for p in finance['products']), finance
           PYTHON
+          python tests/admin_order_payment_test.py
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8199/api/financing-quote.php)" = 404
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8199/api/admin-financing.php)" = 401
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8199/api/admin-financing-invoice.php)" = 401
@@ -114,7 +138,7 @@ jobs:
           from pathlib import Path
           base = 'https://pdgsystems.bg/'
           marker = '?release=' + os.environ['GITHUB_SHA']
-          for path in ('cart.html', 'store.js', 'admin-orders.js', 'assets/pdg-shop-categories.webp', 'shop-search.js'):
+          for path in ('cart.html', 'store.js', 'admin-orders.js', 'admin-orders.html', 'store.css', 'assets/pdg-shop-categories.webp', 'shop-search.js'):
               with urllib.request.urlopen(base + path + marker, timeout=30) as response:
                   assert response.read() == Path(path).read_bytes(), path
           for path in ('api/cart.php', 'api/admin-orders.php', 'api/admin-financing.php', 'api/admin-financing-invoice.php', 'api/financing-quote.php'):

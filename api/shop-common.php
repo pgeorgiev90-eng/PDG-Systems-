@@ -82,3 +82,20 @@ function shop_quote(PDO $db, array $account, ?array $selection = null): array {
     $quote['checkout_key']=$_SESSION['checkout_key'];
     return $quote;
 }
+
+// Build the admin email only from the committed order and validated server-side bank payload.
+function shop_order_notification(string $number,int $id,int $total,?string $bankOrderNo,?int $months): array {
+    $credit=$bankOrderNo!==null;
+    $payment=$credit ? 'На изплащане с UniCredit' : 'Директно плащане (уточнява се с търговеца)';
+    if ($credit && str_starts_with($bankOrderNo,'S')) $payment.=' (тестова среда)';
+    $body="Нова поръчка: $number\nНачин на плащане: $payment\n";
+    $body.=$credit
+        ? "Номер на заявката към UniCredit: ".$bankOrderNo."\nСрок: ".$months." месеца\nФинансирането не е потвърдено. Не изпращайте стоката преди проверка на договора и банковия статус.\n"
+        : "Плащането не е потвърдено.\n";
+    $body.='Стойност с ДДС: '.number_format($total/100,2,'.','')." EUR\n";
+    $body.="Администрация: https://pdgsystems.bg/admin-orders.html?order_id=$id";
+    $subject='PDG Systems · '.($credit?'UniCredit – на изплащане':'Директно плащане').' · '.$number;
+    $encoded=function_exists('mb_encode_mimeheader') ? mb_encode_mimeheader($subject,'UTF-8','B',"\r\n") :
+        'PDG Systems - '.($credit?'UniCredit installments':'Direct payment').' - '.$number;
+    return [$encoded,$body];
+}

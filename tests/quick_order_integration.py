@@ -20,7 +20,13 @@ api({**p,'acknowledge':False},csrf,422)
 api({**p,'unit_cents':1},csrf,409)
 api({**p,'product_id':2},csrf,409)
 r=api(p,csrf,201);assert r['total_cents']==2400
+from pathlib import Path
+mail=Path('/tmp/pdg-captured-mail.txt')
+text=mail.read_text(encoding='utf-8')
+assert 'Начин на плащане: Директно плащане' in text and 'Плащането не е потвърдено' in text and r['order_number'] in text
+mail.unlink()
 assert api(p,csrf)==r
+assert not mail.exists(), 'Repeat quick order sent duplicate mail'
 code='''$s=require dirname(getcwd())."/pdg-shop-db.php";$d=new PDO("mysql:host=".$s["host"].";dbname=".$s["database"],$s["username"],$s["password"]);echo json_encode([$d->query("SELECT * FROM pdg_orders")->fetchAll(PDO::FETCH_ASSOC),$d->query("SELECT * FROM pdg_order_items")->fetchAll(PDO::FETCH_ASSOC),$d->query("SELECT stock_quantity FROM pdg_product_operations WHERE product_id=1")->fetchColumn()]);'''
 orders,items,stock=json.loads(subprocess.check_output(['php','-r',code]))
 assert len(orders)==len(items)==1

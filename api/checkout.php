@@ -97,6 +97,15 @@ try {
     $_SESSION['last_order']=['key'=>$key,'receipt'=>$retryReceipt];
     $_SESSION['cart']=[];$_SESSION['checkout_key']=bin2hex(random_bytes(32));
     session_write_close();
+    // Only notify on a newly committed order; repeated checkout requests must not send duplicate mail.
+    if (!$previous) {
+        try {
+            [$subject,$body]=shop_order_notification($number,$id,$quote['total_cents'],$bankPayload['orderNo']??null,$term['months']??null);
+            $sent=mail('pdg2019@abv.bg',$subject,$body,
+                ['From'=>'no-reply@pdgsystems.bg','Content-Type'=>'text/plain; charset=UTF-8']);
+        } catch (Throwable $e) {$sent=false;}
+        if (!$sent) error_log('PDG order notification failed: '.$number);
+    }
     if ($bankPayload !== null) {
         try {
             $receipt['financing'] = ['redirect'=>smartucf_systems_session($bank, $bankPayload)];

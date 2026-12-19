@@ -1,6 +1,6 @@
 import ftplib,io,os,ssl,urllib.request,json,urllib.error
 from pathlib import Path
-files=['api/quick-order.php','quick-order.js','quick-order.css','product.js','product.html','admin-orders.js','admin-orders.html']
+files=['api/quick-order.php','quick-order.js','quick-order.css','product.js','product.html']
 backup=Path('production-backup');backup.mkdir(exist_ok=True)
 old={};published=[]
 with ftplib.FTP_TLS(context=ssl.create_default_context(),timeout=60) as ftp:
@@ -19,7 +19,7 @@ with ftplib.FTP_TLS(context=ssl.create_default_context(),timeout=60) as ftp:
             ftp.storbinary('STOR '+temp,io.BytesIO(body));check=io.BytesIO();ftp.retrbinary('RETR '+temp,check.write);assert check.getvalue()==body
             ftp.rename(temp,name);published.append(name)
         base='https://pdgsystems.bg/'
-        for name in ['product.js','quick-order.js','quick-order.css','admin-orders.js']:
+        for name in ['product.js','quick-order.js','quick-order.css']:
             with urllib.request.urlopen(base+name+'?release='+os.environ['GITHUB_SHA'],timeout=45) as r:assert r.read()==Path(name).read_bytes(),name
         with urllib.request.urlopen(base+'api/quick-order.php',timeout=45) as r:assert len(json.load(r)['request_key'])==64
         with urllib.request.urlopen(base+'product.html?id=1&release='+os.environ['GITHUB_SHA'],timeout=45) as r:assert 'quick-order.js?v=20261112-1' in r.read().decode()
