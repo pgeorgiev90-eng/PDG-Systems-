@@ -312,3 +312,54 @@ body.pdg-view{background:#fff;color:var(--pdg-ink);font-family:Arial,system-ui,s
  .pdg-view.pdg-home .quick-tools{width:calc(100% - 32px)}
  .pdg-view.pdg-store .notice{font-size:13px;line-height:1.35}
 }
+
+/* Fit the complete image inside each storefront panel. */
+.pdg-view.pdg-home .service-grid>.card>img,
+.pdg-view.pdg-home :is(.service-grid .service-cover,.panel-projects>a,.about,.tool,.product,.panel-gallery,.shop-category)>img,
+.pdg-view.pdg-home .service-grid .card:hover .service-cover>img {
+  display:block;
+  width:100%;
+  max-width:100%;
+  height:auto;
+  min-height:0;
+  max-height:430px;
+  aspect-ratio:auto;
+  object-fit:contain;
+  object-position:center;
+  transform:none;
+}
+.pdg-view.pdg-home .service-grid .service-cover {height:auto}
+.pdg-view .pdg-departments a {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) clamp(84px,10vw,144px) auto;
+  align-items:center;
+  gap:8px;
+  min-height:0;
+  padding:10px;
+}
+.pdg-view .pdg-departments span {max-width:none;font-size:clamp(16px,1.6vw,22px)}
+.pdg-view .pdg-departments img {
+  position:static;
+  width:100%;
+  height:auto;
+  aspect-ratio:1;
+  object-fit:contain;
+  mask-image:none;
+  border-radius:9px;
+}
+.pdg-view .pdg-departments b {position:static;width:30px;line-height:30px}
+.pdg-view.pdg-store-shop .hero .shop-hero-image {width:100%;height:auto;min-height:0;max-height:none;object-fit:contain;align-self:center}
+.pdg-view.pdg-store #photo.image-panel {aspect-ratio:auto;min-width:0;height:auto}
+.pdg-view.pdg-store #photo.image-panel .product-image {display:block;width:100%;height:auto;max-height:min(65vh,520px);object-fit:contain}
+.pdg-view.pdg-store :is(.cart-row,.related-main,.card) img {max-width:100%;object-fit:contain}
+.pdg-view.pdg-kits .kit-gallery img {height:auto;object-fit:contain}
+.pdg-view.pdg-kits .kit-photo {height:auto;aspect-ratio:auto;min-height:0}
+.pdg-view.pdg-kits .kit-photo:has(.kit-badge) {padding-top:44px}
+.pdg-view.pdg-kits .kit-page .kit-pilot .kit-photo img,
+.pdg-view.pdg-kits .kit-photo img {width:100%;height:auto;max-height:440px;aspect-ratio:auto;object-fit:contain}
+@media(max-width:820px) {
+  .pdg-view .pdg-departments a {grid-template-columns:minmax(0,1fr) clamp(78px,25vw,114px) auto;padding:8px 10px 8px 14px}
+  .pdg-view .pdg-departments span {font-size:clamp(15px,4.4vw,20px)}
+  .pdg-view.pdg-store #photo.image-panel .product-image {max-height:min(54vh,360px)}
+}
+.pdg-view.pdg-store-shop .banner .btn {max-width:100%;white-space:normal;overflow-wrap:anywhere;box-sizing:border-box}
