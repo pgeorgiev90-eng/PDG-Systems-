@@ -71,7 +71,7 @@ article .kit-photo{margin:0 0 16px;background:#fff;border-radius:10px;border:1px
 .kit-actions button:disabled{opacity:.62;cursor:wait}
 [data-kit-status]{margin:8px 0 0}[data-kit-status]:empty{display:none}
 /* Deye 10 kW storefront pilot */
-:root{color:#10213e;background:#f3f6fc}
+:root{font-family:Arial,system-ui,sans-serif;color:#071b43;background:#fafbfc}
 a,.kit-details summary{color:#183ec7}
 body{overflow-wrap:anywhere}
 .kit-page{width:min(980px,calc(100% - 32px))}
@@ -86,10 +86,10 @@ header nav a{white-space:nowrap}
 .kit-pilot .kit-photo{position:relative;margin:0;background:#f3f6fc;min-width:0;border-color:#e4ebfa}
 .kit-pilot .kit-photo img{mix-blend-mode:multiply}
 .kit-badge{position:absolute;z-index:1;left:12px;top:12px;border-radius:20px;padding:4px 10px;background:#102653;color:#fff;font-size:.7rem;font-weight:750;letter-spacing:.025em}
-.kit-list-title{font-size:clamp(1.45rem,4.4vw,2.4rem);line-height:1.13}
+.kit-list-title{font-size:clamp(1.45rem,4.4vw,2.6rem);line-height:1.13}
 .kit-intro{color:#4d5e7d}
 .kit-spec-chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:0 0 15px}
-.kit-spec-chips div{min-width:0;background:#edf3ff;border-radius:9px;padding:7px 8px;display:flex;flex-direction:column-reverse}
+.kit-spec-chips div{min-width:0;background:#f0f5ff;border-radius:12px;padding:7px 8px;display:flex;flex-direction:column-reverse}
 .kit-spec-chips dt{font-size:.72rem;color:#4d5e7d}
 .kit-spec-chips dd{margin:0;font-size:clamp(.8rem,3.8vw,1.06rem);font-weight:770;white-space:nowrap}
 .kit-included{border-radius:11px;background:#eff4fe;padding:13px 15px;margin-top:16px}
@@ -102,20 +102,24 @@ header nav a{white-space:nowrap}
 .kit-gallery img{width:86px;height:53px;object-fit:cover;border-radius:6px}
 .kit-gallery small{display:block;color:#4d5e7d}
 .kit-price{margin-top:5px}
-.kit-price .total{margin:0 0 8px}
-.kit-credit{display:flex;align-items:center;gap:12px;padding:12px;margin:0 0 12px;border-radius:11px;border:1px solid #c8d8fb;background:#f0f5ff}
-.kit-credit img{width:min(94px,27%);height:auto;flex-shrink:0}
+.kit-price .total{margin:0 0 8px;color:#0645df;font-size:clamp(22px,3vw,34px);line-height:1.2}
+.kit-credit a{color:#234fb9;text-decoration:underline}
+.kit-pilot .kit-photo{border-radius:18px}
+.kit-pilot .kit-spec-chips dd{color:#14264f;font-weight:800}
+.kit-pilot .kit-spec-chips dt{color:#465a7e;font-size:.73rem}
+.kit-credit{display:flex;align-items:center;gap:12px;padding:12px;margin:0 0 12px;border-radius:12px;border:1px solid #c8d8ff;background:#f4f7ff;color:#152957;justify-content:space-between}
+.kit-credit img{order:1;width:clamp(72px,23vw,115px);height:auto;flex-shrink:0}
 .kit-credit strong,.kit-credit small{display:block}
 .kit-credit small{color:#455675;font-size:.79rem}
 .kit-credit a{display:inline-block;font-size:.84rem;font-weight:700}
-.kit-pilot .action,.kit-roof-form .action{background:#1b45df;border:1px solid #1b45df;border-radius:8px;color:white;font:inherit;font-weight:700;cursor:pointer;text-align:center;padding:9px 10px;display:inline-flex;align-items:center;justify-content:center;min-height:44px}
+.kit-pilot .action,.kit-roof-form .action{background:#0645df;border:1px solid #0645df;border-radius:9px;color:white;font:inherit;font-weight:700;cursor:pointer;text-align:center;padding:9px 10px;display:inline-flex;align-items:center;justify-content:center;min-height:44px}
 .kit-pilot .kit-actions .kit-add{border-color:#9bb2f4;background:#fff;color:#183ec7}
-.kit-pilot .kit-share{padding:7px 11px;background:#fff;border:1px solid #cbd9fa;color:#183ec7;border-radius:8px;font:inherit;cursor:pointer}
+.kit-pilot .kit-share{padding:7px 11px;background:#fff;border:1px solid #cbd9fa;color:#183ec7;border-radius:9px;font:inherit;cursor:pointer}
 .kit-secondary-actions{margin-top:12px}
 .kit-roof-form{margin:22px 0;padding:19px;border:1px solid #dbe5f8;background:#fff;border-radius:13px;scroll-margin-top:12px}
 .kit-roof-form h2{margin:0 0 5px}
 .kit-roof-form form{display:grid;gap:8px;max-width:620px}
-.kit-roof-form input:not([tabindex="-1"]),.kit-roof-form textarea{min-width:0;width:100%;padding:10px;border:1px solid #b6c8ed;border-radius:8px;color:#10213e;font:inherit}
+.kit-roof-form input:not([tabindex="-1"]),.kit-roof-form textarea{min-width:0;width:100%;padding:10px;border:1px solid #b6c8ed;border-radius:9px;color:#10213e;font:inherit}
 .kit-roof-form textarea{min-height:132px}
 .kit-roof-form .privacy-notice{margin:4px 0;color:#455675;font-size:.86rem}
 :focus-visible{outline:2px solid #6f46db;outline-offset:3px}
@@ -136,6 +140,10 @@ header nav a{white-space:nowrap}
   .kit-pilot .kit-buy{position:fixed;z-index:12;left:0;right:0;bottom:0;padding:9px max(16px,env(safe-area-inset-right)) calc(9px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:white;border-top:1px solid #d2e0fc;box-shadow:0 -4px 16px #173a7515}
   .kit-pilot .kit-buy [data-kit-status]{margin-top:5px;font-size:.81rem}
 }
+@media(max-width:699px){
+  .kit-list-title{font-size:clamp(21px,6.65vw,31px)}
+  body:has(.kit-roof-form:focus-within) .kit-pilot .kit-buy{visibility:hidden}
+}
 </style>
 </head>
 <body>
@@ -148,7 +156,7 @@ header nav a{white-space:nowrap}
 <div class="kit-price"><p class="total" data-kit-total aria-live="polite">Проверяваме клиентската цена…</p>
 <aside class="kit-credit" aria-labelledby="kit-credit-title">
 <img src="/assets/unicredit-financing.svg" alt="" width="94" height="28">
-<div><strong id="kit-credit-title">На изплащане с UniCredit</strong><small>Проверете дали този комплект може да се финансира.</small><a href="/pokupka-na-izplashtane.html">Виж условията →</a></div>
+<div><strong id="kit-credit-title">На изплащане с UniCredit</strong><small>Допустимостта на този комплект се потвърждава отделно.</small><a href="/pokupka-na-izplashtane.html">Виж условията</a></div>
 </aside></div>
 <div class="kit-buy"><div class="kit-actions" data-kit-url="/gotov-komplekt-deye-10.html?share=2" data-kit-finance="information"><a class="action" href="#oferta-za-pokriv" aria-label="Оферта за моя покрив за комплект Deye 10 kW">Оферта за моя покрив</a></div><p data-kit-status role="status"></p></div>
 <div class="kit-secondary-actions" data-kit-share-target></div>
@@ -160,7 +168,7 @@ header nav a{white-space:nowrap}
 </ul></details></div>
 <a class="kit-gallery" href="/zavarsheni-obekti.html"><img src="/assets/projects/residential-tile-roof-640.webp" alt="" width="86" height="53" loading="lazy"><span><strong>Виж реален покрив с панели</strong><small>Галерия „Завършени обекти“</small></span><span aria-hidden="true">→</span></a>
 <p class="kit-yield"><strong>Около 12 460 kWh/година</strong><br>Ориентировъчно за София <small>Средно за януари ~680 kWh · за юли ~1 420 kWh · <a href="https://re.jrc.ec.europa.eu/api/v5_3/PVcalc?lat=42.6977&amp;lon=23.3219&amp;peakpower=9.5&amp;loss=14&amp;angle=35&amp;aspect=0&amp;mountingplace=free&amp;raddatabase=PVGIS-SARAH3&amp;outputformat=json">Изчисление PVGIS</a></small></p></article>
-<div class="kit-roof-form" id="oferta-za-pokriv"><h2>Оферта за моя покрив</h2><p>Запитването е за комплект Deye 10 kW. Посочете населено място и какво искате да включим.</p><form id="contactForm" method="post" action="/api/contact-enquiries.php"><label for="name">Име / фирма</label><input id="name" name="name" required maxlength="160" autocomplete="name"><label for="email">Имейл</label><input id="email" name="email" type="email" required maxlength="190" autocomplete="email"><label for="message">Съобщение</label><textarea id="message" name="message" required maxlength="3000" placeholder="Какво ви е необходимо? Посочете населено място, вид обект и телефон за връзка по желание.">Запитване за комплект Deye 10 kW за моя покрив.
+<div class="kit-roof-form" id="oferta-za-pokriv" tabindex="-1"><h2>Оферта за моя покрив</h2><p>Запитването е за комплект Deye 10 kW. Посочете населено място и какво искате да включим.</p><form id="contactForm" method="post" action="/api/contact-enquiries.php"><label for="name">Име / фирма</label><input id="name" name="name" required maxlength="160" autocomplete="name"><label for="email">Имейл</label><input id="email" name="email" type="email" required maxlength="190" autocomplete="email"><label for="message">Съобщение</label><textarea id="message" name="message" required maxlength="3000" placeholder="Какво ви е необходимо? Посочете населено място, вид обект и телефон за връзка по желание.">Запитване за комплект Deye 10 kW за моя покрив.
 Населено място: 
 Вид покрив и приблизителна площ: 
 Монтаж и/или финансиране: 
