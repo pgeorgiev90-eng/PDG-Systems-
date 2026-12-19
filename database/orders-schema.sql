@@ -42,3 +42,10 @@ CREATE TABLE IF NOT EXISTS pdg_smartucf_applications (
   message VARCHAR(100) NOT NULL DEFAULT '',
   invoice_state VARCHAR(16) NOT NULL DEFAULT ''
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Explicit customer payment selection; existing orders without a row stay
+-- legacy direct payment unless an authoritative bank application exists.
+CREATE TABLE IF NOT EXISTS pdg_order_payments (
+  order_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+  payment_method VARCHAR(24) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

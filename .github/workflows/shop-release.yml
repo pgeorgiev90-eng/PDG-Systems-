@@ -7,6 +7,18 @@ on:
       - 'api/smartucf.php'
       - 'api/admin-orders.php'
       - 'api/checkout.php'
+      - 'api/quick-order.php'
+      - 'api/cart.php'
+      - 'api/financing-quote.php'
+      - 'database/orders-schema.sql'
+      - 'quick-order.js'
+      - 'payment-choice.js'
+      - 'payment-choice.css'
+      - 'store.js'
+      - 'cart.html'
+      - 'product.html'
+      - 'tests/order_payment_choices.py'
+      - 'tests/payment_choice_ui_test.cjs'
       - 'api/shop-common.php'
       - 'admin-orders.js'
       - 'admin-orders.html'
@@ -20,6 +32,18 @@ on:
       - 'api/product-details.php'
       - 'api/admin-orders.php'
       - 'api/checkout.php'
+      - 'api/quick-order.php'
+      - 'api/cart.php'
+      - 'api/financing-quote.php'
+      - 'database/orders-schema.sql'
+      - 'quick-order.js'
+      - 'payment-choice.js'
+      - 'payment-choice.css'
+      - 'store.js'
+      - 'cart.html'
+      - 'product.html'
+      - 'tests/order_payment_choices.py'
+      - 'tests/payment_choice_ui_test.cjs'
       - 'api/shop-common.php'
       - 'admin-orders.js'
       - 'admin-orders.html'
@@ -55,6 +79,9 @@ jobs:
           for file in api/product-details.php api/shop-common.php api/cart.php api/checkout.php api/quick-order.php api/order-installation.php api/order-warranty.php api/admin-orders.php api/smartucf.php api/admin-financing.php api/admin-financing-invoice.php api/financing-quote.php; do php -l "$file"; done
           node --check product.js
           node --check store.js
+          node --check quick-order.js
+          node --check payment-choice.js
+          node --test tests/payment_choice_ui_test.cjs
           node --check admin-orders.js
           node --test tests/admin_orders_payment_ui_test.cjs
       - name: Test authenticated cart and SmartUCF disabled by default
@@ -115,6 +142,7 @@ jobs:
           code,orders=req(admin,'api/admin-orders.php?payment=direct')
           assert code==200 and any(o['order_number']==receipt['order_number'] and o['payment_method']=='direct' for o in orders['orders']),orders
           PYTHON
+          python tests/order_payment_choices.py
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8199/api/financing-quote.php)" = 404
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8199/api/admin-financing.php)" = 401
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8199/api/admin-financing-invoice.php)" = 401
@@ -139,7 +167,7 @@ jobs:
         run: |
           import ftplib, ssl, os, io
           from pathlib import Path
-          files = ['ready-kit-actions.js','gotovi-reshenia.html','gotov-komplekt-deye-5.html','gotov-komplekt-deye-10.html','gotov-komplekt-solax-5.html','gotov-komplekt-solax-10.html','api/smartucf.php','api/admin-financing.php','api/admin-financing-invoice.php','api/financing-quote.php','product.html','product.js','api/product-details.php','admin-products-draft.html','database/orders-schema.sql','api/shop-common.php','api/cart.php','api/checkout.php','api/quick-order.php','api/order-installation.php','api/order-warranty.php','api/admin-orders.php','store.css','store.js','admin-orders.js','cart.html','admin-orders.html','admin-dashboard.html','catalog.html','assets/pdg-shop-categories.webp','shop-search.js','shop.html']
+          files = ['database/orders-schema.sql', 'api/shop-common.php', 'api/smartucf.php', 'api/financing-quote.php', 'api/admin-financing.php', 'api/admin-financing-invoice.php', 'api/product-details.php', 'api/cart.php', 'api/checkout.php', 'api/quick-order.php', 'api/order-installation.php', 'api/order-warranty.php', 'api/admin-orders.php', 'payment-choice.js', 'payment-choice.css', 'quick-order.js', 'ready-kit-actions.js', 'product.js', 'store.css', 'store.js', 'admin-orders.js', 'assets/pdg-shop-categories.webp', 'shop-search.js', 'gotovi-reshenia.html', 'gotov-komplekt-deye-5.html', 'gotov-komplekt-deye-10.html', 'gotov-komplekt-solax-5.html', 'gotov-komplekt-solax-10.html', 'product.html', 'admin-products-draft.html', 'cart.html', 'admin-orders.html', 'admin-dashboard.html', 'catalog.html', 'shop.html']
           ftp=ftplib.FTP_TLS(context=ssl.create_default_context(),timeout=30)
           ftp.connect(os.environ['FTP_HOST'],21)
           ftp.login(os.environ['FTP_USER'],os.environ['FTP_PASSWORD'])
@@ -162,7 +190,7 @@ jobs:
           from pathlib import Path
           base = 'https://pdgsystems.bg/'
           marker = '?release=' + os.environ['GITHUB_SHA']
-          for path in ('cart.html', 'store.js', 'admin-orders.js', 'admin-orders.html', 'store.css', 'assets/pdg-shop-categories.webp', 'shop-search.js'):
+          for path in ('cart.html', 'store.js', 'payment-choice.js', 'payment-choice.css', 'quick-order.js', 'admin-orders.js', 'admin-orders.html', 'store.css', 'assets/pdg-shop-categories.webp', 'shop-search.js'):
               with urllib.request.urlopen(base + path + marker, timeout=30) as response:
                   assert response.read() == Path(path).read_bytes(), path
           for path in ('api/cart.php', 'api/admin-orders.php', 'api/admin-financing.php', 'api/admin-financing-invoice.php', 'api/financing-quote.php'):
@@ -175,6 +203,7 @@ jobs:
               else:
                   raise AssertionError('Unexpected public access: ' + path)
           with urllib.request.urlopen(base + 'api/quick-order.php' + marker, timeout=30) as response:
-              assert len(json.load(response)['request_key']) == 64
+              payload = json.load(response)
+              assert len(payload['request_key']) == 64 and 'financingApplications' in payload
           with urllib.request.urlopen(base + 'api/products.php', timeout=30) as response:
               assert json.load(response)['products']

@@ -23,10 +23,11 @@ try {
     if (!filter_var($customer['email'],FILTER_VALIDATE_EMAIL)||!preg_match('/^[+0-9() .-]{6,40}$/D',$customer['phone'])||($input['acknowledge']??false)!==true) shop_answer(422,['error'=>'invalid_customer']);
     $delivery=$input['delivery_method']??'quote';
     if(!in_array($delivery,['quote','courier','pickup','heavy'],true))shop_answer(422,['error'=>'invalid_delivery']);
+    $payment=shop_payment_method($input);
     $bank = null;
     $term = null;
     $code = null;
-    if (isset($input['financingMonths'])) {
+    if ($payment==='unicredit') {
         if (!is_int($input['financingMonths']) || ($bank = smartucf_systems_application_settings()) === null) {
             shop_answer(422, ['error'=>'financing_unavailable']);
         }
@@ -62,11 +63,12 @@ try {
     if (!$quote['can_checkout']||!is_string($input['revision']??null)||!hash_equals($quote['revision'],$input['revision'])) {$db->rollBack();shop_answer(409,['error'=>'cart_changed']);}
     $number='PDG-'.gmdate('Ymd').'-'.strtoupper(bin2hex(random_bytes(5)));
     $request=hash('sha256',session_id().':'.$key);
-    $q=$db->prepare('SELECT order_number,total_cents FROM pdg_orders WHERE request_key=?');$q->execute([$request]);$previous=$q->fetch();
+    $q=$db->prepare('SELECT o.order_number,o.total_cents,f.order_id AS financed FROM pdg_orders o LEFT JOIN pdg_smartucf_applications f ON f.order_id=o.id WHERE o.request_key=?');$q->execute([$request]);$previous=$q->fetch();
     if (!$previous) {
         $q=$db->prepare('INSERT INTO pdg_orders (order_number,request_key,customer_name,email,phone,city,address,notes,subtotal_cents,vat_cents,total_cents) VALUES (?,?,?,?,?,?,?,?,?,?,?)');
         $q->execute([$number,$request,$customer['name'],$customer['email'],$customer['phone'],$customer['city'],$customer['address'],$customer['notes'],$quote['subtotal_cents'],$quote['vat_cents'],$quote['total_cents']]);
         $id=(int)$db->lastInsertId();
+        shop_save_payment($db,$id,$payment);
         if ($term !== null) {
             $q = $db->prepare('SELECT category FROM products WHERE id IN ('.implode(',',array_fill(0,count($ids),'?')).')');
             $q->execute($ids);
@@ -93,14 +95,14 @@ try {
     $db->commit();
     $receipt=['ok'=>true,'order_number'=>$number,'total_cents'=>$quote['total_cents'],'currency'=>'EUR'];
     $retryReceipt=$receipt;
-    if ($bankPayload !== null) $retryReceipt['financing']=['review'=>true];
+    if ($bankPayload !== null || ($previous && $previous['financed']!==null)) $retryReceipt['financing']=['review'=>true];
     $_SESSION['last_order']=['key'=>$key,'receipt'=>$retryReceipt];
     $_SESSION['cart']=[];$_SESSION['checkout_key']=bin2hex(random_bytes(32));
     session_write_close();
     // Only notify on a newly committed order; repeated checkout requests must not send duplicate mail.
     if (!$previous) {
         try {
-            [$subject,$body]=shop_order_notification($number,$id,$quote['total_cents'],$bankPayload['orderNo']??null,$term['months']??null);
+            [$subject,$body]=shop_order_notification($number,$id,$quote['total_cents'],$bankPayload['orderNo']??null,$term['months']??null,$payment);
             $sent=mail('pdg2019@abv.bg',$subject,$body,
                 ['From'=>'no-reply@pdgsystems.bg','Content-Type'=>'text/plain; charset=UTF-8']);
         } catch (Throwable $e) {$sent=false;}
@@ -123,6 +125,7 @@ try {
             error_log('Unable to record SmartUCF start outcome');
         }
     }
+    if ($previous && $previous['financed']!==null) $receipt['financing']=['review'=>true];
     shop_answer(200,$receipt);
 } catch (Throwable $e) {
     if (isset($db)&&$db->inTransaction()) $db->rollBack();

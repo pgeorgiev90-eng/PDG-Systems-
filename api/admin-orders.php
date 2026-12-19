@@ -83,23 +83,26 @@ try {
         $q=$db->prepare('SELECT bank_order_no,status,message,invoice_state FROM pdg_smartucf_applications WHERE order_id=?');
         $q->execute([$id]);
         $financing=$q->fetch() ?: null;
-        $order['payment_method']=$financing ? 'unicredit' : 'direct';
+        $q=$db->prepare('SELECT payment_method FROM pdg_order_payments WHERE order_id=?');$q->execute([$id]);$selected=$q->fetchColumn();
+        $order['payment_method']=$financing ? 'unicredit' : (in_array($selected,['cash_on_delivery','bank_transfer'],true)?$selected:'direct');
         pdg_answer(200,['order'=>$order,'items'=>$items,'installationAvailability'=>$admin===(int)$db->query("SELECT MIN(id) FROM pdg_users WHERE role='admin'")->fetchColumn(),'financing'=>$financing]);
     }
     // A linked application is authoritative, also for older orders and failed bank starts.
     // The absence of an application means direct payment is to be arranged, not that it is paid.
     $payment=$_GET['payment']??'';
-    if (!in_array($payment,['','direct','unicredit'],true)) pdg_answer(422,['error'=>'invalid_payment_filter']);
-    $join=' FROM pdg_orders o LEFT JOIN pdg_smartucf_applications f ON f.order_id=o.id';
-    $where=$payment==='direct' ? ' WHERE f.order_id IS NULL' : ($payment==='unicredit' ? ' WHERE f.order_id IS NOT NULL' : '');
+    if (!in_array($payment,['','direct','cash_on_delivery','bank_transfer','unicredit'],true)) pdg_answer(422,['error'=>'invalid_payment_filter']);
+    $join=' FROM pdg_orders o LEFT JOIN pdg_smartucf_applications f ON f.order_id=o.id LEFT JOIN pdg_order_payments p ON p.order_id=o.id';
+    $paymentExpression="CASE WHEN f.order_id IS NOT NULL THEN 'unicredit' WHEN p.payment_method IN ('cash_on_delivery','bank_transfer') THEN p.payment_method ELSE 'direct' END";
+    // Values come exclusively from the validated allowlist above.
+    $where=$payment!=='' ? ' WHERE '.$paymentExpression." = '".$payment."'" : '';
     $total=(int)$db->query('SELECT COUNT(*)'.$join.$where)->fetchColumn();
     $page=max(1,min(100000,(int)($_GET['page']??1),max(1,(int)ceil($total/30))));
     $offset=($page-1)*30;
     $orders=$db->query("SELECT o.id,o.order_number,o.customer_name,o.total_cents,o.currency,o.status,o.created_at,
-      CASE WHEN f.order_id IS NULL THEN 'direct' ELSE 'unicredit' END AS payment_method,
+      $paymentExpression AS payment_method,
       f.bank_order_no,f.status AS financing_status,f.message AS financing_message,f.invoice_state"
       .$join.$where.' ORDER BY o.id DESC LIMIT 30 OFFSET '.$offset)->fetchAll();
-    $stats=$db->query("SELECT CASE WHEN f.order_id IS NULL THEN 'direct' ELSE 'unicredit' END AS method,
+    $stats=$db->query("SELECT $paymentExpression AS method,
       COUNT(*) AS total,COALESCE(SUM(o.total_cents),0) AS cents,
       SUM(CASE WHEN f.bank_order_no LIKE 'S%' THEN 1 ELSE 0 END) AS test_total"
       .$join." WHERE o.status<>'cancelled' GROUP BY method")->fetchAll();

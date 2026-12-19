@@ -8,10 +8,24 @@ if (!smartucf_systems_preview_enabled()) shop_answer(404, ['error'=>'financing_d
 
 try {
     $db = shop_db();
-    $account = pdg_pricing_account($db, true);
-    if ($account === null) shop_answer(401, ['error'=>'authentication_required']);
-    shop_customer_cart();
-    $input = shop_input();
+    $quick = ($_GET['quick']??'')==='1';
+    if($quick){
+        $account=pdg_pricing_account($db)??['discount_bp'=>0];
+        shop_session();
+        $input=shop_input();
+        if(!is_string($input['request_key']??null)||empty($_SESSION['quick_key'])||!hash_equals($_SESSION['quick_key'],$input['request_key']))shop_answer(403,['error'=>'invalid_request']);
+        // Guest single-item calculation only; no access to the account cart.
+        if(!isset($input['productId']))shop_answer(422,['error'=>'invalid_input']);
+        $now=time();$limit=$_SESSION['quick_quote_limit']??['start'=>$now,'count'=>0];
+        if($now-$limit['start']>=60)$limit=['start'=>$now,'count'=>0];
+        if($limit['count']>=12)shop_answer(429,['error'=>'try_later']);
+        $limit['count']++;$_SESSION['quick_quote_limit']=$limit;
+    }else{
+        $account = pdg_pricing_account($db, true);
+        if ($account === null) shop_answer(401, ['error'=>'authentication_required']);
+        shop_customer_cart();
+        $input = shop_input();
+    }
     $single = array_key_exists('productId', $input);
     $lines = null;
     if ($single) {

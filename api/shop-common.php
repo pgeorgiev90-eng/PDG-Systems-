@@ -83,10 +83,33 @@ function shop_quote(PDO $db, array $account, ?array $selection = null): array {
     return $quote;
 }
 
+// Keep old clients compatible, but require an explicit credit selection to
+// include a term and never consume a financing term for a non-credit order.
+function shop_payment_method(array $input): string {
+    $method=array_key_exists('payment_method',$input) ? $input['payment_method'] : (array_key_exists('financingMonths',$input)?'unicredit':'direct');
+    if(!in_array($method,['direct','cash_on_delivery','bank_transfer','unicredit'],true) ||
+       (($method==='unicredit') !== array_key_exists('financingMonths',$input))) {
+        shop_answer(422,['error'=>'invalid_payment_method']);
+    }
+    return $method;
+}
+function shop_save_payment(PDO $db,int $id,string $method): void {
+    $q=$db->prepare('INSERT INTO pdg_order_payments(order_id,payment_method) VALUES (?,?)');
+    $q->execute([$id,$method]);
+}
+function shop_payment_label(string $method): string {
+    return match($method) {
+        'cash_on_delivery'=>'Плащане при доставка',
+        'bank_transfer'=>'Банков превод',
+        'unicredit'=>'На изплащане с UniCredit',
+        default=>'Директно плащане (уточнява се с търговеца)',
+    };
+}
+
 // Build the admin email only from the committed order and validated server-side bank payload.
-function shop_order_notification(string $number,int $id,int $total,?string $bankOrderNo,?int $months): array {
+function shop_order_notification(string $number,int $id,int $total,?string $bankOrderNo,?int $months,string $method='direct'): array {
     $credit=$bankOrderNo!==null;
-    $payment=$credit ? 'На изплащане с UniCredit' : 'Директно плащане (уточнява се с търговеца)';
+    $payment=shop_payment_label($credit?'unicredit':$method);
     if ($credit && str_starts_with($bankOrderNo,'S')) $payment.=' (тестова среда)';
     $body="Нова поръчка: $number\nНачин на плащане: $payment\n";
     $body.=$credit
@@ -94,8 +117,8 @@ function shop_order_notification(string $number,int $id,int $total,?string $bank
         : "Плащането не е потвърдено.\n";
     $body.='Стойност с ДДС: '.number_format($total/100,2,'.','')." EUR\n";
     $body.="Администрация: https://pdgsystems.bg/admin-orders.html?order_id=$id";
-    $subject='PDG Systems · '.($credit?'UniCredit – на изплащане':'Директно плащане').' · '.$number;
+    $subject='PDG Systems · '.($credit?'UniCredit – на изплащане':shop_payment_label($method)).' · '.$number;
     $encoded=function_exists('mb_encode_mimeheader') ? mb_encode_mimeheader($subject,'UTF-8','B',"\r\n") :
-        'PDG Systems - '.($credit?'UniCredit installments':'Direct payment').' - '.$number;
+        'PDG Systems - '.($credit?'UniCredit installments':match($method){'bank_transfer'=>'Bank transfer','cash_on_delivery'=>'Cash on delivery',default=>'Direct payment'}).' - '.$number;
     return [$encoded,$body];
 }

@@ -3,7 +3,7 @@
   const $=id=>document.getElementById(id),node=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
   const labels={new:'Нова',confirmed:'Потвърдена',processing:'Подготвя се',shipped:'Изпратена',completed:'Приключена',cancelled:'Отказана'};
   const money=c=>(Number(c)/100).toLocaleString('bg-BG',{style:'currency',currency:'EUR'});
-  const paymentLabels={direct:'Директно плащане',unicredit:'На изплащане · UniCredit'};
+  const paymentLabels={cash_on_delivery:'При доставка',bank_transfer:'Банков превод',unicredit:'На изплащане · UniCredit',direct:'Директно плащане (неуточнено)'};
   let csrf='',page=1,current=null,listVersion=0;
   async function req(url,data){const options={cache:'no-store',credentials:'same-origin'};if(data){options.method='POST';options.headers={'Content-Type':'application/json','X-CSRF-Token':csrf};options.body=JSON.stringify(data);}const r=await fetch(url,options),d=await r.json();if(!r.ok)throw Error(d.error);return d;}
   function error(e){if(e.message==='financing_contract_required'){$('status').textContent='Обнови банковия статус. Изпращането изисква сключен договор.';return;}$('status').textContent=['authentication_required','forbidden','session_expired'].includes(e.message)?'Необходим е администраторски вход. Влезте от страницата за вход.':'Неуспешна операция. Опитайте отново.';}
@@ -16,10 +16,10 @@
   function paymentInfo(method,financing,withStatus=true){
     const box=node('div');box.className='order-payment';
     const badge=node('strong',paymentLabels[method]||'Неуточнен начин на плащане');
-    badge.className='payment-badge '+(method==='unicredit'?'payment-credit':method==='direct'?'payment-direct':'payment-unknown');
+    badge.className='payment-badge '+(method==='unicredit'?'payment-credit':['direct','cash_on_delivery','bank_transfer'].includes(method)?'payment-direct':'payment-unknown');
     box.append(badge);
     if(method==='direct'){box.append(node('small','Плащането се уточнява'));return box;}
-    if(method!=='unicredit')return box;
+    if(method!=='unicredit'){box.append(node('small','Плащането не е потвърдено'));return box;}
     if(financing?.bank_order_no?.startsWith('S')){
       const note=node('small','Тестова среда · не е реално финансиране');note.className='payment-warning';box.append(note);
     }
