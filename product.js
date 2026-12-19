@@ -118,6 +118,23 @@
           tools.append(link);
         }
       }
+      const highlights = document.getElementById('product-highlights');
+      if (highlights) {
+        highlights.replaceChildren();
+        const fields = data.fields.filter(f => f.label && f.value != null &&
+          !/CAD|бележка|код|артикул|описание|URL/i.test(f.label) &&
+          f.label.length <= 27 && String(f.value).trim() && String(f.value).length <= 16);
+        for (const field of fields.slice(0,3)) {
+          const tile = document.createElement('div');
+          const term = document.createElement('dt');
+          const value = document.createElement('dd');
+          term.textContent = field.label;
+          value.textContent = field.value;
+          tile.append(term, value);
+          highlights.append(tile);
+        }
+        highlights.hidden = !highlights.childElementCount;
+      }
       for(const f of data.fields)row(f.label,f.value);
       showShare(p.name);
       $('empty').hidden=data.fields.length>0;$('status').hidden=true;$('product').hidden=false;
