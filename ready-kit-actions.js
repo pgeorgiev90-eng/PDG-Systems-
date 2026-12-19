@@ -31,7 +31,9 @@
     const add = document.createElement('button');
     add.type = 'button';
     add.className = 'action kit-add';
-    add.textContent = 'Добави в кошницата';
+    const financeInfoOnly = actions.dataset.kitFinance === 'information';
+    const enquiry = financeInfoOnly ? '#oferta-za-pokriv' : '/#contact';
+    add.textContent = financeInfoOnly ? 'В кошницата' : 'Добави в кошницата';
     add.setAttribute('aria-label', 'Добави в кошницата: ' + name);
     actions.prepend(add);
     const finance = document.createElement('button');
@@ -39,9 +41,9 @@
     finance.className = 'action kit-add';
     finance.textContent = 'На изплащане';
     finance.setAttribute('aria-label', 'На изплащане с UniCredit: ' + name);
-    actions.append(finance);
+    if (!financeInfoOnly) actions.append(finance);
     const share = window.PDGProductShare?.(name, link, 'kit-share');
-    if (share) actions.append(share);
+    if (share) (article.querySelector('[data-kit-share-target]') || actions).append(share);
 
     function showLink(message, href, label) {
       const anchor = document.createElement('a');
@@ -61,7 +63,7 @@
         const preview = await request('/api/customer-tools.php', { action: 'preview', items }, session.csrf);
         if (!preview.can_add) {
           const unavailable = preview.items.filter(item => !item.available).map(item => item.name);
-          showLink('Цена или наличност за потвърждение: ' + unavailable.join(', ') + '.', '/#contact', 'Изпрати запитване');
+          showLink('Цена или наличност за потвърждение: ' + unavailable.join(', ') + '.', enquiry, 'Изпрати запитване');
           return;
         }
         adding = true;
@@ -86,6 +88,6 @@
       }
     }
     add.addEventListener('click', () => addKit(false));
-    finance.addEventListener('click', () => addKit(true));
+    if (!financeInfoOnly) finance.addEventListener('click', () => addKit(true));
   }
 })();
