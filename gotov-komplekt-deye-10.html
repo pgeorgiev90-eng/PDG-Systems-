@@ -70,21 +70,109 @@ article .kit-photo{margin:0 0 16px;background:#fff;border-radius:10px;border:1px
 .kit-actions .kit-share{padding:8px 13px;border:1px solid #176659;border-radius:7px;background:#fff;color:#146358}
 .kit-actions button:disabled{opacity:.62;cursor:wait}
 [data-kit-status]{margin:8px 0 0}[data-kit-status]:empty{display:none}
+/* Deye 10 kW storefront pilot */
+:root{font-family:Arial,system-ui,sans-serif;color:#071b43;background:#fafbfc}
+a,.kit-details summary{color:#183ec7}
+body{overflow-wrap:anywhere}
+.kit-page{width:min(980px,calc(100% - 32px))}
+.kit-page .back{font-size:.92rem;font-weight:650;text-decoration:none}
+header{border-bottom:1px solid #e1e9fa}
+header .wrap{gap:12px}
+header img{width:181px}
+header nav{gap:14px}
+header nav a{white-space:nowrap}
+.kit-showcase{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:22px;align-items:start}
+.kit-pilot{border-color:#dbe5f8;padding:22px}
+.kit-pilot .kit-photo{position:relative;margin:0;background:#f3f6fc;min-width:0;border-color:#e4ebfa}
+.kit-pilot .kit-photo img{mix-blend-mode:multiply}
+.kit-badge{position:absolute;z-index:1;left:12px;top:12px;border-radius:20px;padding:4px 10px;background:#102653;color:#fff;font-size:.7rem;font-weight:750;letter-spacing:.025em}
+.kit-list-title{font-size:clamp(1.45rem,4.4vw,2.6rem);line-height:1.13}
+.kit-intro{color:#4d5e7d}
+.kit-spec-chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:0 0 15px}
+.kit-spec-chips div{min-width:0;background:#f0f5ff;border-radius:12px;padding:7px 8px;display:flex;flex-direction:column-reverse}
+.kit-spec-chips dt{font-size:.72rem;color:#4d5e7d}
+.kit-spec-chips dd{margin:0;font-size:clamp(.8rem,3.8vw,1.06rem);font-weight:770;white-space:nowrap}
+.kit-included{border-radius:11px;background:#eff4fe;padding:13px 15px;margin-top:16px}
+.kit-included h2{font-size:1.15rem;margin:0 0 7px}
+.kit-included p{margin:6px 0}
+.kit-included details{margin:9px 0 0}
+.kit-pilot ul{margin:8px 0 0}
+.kit-pilot .kit-yield{margin:14px 0;background:#f5f8ff;border-color:#4b6ee5}
+.kit-gallery{display:grid;grid-template-columns:86px minmax(0,1fr) auto;align-items:center;gap:12px;margin:15px 0;padding:9px;background:#fff;border:1px solid #dbe5f8;border-radius:11px;text-decoration:none;color:#10213e}
+.kit-gallery img{width:86px;height:53px;object-fit:cover;border-radius:6px}
+.kit-gallery small{display:block;color:#4d5e7d}
+.kit-price{margin-top:5px}
+.kit-price .total{margin:0 0 8px;color:#0645df;font-size:clamp(22px,3vw,34px);line-height:1.2}
+.kit-credit a{color:#234fb9;text-decoration:underline}
+.kit-pilot .kit-photo{border-radius:18px}
+.kit-pilot .kit-spec-chips dd{color:#14264f;font-weight:800}
+.kit-pilot .kit-spec-chips dt{color:#465a7e;font-size:.73rem}
+.kit-credit{display:flex;align-items:center;gap:12px;padding:12px;margin:0 0 12px;border-radius:12px;border:1px solid #c8d8ff;background:#f4f7ff;color:#152957;justify-content:space-between}
+.kit-credit img{order:1;width:clamp(72px,23vw,115px);height:auto;flex-shrink:0}
+.kit-credit strong,.kit-credit small{display:block}
+.kit-credit small{color:#455675;font-size:.79rem}
+.kit-credit a{display:inline-block;font-size:.84rem;font-weight:700}
+.kit-pilot .action,.kit-roof-form .action{background:#0645df;border:1px solid #0645df;border-radius:9px;color:white;font:inherit;font-weight:700;cursor:pointer;text-align:center;padding:9px 10px;display:inline-flex;align-items:center;justify-content:center;min-height:44px}
+.kit-pilot .kit-actions .kit-add{border-color:#9bb2f4;background:#fff;color:#183ec7}
+.kit-pilot .kit-share{padding:7px 11px;background:#fff;border:1px solid #cbd9fa;color:#183ec7;border-radius:9px;font:inherit;cursor:pointer}
+.kit-secondary-actions{margin-top:12px}
+.kit-roof-form{margin:22px 0;padding:19px;border:1px solid #dbe5f8;background:#fff;border-radius:13px;scroll-margin-top:12px}
+.kit-roof-form h2{margin:0 0 5px}
+.kit-roof-form form{display:grid;gap:8px;max-width:620px}
+.kit-roof-form input:not([tabindex="-1"]),.kit-roof-form textarea{min-width:0;width:100%;padding:10px;border:1px solid #b6c8ed;border-radius:9px;color:#10213e;font:inherit}
+.kit-roof-form textarea{min-height:132px}
+.kit-roof-form .privacy-notice{margin:4px 0;color:#455675;font-size:.86rem}
+:focus-visible{outline:2px solid #6f46db;outline-offset:3px}
+@media(min-width:700px){.kit-pilot .kit-price{grid-column:2}.kit-pilot .kit-gallery,.kit-pilot .kit-included{margin-top:13px}}
+@media(max-width:699px){
+  body{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+  html{scroll-padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+  header .wrap{min-height:56px}
+  header nav{gap:11px;font-size:.83rem}
+  header img{width:156px}
+  .kit-showcase{display:block}
+  .kit-pilot{padding:14px}
+  .kit-pilot .kit-photo{margin-bottom:13px}
+  .kit-pilot .kit-photo img{aspect-ratio:1.85}
+  .kit-pilot .kit-actions{display:flex;gap:7px}
+  .kit-pilot .kit-actions a{flex:1}
+  .kit-pilot .kit-actions .kit-add{flex:0 1 36%}
+  .kit-pilot .kit-buy{position:fixed;z-index:12;left:0;right:0;bottom:0;padding:9px max(16px,env(safe-area-inset-right)) calc(9px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:white;border-top:1px solid #d2e0fc;box-shadow:0 -4px 16px #173a7515}
+  .kit-pilot .kit-buy [data-kit-status]{margin-top:5px;font-size:.81rem}
+}
+@media(max-width:699px){
+  .kit-list-title{font-size:clamp(21px,6.65vw,31px)}
+  body:has(.kit-roof-form:focus-within) .kit-pilot .kit-buy{visibility:hidden}
+}
 </style>
 </head>
 <body>
-<header><div class="wrap"><a href="/" aria-label="PDG Systems начало"><img src="/assets/pdg-systems-logo.svg?v=roof-plug-ltd" alt="PDG Systems"></a><nav aria-label="Основно меню"><a href="/shop.html">Магазин</a><a href="/gotovi-reshenia.html" aria-current="page">Готови решения</a><a href="/#contact">Контакти</a></nav></div></header>
-<main class="wrap kit-page"><a class="back" href="/gotovi-reshenia.html">← Всички готови решения</a><h1>Deye 10 kW</h1>
-<article id="deye-10">
-<figure class="kit-photo"><img src="/assets/products/ready-deye-10-white.jpg" alt="Комплект Deye 10 kW с панел, инвертор и батерия" loading="lazy" decoding="async"></figure><p class="spec">9,50 kWp панели · 10,24 kWh номинален капацитет</p>
-<p class="kit-intro">За обект с трифазно захранване и по-голямо потребление, например дом с повече уреди, които работят през деня.</p>
-<p class="kit-yield"><strong>Около 12 460 kWh/година</strong><br>Ориентировъчно за София <small>Средно за януари ~680 kWh · за юли ~1 420 kWh · <a href="https://re.jrc.ec.europa.eu/api/v5_3/PVcalc?lat=42.6977&amp;lon=23.3219&amp;peakpower=9.5&amp;loss=14&amp;angle=35&amp;aspect=0&amp;mountingplace=free&amp;raddatabase=PVGIS-SARAH3&amp;outputformat=json">Изчисление PVGIS</a></small></p>
-<details class="kit-details" open><summary>Какво получавате</summary><p>Инверторът Deye е с номинална AC мощност 10 kW. Двадесетте панела Jinko дават 9,50 kWp инсталирана DC мощност. Двата нисковолтови LFP модула SE-G5.1 Pro-B осигуряват общо 10,24 kWh номинален капацитет. При резервно захранване проверяваме товара по фази и допустимия разряд на батериите.</p></details>
-<ul>
+<header><div class="wrap"><a href="/" aria-label="PDG Systems начало"><img src="/assets/pdg-systems-logo.svg?v=roof-plug-ltd" alt="PDG Systems"></a><nav aria-label="Основно меню"><a href="/shop.html">Магазин</a><a href="/gotovi-reshenia.html" aria-current="page">Готови решения</a><a href="/cart.html">Кошница</a></nav></div></header>
+<main class="wrap kit-page"><a class="back" href="/gotovi-reshenia.html">← Всички готови решения</a>
+<article class="kit-pilot" id="deye-10"><div class="kit-showcase">
+<figure class="kit-photo"><span class="kit-badge">Готово решение</span><img src="/assets/products/ready-deye-10-white.jpg" alt="Комплект Deye 10 kW с панел, инвертор и батерия" decoding="async" fetchpriority="high"></figure>
+<div><h1 class="kit-list-title">Соларен комплект Deye</h1><p class="kit-intro">Трифазна хибридна система</p>
+<dl class="kit-spec-chips" aria-label="Основни характеристики"><div><dt>Инвертор</dt><dd>10 kW</dd></div><div><dt>Панели</dt><dd>9,50 kWp</dd></div><div><dt>Батерия</dt><dd>10,24 kWh</dd></div></dl>
+<div class="kit-price"><p class="total" data-kit-total aria-live="polite">Проверяваме клиентската цена…</p>
+<aside class="kit-credit" aria-labelledby="kit-credit-title">
+<img src="/assets/unicredit-financing.svg" alt="" width="94" height="28">
+<div><strong id="kit-credit-title">На изплащане с UniCredit</strong><small>Допустимостта на този комплект се потвърждава отделно.</small><a href="/pokupka-na-izplashtane.html">Виж условията</a></div>
+</aside></div>
+<div class="kit-buy"><div class="kit-actions" data-kit-url="/gotov-komplekt-deye-10.html?share=2" data-kit-finance="information"><a class="action" href="#oferta-za-pokriv" aria-label="Оферта за моя покрив за комплект Deye 10 kW">Оферта за моя покрив</a></div><p data-kit-status role="status"></p></div>
+<div class="kit-secondary-actions" data-kit-share-target></div>
+</div></div>
+<div class="kit-included"><h2>Какво влиза в комплекта</h2><p><strong>Включени:</strong> 20 панела Jinko, един инвертор Deye и 2 батерии.</p><p><strong>Отделно:</strong> конструкция, защити, окабеляване и монтаж според обекта.</p><details class="kit-details"><summary>Виж точните модели и количества</summary><ul>
 <li data-product-id="831" data-quantity="1"><a href="/product.html?id=831">Deye SUN-10K-SG05LP3-EU-SM2</a><span>1 бр.</span></li>
 <li data-product-id="796" data-quantity="2"><a href="/product.html?id=796">Deye SE-G5.1 Pro-B</a><span>2 бр.</span></li>
 <li data-product-id="748" data-quantity="20"><a href="/product.html?id=748">Jinko Tiger Neo 475 W</a><span>20 бр.</span></li>
-</ul><p class="total" data-kit-total aria-live="polite">Проверяваме клиентската цена…</p><div class="kit-actions" data-kit-url="/gotov-komplekt-deye-10.html?share=2"><a class="action" href="/#contact" aria-label="Запитване за Deye 10 kW">Изпрати запитване</a></div><p data-kit-status role="status"></p></article>
+</ul></details></div>
+<a class="kit-gallery" href="/zavarsheni-obekti.html"><img src="/assets/projects/residential-tile-roof-640.webp" alt="" width="86" height="53" loading="lazy"><span><strong>Виж реален покрив с панели</strong><small>Галерия „Завършени обекти“</small></span><span aria-hidden="true">→</span></a>
+<p class="kit-yield"><strong>Около 12 460 kWh/година</strong><br>Ориентировъчно за София <small>Средно за януари ~680 kWh · за юли ~1 420 kWh · <a href="https://re.jrc.ec.europa.eu/api/v5_3/PVcalc?lat=42.6977&amp;lon=23.3219&amp;peakpower=9.5&amp;loss=14&amp;angle=35&amp;aspect=0&amp;mountingplace=free&amp;raddatabase=PVGIS-SARAH3&amp;outputformat=json">Изчисление PVGIS</a></small></p></article>
+<div class="kit-roof-form" id="oferta-za-pokriv" tabindex="-1"><h2>Оферта за моя покрив</h2><p>Запитването е за комплект Deye 10 kW. Посочете населено място и какво искате да включим.</p><form id="contactForm" method="post" action="/api/contact-enquiries.php"><label for="name">Име / фирма</label><input id="name" name="name" required maxlength="160" autocomplete="name"><label for="email">Имейл</label><input id="email" name="email" type="email" required maxlength="190" autocomplete="email"><label for="message">Съобщение</label><textarea id="message" name="message" required maxlength="3000" placeholder="Какво ви е необходимо? Посочете населено място, вид обект и телефон за връзка по желание.">Запитване за комплект Deye 10 kW за моя покрив.
+Населено място: 
+Вид покрив и приблизителна площ: 
+Монтаж и/или финансиране: 
+Допълнителни подробности: </textarea><div hidden><label for="website">Уебсайт</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div><p class="privacy-notice">Как използваме данните Ви е описано в <a href="/poveritelnost.html">Политиката за поверителност</a>.</p><button type="submit" class="action">Изпрати запитване</button><p id="contactStatus" role="status" hidden></p></form><noscript><p>Включете JavaScript или използвайте <a href="/#contact">контактите</a>.</p></noscript></div>
 <div class="spec-section"><h2>Технически спецификации по артикули</h2><details class="product-spec" data-spec-id="831"><summary>Deye SUN-10K-SG05LP3-EU-SM2 <span>1 бр.</span></summary>
  <p class="spec-links"><a href="/product.html?id=831">Страница на артикула</a><a href="https://hqcdn.hqsmartcloud.com/deyeinverter/2026/09/14/BDatasheetSUN-3-12K-SG05LP3-EU-SM220260911en.pdf">Документация на производителя</a></p>
  <p data-spec-status aria-live="polite">Зареждаме спецификацията…</p><dl data-spec-fields></dl></details>
@@ -136,6 +224,7 @@ article .kit-photo{margin:0 0 16px;background:#fff;border-radius:10px;border:1px
 </script>
 <script src="/ready-kit-specs.js?v=1" defer></script>
 <script src="/product-share.js?v=1" defer></script>
-<script src="/ready-kit-actions.js?v=financing" defer></script>
+<script src="/ready-kit-actions.js?v=deye-mobile-1" defer></script>
+<script src="/contact-enquiries.js?v=20261201-ops" defer></script>
 </body>
 </html>
