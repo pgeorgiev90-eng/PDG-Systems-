@@ -19,6 +19,9 @@ on:
       - 'product.html'
       - 'tests/order_payment_choices.py'
       - 'tests/payment_choice_ui_test.cjs'
+      - 'tests/cart_ui_test.cjs'
+      - 'tests/authenticated_cart_security.py'
+      - '.github/workflows/publish-cart-state.yml'
       - 'api/shop-common.php'
       - 'admin-orders.js'
       - 'admin-orders.html'
@@ -44,6 +47,9 @@ on:
       - 'product.html'
       - 'tests/order_payment_choices.py'
       - 'tests/payment_choice_ui_test.cjs'
+      - 'tests/cart_ui_test.cjs'
+      - 'tests/authenticated_cart_security.py'
+      - '.github/workflows/publish-cart-state.yml'
       - 'api/shop-common.php'
       - 'admin-orders.js'
       - 'admin-orders.html'
@@ -84,6 +90,10 @@ jobs:
           node --test tests/payment_choice_ui_test.cjs
           node --check admin-orders.js
           node --test tests/admin_orders_payment_ui_test.cjs
+      - name: Test cart browser states and controls
+        run: |
+          npm install --prefix /tmp/pdg-cart-ui --no-audit --no-fund jsdom@26
+          PDG_JSDOM=/tmp/pdg-cart-ui/node_modules/jsdom node tests/cart_ui_test.cjs
       - name: Test authenticated cart and SmartUCF disabled by default
         run: |
           php tests/bootstrap-account-ci.php

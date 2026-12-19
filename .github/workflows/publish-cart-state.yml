@@ -1,4 +1,4 @@
-name: Test and publish cart session states
+name: Test cart session states
 on:
   push:
     branches: [main]
@@ -10,13 +10,12 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: pdg-production-deploy
+  group: pdg-cart-state-tests
   cancel-in-progress: false
 jobs:
-  publish:
+  test:
     if: ${{ !contains(github.event.head_commit.message, '[growth]') }}
     runs-on: ubuntu-latest
-    environment: production
     services:
       mysql:
         image: mysql:8.0
@@ -50,50 +49,4 @@ jobs:
         run: |
           npm install --prefix /tmp/pdg-cart-ui --no-audit --no-fund jsdom@26
           PDG_JSDOM=/tmp/pdg-cart-ui/node_modules/jsdom node tests/cart_ui_test.cjs
-      - name: Reject an outdated production release
-        run: test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
-      - name: Back up, stage and publish cart interface
-        env:
-          FTP_HOST: ${{ secrets.FTP_HOST }}
-          FTP_USER: ${{ secrets.FTP_USER }}
-          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
-        shell: python
-        run: |
-          import ftplib,ssl,os,io
-          from pathlib import Path
-          files=['store.js','cart.html','catalog.html','product.html','shop.html']
-          with ftplib.FTP_TLS(context=ssl.create_default_context(),timeout=60) as ftp:
-              ftp.connect(os.environ['FTP_HOST'],21)
-              ftp.login(os.environ['FTP_USER'],os.environ['FTP_PASSWORD'])
-              ftp.prot_p()
-              ftp.cwd('/')
-              for name in files:
-                  original=io.BytesIO();ftp.retrbinary('RETR '+name,original.write)
-                  backup=Path('/tmp/cart-rollback')/name;backup.parent.mkdir(parents=True,exist_ok=True);backup.write_bytes(original.getvalue())
-                  body=Path(name).read_bytes();ftp.storbinary('STOR '+name+'.pdg-upload',io.BytesIO(body))
-                  check=io.BytesIO();ftp.retrbinary('RETR '+name+'.pdg-upload',check.write);assert check.getvalue()==body,name
-              for name in files:
-                  ftp.rename(name+'.pdg-upload',name)
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: cart-interface-rollback
-          path: /tmp/cart-rollback/
-          retention-days: 14
-      - name: Verify published files and guest login requirement
-        shell: python
-        run: |
-          import urllib.request,urllib.error,os,json
-          from pathlib import Path
-          root='https://pdgsystems.bg/'
-          for name in ['store.js','cart.html','catalog.html','shop.html']:
-              with urllib.request.urlopen(root+name+'?cart_release='+os.environ['GITHUB_SHA'],timeout=60) as r:assert r.read()==Path(name).read_bytes(),name
-          with urllib.request.urlopen(root+'api/products.php',timeout=60) as r:products=json.load(r)['products']
-          product_id=int(products[0]['id'])
-          with urllib.request.urlopen(root+'product.html?id='+str(product_id)+'&cart_release='+os.environ['GITHUB_SHA'],timeout=60) as r:
-              assert b'store.js?v=20261108-cart-1' in r.read()
-          try:urllib.request.urlopen(root+'api/cart.php?cart_release='+os.environ['GITHUB_SHA'],timeout=60);raise AssertionError('Anonymous cart access')
-          except urllib.error.HTTPError as error:
-              assert error.code==401
-              assert json.load(error)['error']=='authentication_required'
-          print('PASS: cart interface published, guest authentication requirement preserved')
+      # The shop release workflow publishes the cart and payment APIs together.

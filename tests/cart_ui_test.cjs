@@ -1,5 +1,5 @@
 'use strict';const {JSDOM}=require(process.env.PDG_JSDOM||'jsdom'),fs=require('fs'),assert=require('node:assert/strict');const tick=()=>new Promise(setImmediate);
-function setup(handler,html=fs.readFileSync('cart.html','utf8')){const dom=new JSDOM(html,{url:'https://pdgsystems.bg/cart.html',runScripts:'outside-only'}),w=dom.window;w.fetch=handler;w.AbortController=AbortController;w.eval(fs.readFileSync('store.js','utf8'));return dom;}
+function setup(handler,html=fs.readFileSync('cart.html','utf8')){const dom=new JSDOM(html,{url:'https://pdgsystems.bg/cart.html',runScripts:'outside-only'}),w=dom.window;w.fetch=handler;w.AbortController=AbortController;w.eval(fs.readFileSync('payment-choice.js','utf8'));w.eval(fs.readFileSync('store.js','utf8'));return dom;}
 const response=(body,status=200)=>({ok:status<400,status,json:async()=>body});
 const quote=(quantity=0)=>({items:quantity?[{id:1,name:'Test product',code:'T-1',quantity,available:true,unit_cents:1000,line_cents:quantity*1000}]:[],subtotal_cents:quantity*1000,vat_cents:quantity*200,total_cents:quantity*1200,can_checkout:quantity>0,csrf:'csrf',revision:'rev',checkout_key:'key'});
 (async()=>{
