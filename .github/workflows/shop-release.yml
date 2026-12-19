@@ -30,7 +30,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: pdg-production-deploy
+  group: pdg-shop-release
   cancel-in-progress: false
 jobs:
   test:
@@ -52,7 +52,7 @@ jobs:
       - name: PHP syntax and JavaScript checks
         run: |
           php -v
-          for file in api/product-details.php api/shop-common.php api/cart.php api/checkout.php api/order-installation.php api/order-warranty.php api/admin-orders.php api/smartucf.php api/admin-financing.php api/admin-financing-invoice.php api/financing-quote.php; do php -l "$file"; done
+          for file in api/product-details.php api/shop-common.php api/cart.php api/checkout.php api/quick-order.php api/order-installation.php api/order-warranty.php api/admin-orders.php api/smartucf.php api/admin-financing.php api/admin-financing-invoice.php api/financing-quote.php; do php -l "$file"; done
           node --check product.js
           node --check store.js
           node --check admin-orders.js
@@ -94,6 +94,27 @@ jobs:
           assert code == 200 and all(p['status'] == 'disabled' for p in finance['products']), finance
           PYTHON
           python tests/admin_order_payment_test.py
+          python - <<'PYTHON'
+          exec(open('tests/my_projects_security.py').read().split('a,ac=login')[0])
+          from pathlib import Path
+          import subprocess
+          guest=client()
+          code,session=req(guest,'api/quick-order.php')
+          assert code==200,session
+          product=int(subprocess.check_output(['php','-r',r'$s=require dirname(getcwd())."/pdg-shop-db.php";$d=new PDO("mysql:host=".$s["host"].";dbname=".$s["database"],$s["username"],$s["password"]);echo $d->query("SELECT id FROM products WHERE code=\"CART-CI-TEST\"")->fetchColumn();']))
+          payload=dict(request_key=session['request_key'],product_id=product,quantity=1,unit_cents=1000,name='CI Quick Test',phone='+359888123456',notes='Fixture',acknowledge=True)
+          code,receipt=req(guest,'api/quick-order.php',payload,session['csrf'])
+          assert code==201 and receipt['total_cents']==1200,receipt
+          mail=Path('/tmp/pdg-captured-mail.txt')
+          text=mail.read_text(encoding='utf-8')
+          assert 'Начин на плащане: Директно плащане' in text and 'Плащането не е потвърдено' in text and receipt['order_number'] in text
+          mail.unlink()
+          assert req(guest,'api/quick-order.php',payload,session['csrf'])==(200,receipt)
+          assert not mail.exists()
+          admin,_=login('admin@example.test','Admin-test-123456')
+          code,orders=req(admin,'api/admin-orders.php?payment=direct')
+          assert code==200 and any(o['order_number']==receipt['order_number'] and o['payment_method']=='direct' for o in orders['orders']),orders
+          PYTHON
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8199/api/financing-quote.php)" = 404
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8199/api/admin-financing.php)" = 401
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8199/api/admin-financing-invoice.php)" = 401
@@ -102,6 +123,9 @@ jobs:
     needs: test
     runs-on: ubuntu-latest
     environment: production
+    concurrency:
+      group: pdg-production-deploy
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v4
       - name: Reject an outdated production release
@@ -115,7 +139,7 @@ jobs:
         run: |
           import ftplib, ssl, os, io
           from pathlib import Path
-          files = ['ready-kit-actions.js','gotovi-reshenia.html','gotov-komplekt-deye-5.html','gotov-komplekt-deye-10.html','gotov-komplekt-solax-5.html','gotov-komplekt-solax-10.html','api/smartucf.php','api/admin-financing.php','api/admin-financing-invoice.php','api/financing-quote.php','product.html','product.js','api/product-details.php','admin-products-draft.html','database/orders-schema.sql','api/shop-common.php','api/cart.php','api/checkout.php','api/order-installation.php','api/order-warranty.php','api/admin-orders.php','store.css','store.js','admin-orders.js','cart.html','admin-orders.html','admin-dashboard.html','catalog.html','assets/pdg-shop-categories.webp','shop-search.js','shop.html']
+          files = ['ready-kit-actions.js','gotovi-reshenia.html','gotov-komplekt-deye-5.html','gotov-komplekt-deye-10.html','gotov-komplekt-solax-5.html','gotov-komplekt-solax-10.html','api/smartucf.php','api/admin-financing.php','api/admin-financing-invoice.php','api/financing-quote.php','product.html','product.js','api/product-details.php','admin-products-draft.html','database/orders-schema.sql','api/shop-common.php','api/cart.php','api/checkout.php','api/quick-order.php','api/order-installation.php','api/order-warranty.php','api/admin-orders.php','store.css','store.js','admin-orders.js','cart.html','admin-orders.html','admin-dashboard.html','catalog.html','assets/pdg-shop-categories.webp','shop-search.js','shop.html']
           ftp=ftplib.FTP_TLS(context=ssl.create_default_context(),timeout=30)
           ftp.connect(os.environ['FTP_HOST'],21)
           ftp.login(os.environ['FTP_USER'],os.environ['FTP_PASSWORD'])
@@ -150,5 +174,7 @@ jobs:
                   assert error.code in ((401, 404) if path.endswith('financing-quote.php') else (401,)), (path, error.code)
               else:
                   raise AssertionError('Unexpected public access: ' + path)
+          with urllib.request.urlopen(base + 'api/quick-order.php' + marker, timeout=30) as response:
+              assert len(json.load(response)['request_key']) == 64
           with urllib.request.urlopen(base + 'api/products.php', timeout=30) as response:
               assert json.load(response)['products']
