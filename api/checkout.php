@@ -4,9 +4,7 @@ require __DIR__.'/shop-common.php';
 require __DIR__.'/smartucf.php';
 try {
     $db=shop_db();
-    $account=pdg_pricing_account($db,true);
-    if($account===null)shop_answer(401,['error'=>'authentication_required']);
-    shop_customer_cart();
+    $account=shop_cart_account($db);
     pdg_commerce_schema($db);
     $input=shop_input();
     $key=$input['checkout_key']??'';
@@ -23,6 +21,7 @@ try {
     if (!filter_var($customer['email'],FILTER_VALIDATE_EMAIL)||!preg_match('/^[+0-9() .-]{6,40}$/D',$customer['phone'])||($input['acknowledge']??false)!==true) shop_answer(422,['error'=>'invalid_customer']);
     $delivery=$input['delivery_method']??'quote';
     if(!in_array($delivery,['quote','courier','pickup','heavy'],true))shop_answer(422,['error'=>'invalid_delivery']);
+    if($account['id']===null)$customer['notes']=mb_strcut('Поръчка като гост. Получаване: '.$delivery.'. '.$customer['notes'],0,2000,'UTF-8');
     $payment=shop_payment_method($input);
     $bank = null;
     $term = null;
@@ -82,7 +81,7 @@ try {
         }
         $q=$db->prepare('INSERT INTO pdg_order_items (order_id,product_id,code,name,quantity,unit_cents,line_cents) VALUES (?,?,?,?,?,?,?)');
         foreach ($quote['items'] as $item) $q->execute([$id,$item['id'],$item['code'],$item['name'],$item['quantity'],$item['unit_cents'],$item['line_cents']]);
-        $owner=$db->prepare('INSERT INTO pdg_order_owners(order_id,user_id,delivery_method) VALUES(?,?,?)');$owner->execute([$id,$account['id'],$delivery]);
+        if($account['id']!==null){$owner=$db->prepare('INSERT INTO pdg_order_owners(order_id,user_id,delivery_method) VALUES(?,?,?)');$owner->execute([$id,$account['id'],$delivery]);}
         foreach($quote['items'] as $item){
             $op=pdg_operations($db,$item['id']);
             $cost=$db->prepare('INSERT INTO pdg_order_costs(order_id,product_id,cost_cents) VALUES(?,?,?)');$cost->execute([$id,$item['id'],$op['cost_cents']]);

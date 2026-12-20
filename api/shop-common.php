@@ -54,6 +54,18 @@ function shop_customer_cart(): void {
     $_SESSION['csrf']??=bin2hex(random_bytes(32));
     $_SESSION['checkout_key']??=bin2hex(random_bytes(32));
 }
+// Explicit guest mode uses its own HttpOnly PDGCART session and public prices;
+// the default account endpoints remain authenticated and isolated.
+function shop_cart_account(PDO $db): array {
+    if (($_GET['guest']??'')==='1') {
+        shop_session();
+        return ['id'=>null,'discount_bp'=>0];
+    }
+    $account=pdg_pricing_account($db,true);
+    if($account===null)shop_answer(401,['error'=>'authentication_required']);
+    shop_customer_cart();
+    return $account;
+}
 function shop_quote(PDO $db, array $account, ?array $selection = null): array {
     pdg_commerce_schema($db);
     $items=[]; $subtotal=0; $unavailable=false;

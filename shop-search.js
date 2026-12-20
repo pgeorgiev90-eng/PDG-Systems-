@@ -48,7 +48,7 @@
         const code = document.createElement('p'); code.textContent = p.brand + ' · Код: ' + p.code;
         const category = document.createElement('p'); category.textContent = p.category;
         const price = document.createElement('p'); price.style.cssText = 'margin-top:14px;font-weight:750';
-        price.textContent = data.prices_visible !== true ? 'Цена след регистрация' : Number(p.price) > 0 ? Number(p.price).toLocaleString('bg-BG', {style:'currency',currency:'EUR'}) + ' без ДДС' : 'Цена по запитване';
+        price.textContent = data.prices_visible !== true ? 'Цена след регистрация' : Number(p.price) > 0 ? (Number(p.price)*1.2).toLocaleString('bg-BG', {style:'currency',currency:'EUR'}) + ' с ДДС' : 'Цена по запитване';
         const action = document.createElement('a'); action.className = 'status';
         action.href = data.prices_visible === true ? link.href : 'auth.html?next=' + encodeURIComponent('product.html?id=' + p.id);
         action.textContent = data.prices_visible === true ? 'Виж продукта →' : 'Вход / Регистрация';
@@ -110,7 +110,7 @@
         title.textContent = product.name;
         const price = document.createElement('span');
         price.textContent = catalog.prices_visible && Number(product.price) > 0
-          ? format.format(Number(product.price)) + ' без ДДС'
+          ? format.format(Number(product.price)*1.2) + ' с ДДС'
           : catalog.prices_visible ? 'Цена по запитване' : 'Цена след регистрация';
         card.append(photo, title, price);
         return card;

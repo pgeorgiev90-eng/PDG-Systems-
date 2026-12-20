@@ -3,7 +3,7 @@
 const F=window.PDGFilters,S=window.PDGCatalogSections,$=id=>document.getElementById(id);
 const out=$('products'),search=$('search'),brand=$('brand'),category=$('category'),count=$('count'),more=$('more'),main=document.querySelector('main');
 const node=(tag,text)=>{const e=document.createElement(tag);if(text)e.textContent=text;return e;};
-const keys=new Set(['availability',...F.defs.map(d=>d.key)]),orders=new Set(['recommended','price_asc','price_desc','name','newest','power_asc','power_desc','energy_asc','energy_desc']);
+const keys=new Set(F.defs.map(d=>d.key)),orders=new Set(['recommended','price_asc','price_desc','name','newest','power_asc','power_desc','energy_asc','energy_desc']);
 let list=[],scope=[],limit=24,pricesVisible=true,section='',timer,activeDefs=[],filterSettings={};
 function readState(){const p=new URLSearchParams(location.search);section=p.get('section')||'';const facets={};for(const key of keys){const values=p.getAll('f.'+key).slice(0,20).map(v=>v.slice(0,160));if(values.length)facets[key]=values;}
  const amount=key=>{const v=p.get(key);return v!==null&&v!==''&&Number.isFinite(Number(v))&&Number(v)>=0?String(Number(v)):'';};
@@ -21,7 +21,7 @@ const chips=node('div');chips.className='filter-chips';chips.setAttribute('aria-
 const technical=node('div');technical.id='technical-filters';const error=node('p');error.className='filter-note';error.hidden=true;
 function selectWrap(input,label){const wrap=node('label',label);wrap.htmlFor=input.id;wrap.append(input);aside.append(wrap);}
 selectWrap(category,'Категория');selectWrap(brand,'Производител');
-const range=node('fieldset'),legend=node('legend','Цена без ДДС (€)');range.append(legend);const rangeRow=node('div');rangeRow.className='filter-price-range';
+const range=node('fieldset'),legend=node('legend','Цена с ДДС (€)');range.append(legend);const rangeRow=node('div');rangeRow.className='filter-price-range';
 const min=node('input'),max=node('input');for(const [input,label,id]of [[min,'От','filter-min'],[max,'До','filter-max']]){input.type='number';input.min='0';input.step='0.01';input.id=id;input.placeholder=label;input.setAttribute('aria-label','Цена '+label.toLocaleLowerCase('bg'));rangeRow.append(input);}range.append(rangeRow);aside.append(range,error,technical);
 layout.append(aside,content);controls.before(layout);content.append(toolbar,chips,count,out,more);controls.remove();
 const dialog=node('dialog');dialog.className='catalog-filter-dialog';dialog.setAttribute('aria-label','Филтри за продуктите');const close=node('button','Затвори');close.type='button';close.className='filter-close';close.onclick=()=>dialog.close();const mobileBody=node('div'),apply=node('button','Покажи продуктите');apply.type='button';apply.className='filter-apply';apply.onclick=()=>dialog.close();dialog.append(close,mobileBody,apply);document.body.append(dialog);
@@ -34,7 +34,7 @@ function baseOptions(){scope=list.filter(p=>S.matches(p,section));if(state.categ
  category.replaceChildren(new Option('Всички категории',''));for(const c of [...new Set(scope.flatMap(p=>{const c=F.categoryOf(p);return [c,...(c.startsWith('Инвертори / ')?['Инвертори']:[]),...(['Високоволтови батерии','Нисковолтови батерии'].includes(c)?['Батерии']:[])];}))].sort(F.collator.compare))category.add(new Option(c,c));
  brand.replaceChildren(new Option('Всички производители',''));for(const b of [...new Set(inCategory.map(p=>p.brand))].sort(F.collator.compare))brand.add(new Option(b,b));
  if(state.category&&![...category.options].some(o=>o.value===state.category))state.category='';if(state.brand&&![...brand.options].some(o=>o.value===state.brand))state.brand='';
- activeDefs=[{key:'availability',label:'Наличност'},...F.defs].filter(d=>inCategory.some(p=>p.attrs[d.key]));
+ activeDefs=F.defs.filter(d=>inCategory.some(p=>p.attrs[d.key]));
  if(Object.hasOwn(filterSettings,state.category)&&Array.isArray(filterSettings[state.category])){
   const applicable=new Map(activeDefs.map(d=>[d.key,d]));activeDefs=filterSettings[state.category].map(key=>applicable.get(key)).filter(Boolean);
  }

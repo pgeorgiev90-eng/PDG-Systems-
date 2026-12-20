@@ -2,7 +2,7 @@
   'use strict';
   const money = cents => (Number(cents) / 100).toLocaleString('bg-BG', {style:'currency', currency:'EUR'});
   const errors = {authentication_required:'Влезте в профила си, за да използвате количката.',shop_unavailable:'Магазинът временно не е достъпен.', product_unavailable:'Този продукт е само по запитване или вече не се предлага.', invalid_quantity:'Въведете количество от 1 до 999.', cart_limit:'Достигнат е лимитът на количката (50 продукта, до 999 броя).', invalid_request:'Сесията е обновена. Презаредете страницата.', cart_changed:'Количката или цените са променени. Прегледайте обновените суми и изпратете отново.', invalid_customer:'Проверете данните за контакт и адреса.', try_later:'Достигнат е лимитът за поръчки. Опитайте по-късно.', checkout_unavailable:'Поръчката не може да бъде потвърдена. Опитайте отново със същата количка.', empty_cart:'Количката е празна.', invalid_payment_method:'Изберете начин на плащане.', choose_financing_term:'Изберете актуален срок за изплащане.', financing_unavailable:'Финансирането временно не е достъпно. Опитайте отново или изберете друг метод.'};
-  let cart = null, queue = Promise.resolve(),cartState='loading',refreshPromise=null;
+  let cart = null, queue = Promise.resolve(),cartState='loading',refreshPromise=null,guestMode=false;
   const node = (tag, text, cls) => {const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
   const notice = node('div', '', 'store-toast');
   notice.setAttribute('role','status'); notice.setAttribute('aria-live','polite'); document.body.append(notice);
@@ -12,12 +12,12 @@
     const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),timeoutMs);
     const options={credentials:'same-origin',cache:'no-store',signal:controller.signal};
     if(data!==undefined){options.method='POST';options.headers={'Content-Type':'application/json','X-CSRF-Token':cart?.csrf||''};options.body=JSON.stringify(data);}
-    try{const response=await fetch(url,options);const result=await response.json().catch(()=>({}));
+    try{const endpoint=guestMode&&/^api\/(cart|checkout|financing-quote)\.php$/.test(url)?url+'?guest=1':url;const response=await fetch(endpoint,options);const result=await response.json().catch(()=>({}));
     if(!response.ok){const e=new Error(response.status===401?'authentication_required':result.error||'shop_unavailable');if(response.status===401)failed(e);throw e;}
     return result;}finally{clearTimeout(timeout);}
   }
   function updateBadge() {document.querySelectorAll('[data-cart-count]').forEach(e=>{e.textContent=cart?String(cart.items.reduce((sum,p)=>sum+p.quantity,0)):cartState==='login'?'Вход':cartState==='error'?'!':'…';e.setAttribute('aria-label',cart?'Продукти в количката: '+e.textContent:cartState==='login'?'За количката е необходим вход':cartState==='error'?'Количката временно не е достъпна':'Зареждане на количката');});}
-  async function refresh(){if(refreshPromise)return refreshPromise;refreshPromise=(async()=>{try{const data=await request('api/cart.php');if(!Array.isArray(data.items))throw Error('shop_unavailable');cart=data;cartState='ready';updateBadge();return cart;}catch(e){failed(e);throw e;}finally{refreshPromise=null;}})();return refreshPromise;}
+  async function refresh(){if(refreshPromise)return refreshPromise;refreshPromise=(async()=>{try{let data;try{data=await request('api/cart.php');}catch(e){if(e.message!=='authentication_required'||guestMode)throw e;guestMode=true;data=await request('api/cart.php');}if(!Array.isArray(data.items))throw Error('shop_unavailable');cart=data;cartState='ready';updateBadge();return cart;}catch(e){failed(e);throw e;}finally{refreshPromise=null;}})();return refreshPromise;}
   function mutate(data) {
     const operation=queue.then(async()=>{if(!cart)await refresh();cart=await request('api/cart.php',data);cartState='ready';updateBadge();return cart;});
     queue=operation.catch(()=>{});return operation;
@@ -53,9 +53,10 @@
     preferCredit=false;
     if(!cart.items.length){root.append(node('p','Количката е празна. Разгледайте каталога и добавете продукти.'));form.hidden=true;return;}
     form.hidden=false;
+    if(guestMode){const info=node('p','Поръчвате като гост, без регистрация.','muted');root.append(info);}
     for(const p of cart.items){
       const row=node('article',undefined,'cart-row'),info=node('div',undefined,'cart-product');
-      info.append(node('h2',p.name),node('p','Код: '+p.code,'muted'),node('p',p.available?money(p.unit_cents)+' / бр. без ДДС':'Продуктът не е достъпен. Премахнете го от количката.','muted'));
+      info.append(node('h2',p.name),node('p','Код: '+p.code,'muted'),node('p',p.available?money(Math.round(p.unit_cents*1.2))+' / бр. с ДДС':'Продуктът не е достъпен. Премахнете го от количката.','muted'));
       const controls=node('div',undefined,'quantity-controls'),label=node('label','Количество '),input=node('input');
       input.type='number';input.min='1';input.max='999';input.step='1';input.value=p.quantity;input.setAttribute('aria-label','Количество за '+p.name);label.append(input);
       const save=node('button','Обнови'),remove=node('button','Премахни','secondary');save.type=remove.type='button';

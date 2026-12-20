@@ -14,3 +14,15 @@ code,cart=req(u,'api/cart.php',{'action':'remove','id':pid,'quantity':1},cart['c
 check(req(u,'api/cart.php',{'action':'add','id':pid,'quantity':1000},cart['csrf'])[0]==422,'quantity bounds')
 print('PASS: authenticated customer cart, CSRF, server totals/VAT, quantity changes, removal and cross-account isolation')
 
+
+g1,g2=client(),client()
+code,guest=req(g1,'api/cart.php?guest=1')
+check(code==200 and guest['items']==[],'guest cart has independent session')
+check(req(g1,'api/cart.php?guest=1',{'action':'add','id':pid,'quantity':2})[0]==403,'guest cart CSRF required')
+code,guest=req(g1,'api/cart.php?guest=1',{'action':'add','id':pid,'quantity':2},guest['csrf'])
+check(code==200 and guest['total_cents']==2400,'guest cart calculates public price and tax')
+check(req(g2,'api/cart.php?guest=1')[1]['items']==[],'guest carts isolated')
+check(req(u,'api/cart.php')[1]['items']==[],'guest cart cannot access customer cart')
+check(req(g1,'api/cart.php')[0]==401,'guest cannot use account endpoint')
+check(req(g1,'api/cart.php?guest=1',{'action':'remove','id':pid,'quantity':1},guest['csrf'])[1]['items']==[],'guest can remove items')
+print('PASS: independent guest session, protected default endpoint, CSRF, public totals and isolation')

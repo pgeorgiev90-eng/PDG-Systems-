@@ -4,9 +4,7 @@ require __DIR__.'/shop-common.php';
 require __DIR__.'/smartucf.php';
 try {
     $db=shop_db();
-    $account=pdg_pricing_account($db,true);
-    if($account===null)shop_answer(401,['error'=>'authentication_required']);
-    shop_customer_cart();
+    $account=shop_cart_account($db);
     pdg_commerce_schema($db);
     $db->exec(file_get_contents(dirname(__DIR__).'/database/orders-schema.sql'));
     if ($_SERVER['REQUEST_METHOD']==='GET') shop_answer(200,shop_quote($db,$account) + ['financingPreview'=>smartucf_systems_preview_enabled(), 'financingApplications'=>smartucf_systems_applications_enabled(), 'financingSandbox'=>smartucf_systems_sandbox_enabled()]);

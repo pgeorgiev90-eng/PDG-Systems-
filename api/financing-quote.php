@@ -21,10 +21,14 @@ try {
         if($limit['count']>=12)shop_answer(429,['error'=>'try_later']);
         $limit['count']++;$_SESSION['quick_quote_limit']=$limit;
     }else{
-        $account = pdg_pricing_account($db, true);
-        if ($account === null) shop_answer(401, ['error'=>'authentication_required']);
-        shop_customer_cart();
+        $account = shop_cart_account($db);
         $input = shop_input();
+        if($account['id']===null){
+            $now=time();$limit=$_SESSION['guest_quote_limit']??['start'=>$now,'count'=>0];
+            if($now-$limit['start']>=60)$limit=['start'=>$now,'count'=>0];
+            if($limit['count']>=12)shop_answer(429,['error'=>'try_later']);
+            $limit['count']++;$_SESSION['guest_quote_limit']=$limit;
+        }
     }
     $single = array_key_exists('productId', $input);
     $lines = null;

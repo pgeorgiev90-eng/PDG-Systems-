@@ -47,3 +47,18 @@ for method,label in [('cash_on_delivery','Плащане при доставка
     assert req(guest,'api/quick-order.php',payload,session['csrf'])==(200,receipt)
     assert not mail.exists()
 print('PASS: all direct payment choices, cart and guest, persisted admin filters, emails, retries, invalid methods and no unintended financing')
+
+g=client()
+code,cart=req(g,'api/cart.php?guest=1')
+assert code==200
+code,cart=req(g,'api/cart.php?guest=1',{'action':'add','id':product,'quantity':2},cart['csrf'])
+assert code==200 and cart['total_cents']==2400
+payload=dict(name='Guest cart CI',email='guest@example.test',phone='+359888123456',city='Sofia',address='Test',acknowledge=True,checkout_key=cart['checkout_key'],revision=cart['revision'],payment_method='bank_transfer')
+assert req(g,'api/checkout.php',payload,cart['csrf'])[0]==401
+assert req(g,'api/checkout.php?guest=1',payload)[0]==403
+code,receipt=req(g,'api/checkout.php?guest=1',payload,cart['csrf'])
+assert code==200 and receipt['total_cents']==2400
+verify(receipt,'bank_transfer','Банков превод')
+assert req(g,'api/checkout.php?guest=1',payload,cart['csrf'])==(200,receipt)
+assert not mail.exists()
+print('PASS: guest cart checkout uses public totals, CSRF, isolated access and idempotent order')

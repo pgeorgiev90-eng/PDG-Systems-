@@ -59,7 +59,7 @@ function matches(p,state,skip){
  const q=norm(state.q);if(q&&!q.split(' ').every(w=>norm([p.name,p.code,p.brand,p.category,p.description].join(' ')).includes(w)))return false;
  if(skip!=='brand'&&state.brand&&p.brand!==state.brand)return false;
  if(!categoryMatches(p,state.category))return false;
- const price=Number(p.price);if(skip!=='price'&&((state.min!==''&&state.min!=null&&(!(price>0)||price<Number(state.min)))||(state.max!==''&&state.max!=null&&(!(price>0)||price>Number(state.max)))))return false;
+ const price=Math.round(Number(p.price)*120)/100;if(skip!=='price'&&((state.min!==''&&state.min!=null&&(!(price>0)||price<Number(state.min)))||(state.max!==''&&state.max!=null&&(!(price>0)||price>Number(state.max)))))return false;
  for(const [key,values]of Object.entries(state.facets||{})){if(key!==skip&&values.length&&!values.includes(p.attrs?.[key]))return false;}
  return true;
 }

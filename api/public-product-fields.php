@@ -8,7 +8,8 @@ function pdg_public_product_text(string $value):string {
 function pdg_public_product_fields(array $fields):array {
  return array_values(array_filter($fields,static function(array $f):bool {
   $label=mb_strtolower(trim((string)($f['label']??'')),'UTF-8');$value=(string)($f['value']??'');
-  if(preg_match('~https?://~iu',$value))return false;
+  if(trim($value)===''||preg_match('~https?://~iu',$value))return false;
+  if(preg_match('/^cad\s*:|^дата на проверката|^бележка за версията|^наличност|^срок за доставка/u',$label))return false;
   return !preg_match('/източник|доставчик|технически лист|datasheet|страница на производителя|официален сайт|каталожен източник|артикулен номер kamea|^source|^url$|^link$/u',$label);
  }));
 }

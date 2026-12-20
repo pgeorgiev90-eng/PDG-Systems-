@@ -33,20 +33,15 @@
       button.disabled=true;
       result.textContent='Изчисляване…';
       try{
-        const response=await fetch('api/cart.php',{cache:'no-store'});
-        if(response.status===401){
-          const login=document.createElement('a');
-          login.href='auth.html?next='+encodeURIComponent(location.pathname+location.search);
-          login.textContent='Вход за изчисляване на вноски';
-          result.replaceChildren(login);
-          return;
-        }
+        let response=await fetch('api/cart.php',{cache:'no-store'});
+        let guest=false;
+        if(response.status===401){response=await fetch('api/quick-order.php',{cache:'no-store'});guest=true;}
         if(!response.ok)throw Error();
         const cart=await response.json();
-        if(!cart.financingPreview||!cart.csrf)throw Error();
-        const reply=await fetch('api/financing-quote.php',{method:'POST',
+        if((!guest&&!cart.financingPreview)||!cart.csrf)throw Error();
+        const reply=await fetch('api/financing-quote.php'+(guest?'?quick=1':''),{method:'POST',
           headers:{'Content-Type':'application/json','X-CSRF-Token':cart.csrf},
-          body:JSON.stringify({productId:Number(productId),quantity:units})});
+          body:JSON.stringify({productId:Number(productId),quantity:units,...(guest?{request_key:cart.request_key}:{})})});
         const offer=await reply.json();
         if(!reply.ok)throw Error();
         if(Number(quantity.value)!==units)return;
@@ -107,7 +102,7 @@
       } else {$('price').textContent='Цена по запитване';}
       if(data.financing_available) initFinancing(p.id, Number(p.price)>0);
       row('Производител',p.brand);row('Категория',p.category);row('Код на продукта',p.code);
-      if(p.availability){const op=p.availability;row('Наличност',op.stock_quantity!==null?op.stock_quantity+' бр. (към последната актуализация)':({in_stock:'В наличност',on_order:'По заявка',unavailable:'Не се предлага',confirm:'За потвърждение'}[op.availability]||'За потвърждение'));row('Срок за доставка',op.lead_days===null?'За потвърждение':op.lead_days+' дни, след потвърждение на поръчката');}
+      if(p.availability){const op=p.availability;if(op.availability==='unavailable')row('Статус','Не се предлага');if(Number.isInteger(op.lead_days)&&op.lead_days>=0)row('Ориентировъчен срок за доставка',op.lead_days+' дни');}
       const tools=$('product-tools');
       if(tools){
         tools.replaceChildren();
@@ -118,7 +113,7 @@
           tools.append(link);
         }
       }
-      for(const f of data.fields)row(f.label,f.value);
+      for(const f of data.fields)if(String(f.value??'').trim()&&!/^CAD\s*:|^дата на проверката|^бележка за версията|^наличност|^срок за доставка/i.test(String(f.label).trim()))row(f.label,f.value);
       showShare(p.name);
       $('empty').hidden=data.fields.length>0;$('status').hidden=true;$('product').hidden=false;
     } catch(e) {if($('product').dataset.serverRendered==='true')return;$('status').textContent='Продуктът временно не може да се зареди. Презаредете страницата, за да опитате отново.';}

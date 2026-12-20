@@ -83,6 +83,12 @@ jobs:
         run: |
           php -v
           for file in api/product-details.php api/shop-common.php api/cart.php api/checkout.php api/quick-order.php api/order-installation.php api/order-warranty.php api/admin-orders.php api/smartucf.php api/admin-financing.php api/admin-financing-invoice.php api/financing-quote.php; do php -l "$file"; done
+          php -l api/public-product-fields.php
+          php tests/public_product_fields_test.php
+          node --check catalog-card.js
+          node --check catalog-app.js
+          node --check catalog-filter-core.js
+          node --check shop-search.js
           node --check product.js
           node --check store.js
           node --check quick-order.js
@@ -177,7 +183,7 @@ jobs:
         run: |
           import ftplib, ssl, os, io
           from pathlib import Path
-          files = ['database/orders-schema.sql', 'api/shop-common.php', 'api/smartucf.php', 'api/financing-quote.php', 'api/admin-financing.php', 'api/admin-financing-invoice.php', 'api/product-details.php', 'api/cart.php', 'api/checkout.php', 'api/quick-order.php', 'api/order-installation.php', 'api/order-warranty.php', 'api/admin-orders.php', 'payment-choice.js', 'payment-choice.css', 'quick-order.js', 'ready-kit-actions.js', 'product.js', 'store.css', 'store.js', 'admin-orders.js', 'assets/pdg-shop-categories.webp', 'shop-search.js', 'gotovi-reshenia.html', 'gotov-komplekt-deye-5.html', 'gotov-komplekt-deye-10.html', 'gotov-komplekt-solax-5.html', 'gotov-komplekt-solax-10.html', 'product.html', 'admin-products-draft.html', 'cart.html', 'admin-orders.html', 'admin-dashboard.html', 'catalog.html', 'shop.html']
+          files = ['index.html', 'catalog-card.js', 'catalog-app.js', 'catalog-filter-core.js', 'api/public-product-fields.php', 'database/orders-schema.sql', 'api/shop-common.php', 'api/smartucf.php', 'api/financing-quote.php', 'api/admin-financing.php', 'api/admin-financing-invoice.php', 'api/product-details.php', 'api/cart.php', 'api/checkout.php', 'api/quick-order.php', 'api/order-installation.php', 'api/order-warranty.php', 'api/admin-orders.php', 'payment-choice.js', 'payment-choice.css', 'quick-order.js', 'ready-kit-actions.js', 'product.js', 'store.css', 'store.js', 'admin-orders.js', 'assets/pdg-shop-categories.webp', 'shop-search.js', 'gotovi-reshenia.html', 'gotov-komplekt-deye-5.html', 'gotov-komplekt-deye-10.html', 'gotov-komplekt-solax-5.html', 'gotov-komplekt-solax-10.html', 'product.html', 'admin-products-draft.html', 'cart.html', 'admin-orders.html', 'admin-dashboard.html', 'catalog.html', 'shop.html']
           ftp=ftplib.FTP_TLS(context=ssl.create_default_context(),timeout=30)
           ftp.connect(os.environ['FTP_HOST'],21)
           ftp.login(os.environ['FTP_USER'],os.environ['FTP_PASSWORD'])
@@ -200,7 +206,7 @@ jobs:
           from pathlib import Path
           base = 'https://pdgsystems.bg/'
           marker = '?release=' + os.environ['GITHUB_SHA']
-          for path in ('cart.html', 'store.js', 'payment-choice.js', 'payment-choice.css', 'quick-order.js', 'admin-orders.js', 'admin-orders.html', 'store.css', 'assets/pdg-shop-categories.webp', 'shop-search.js'):
+          for path in ('catalog-card.js', 'catalog-app.js', 'catalog-filter-core.js', 'cart.html', 'store.js', 'payment-choice.js', 'payment-choice.css', 'quick-order.js', 'admin-orders.js', 'admin-orders.html', 'store.css', 'assets/pdg-shop-categories.webp', 'shop-search.js'):
               with urllib.request.urlopen(base + path + marker, timeout=30) as response:
                   assert response.read() == Path(path).read_bytes(), path
           for path in ('api/cart.php', 'api/admin-orders.php', 'api/admin-financing.php', 'api/admin-financing-invoice.php', 'api/financing-quote.php'):
