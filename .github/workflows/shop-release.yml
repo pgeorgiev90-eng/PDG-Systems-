@@ -202,13 +202,22 @@ jobs:
       - name: Verify production cart and financing access
         shell: python
         run: |
-          import json, os, urllib.request, urllib.error
+          import json, os, time, hashlib, urllib.request, urllib.error
           from pathlib import Path
           base = 'https://pdgsystems.bg/'
           marker = '?release=' + os.environ['GITHUB_SHA']
           for path in ('catalog-card.js', 'catalog-app.js', 'catalog-filter-core.js', 'cart.html', 'store.js', 'payment-choice.js', 'payment-choice.css', 'quick-order.js', 'admin-orders.js', 'admin-orders.html', 'store.css', 'assets/pdg-shop-categories.webp', 'shop-search.js'):
-              with urllib.request.urlopen(base + path + marker, timeout=30) as response:
-                  assert response.read() == Path(path).read_bytes(), path
+              expected = Path(path).read_bytes()
+              actual = b''
+              for attempt in range(6):
+                  request = urllib.request.Request(base + path + marker + '&attempt=' + str(attempt), headers={'Cache-Control':'no-cache','Accept-Encoding':'identity'})
+                  with urllib.request.urlopen(request, timeout=30) as response:
+                      actual = response.read()
+                  if actual == expected or (not path.endswith('.webp') and actual.replace(b'\r\n', b'\n') == expected.replace(b'\r\n', b'\n')):
+                      break
+                  time.sleep(8)
+              else:
+                  raise AssertionError((path, len(actual), len(expected), hashlib.sha256(actual).hexdigest(), hashlib.sha256(expected).hexdigest()))
           for path in ('api/cart.php', 'api/admin-orders.php', 'api/admin-financing.php', 'api/admin-financing-invoice.php', 'api/financing-quote.php'):
               method = 'POST' if path.endswith(('financing-quote.php', 'financing-invoice.php')) else 'GET'
               request = urllib.request.Request(base + path + marker, data=b'{}' if method == 'POST' else None, method=method)

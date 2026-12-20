@@ -13,7 +13,7 @@
     const options={credentials:'same-origin',cache:'no-store',signal:controller.signal};
     if(data!==undefined){options.method='POST';options.headers={'Content-Type':'application/json','X-CSRF-Token':cart?.csrf||''};options.body=JSON.stringify(data);}
     try{const endpoint=guestMode&&/^api\/(cart|checkout|financing-quote)\.php$/.test(url)?url+'?guest=1':url;const response=await fetch(endpoint,options);const result=await response.json().catch(()=>({}));
-    if(!response.ok){const e=new Error(response.status===401?'authentication_required':result.error||'shop_unavailable');if(response.status===401)failed(e);throw e;}
+    if(!response.ok){const e=new Error(response.status===401?'authentication_required':result.error||'shop_unavailable');if(response.status===401 && !(url==='api/cart.php' && data===undefined && !guestMode))failed(e);throw e;}
     return result;}finally{clearTimeout(timeout);}
   }
   function updateBadge() {document.querySelectorAll('[data-cart-count]').forEach(e=>{e.textContent=cart?String(cart.items.reduce((sum,p)=>sum+p.quantity,0)):cartState==='login'?'Вход':cartState==='error'?'!':'…';e.setAttribute('aria-label',cart?'Продукти в количката: '+e.textContent:cartState==='login'?'За количката е необходим вход':cartState==='error'?'Количката временно не е достъпна':'Зареждане на количката');});}
@@ -69,7 +69,7 @@
         catch(e){setStatus(errors[e.message]||'Количката не е обновена.');save.disabled=remove.disabled=false;}
       }
       save.onclick=()=>change('set');remove.onclick=()=>change('remove');controls.append(label,save,remove);
-      row.append(info,controls,node('strong',p.available?money(p.line_cents):'—'));root.append(row);
+      row.append(info,controls,node('strong',p.available?money(Math.round(p.line_cents*1.2))+' с ДДС':'—'));root.append(row);
     }
     for(const [label,value] of [['Стойност без ДДС',cart.subtotal_cents],['ДДС 20%',cart.vat_cents],['Общо за продуктите с ДДС',cart.total_cents]]){const line=node('div',undefined,'sum-line');line.append(node('span',label),node('strong',money(value)));summary.append(line);}
     summary.append(node('p','Доставката не е включена. Цената и срокът се потвърждават с вас преди изпращане.','muted'));
