@@ -11,7 +11,8 @@
     if(!financing)return 'Липсва банкова заявка · провери';
     if(financing.status==='pending')return 'Очаква старт на банковата сесия';
     if(financing.status==='review')return financing.message||'Изисква проверка в UniCredit';
-    return 'Статус '+financing.status+(financing.message?' · '+financing.message:'');
+    const labels={'50':'Кредитът е одобрен · очаква договор','55':'Клиентът е потвърдил договора','60':'Сключен договор · очаква фактура','65':'Активиран договор · не е потвърдено плащане','85':'Кредитът е отказан'};
+    return labels[financing.status]||('Статус '+financing.status+(financing.message?' · '+financing.message:''));
   }
   function paymentInfo(method,financing,withStatus=true){
     const box=node('div');box.className='order-payment';
@@ -24,7 +25,10 @@
       const note=node('small','Тестова среда · не е реално финансиране');note.className='payment-warning';box.append(note);
     }
     if(financing?.bank_order_no)box.append(node('small','№ '+financing.bank_order_no));
-    if(withStatus)box.append(node('small',bankStatusText(financing)));
+    if(withStatus)box.append(node('strong',bankStatusText(financing)));
+    if(financing?.last_checked)box.append(node('small','Проверено: '+financing.last_checked+' UTC'));
+    if(financing?.sync_error)box.append(node('small','UniCredit е временно недостъпен · показва се последният статус'));
+    if(financing?.notification_state)box.append(node('small','Известие: '+({sent:'изпратено',pending:'очаква изпращане',sending:'провери изпращането'}[financing.notification_state]||'провери изпращането')));
     const note=node('small',!['60','65'].includes(financing?.status)?'Не изпращай преди потвърден договор.':'Банков статус ≠ потвърдено плащане.');
     if(!['60','65'].includes(financing?.status))note.className='payment-warning';
     box.append(note);return box;
@@ -175,7 +179,7 @@
     $('orders').replaceChildren();renderPaymentStats(data.payment_stats);
     for(const o of data.orders){
       const b=node('button');b.type='button';
-      const financing=o.bank_order_no?{bank_order_no:o.bank_order_no,status:o.financing_status,message:o.financing_message,invoice_state:o.invoice_state}:null;
+      const financing=o.bank_order_no?{bank_order_no:o.bank_order_no,status:o.financing_status,message:o.financing_message,invoice_state:o.invoice_state,last_checked:o.last_checked,sync_error:o.sync_error,notification_state:o.notification_state}:null;
       b.append(paymentInfo(o.payment_method,financing),node('strong',(o.order_number.startsWith('PDG-Q-')?'Бърза поръчка · ':'')+o.order_number),node('div',o.customer_name),node('div',money(o.total_cents)+' · '+labels[o.status]),node('small',o.created_at));
       b.onclick=()=>{current=Number(o.id);open(current).catch(error);};$('orders').append(b);
     }
@@ -196,7 +200,20 @@
   financeForm.append(userLabel,passLabel,verify);
   financeSetup.append(node('summary','Настройки на UniCredit · тестова връзка'),
     node('p','Въведете данните за SUOS API. Използват се само за тази проверка.'),financeForm);
-  $('reload').after(financeSetup,financeCheck,financeStatus);
+  const syncButton=node('button','Синхронизирай кредитните заявки');syncButton.type='button';
+  const syncStatus=node('p');syncStatus.setAttribute('role','status');
+  let syncing=false;
+  async function syncLoans(){
+    if(syncing)return;syncing=true;syncButton.disabled=true;
+    try{
+      const r=await req('api/admin-orders.php',{syncFinancing:true});
+      syncStatus.textContent=!r.enabled?'Банковата връзка не е конфигурирана.':r.busy?'Вече се проверяват заявки.':'Проверени: '+r.checked+' · Грешки: '+r.failed;
+      if(r.checked||r.failed)await list();
+    }catch{syncStatus.textContent='Синхронизацията е временно недостъпна.';}
+    finally{syncing=false;syncButton.disabled=false;}
+  }
+  syncButton.onclick=syncLoans;
+  $('reload').after(syncButton,syncStatus,financeSetup,financeCheck,financeStatus);
   financeForm.onsubmit=async event=>{
     event.preventDefault();
     verify.disabled=true;
@@ -222,5 +239,5 @@
   };
   $('payment-filter').onchange=()=>{page=1;list().catch(error);};
   $('reload').onclick=()=>list().catch(error);$('prev').onclick=()=>{page=Math.max(1,page-1);list().catch(error);};$('next').onclick=()=>{page++;list().catch(error);};
-  (async()=>{try{const s=await req('api/account-draft.php?action=session');if(s.user?.role!=='admin'){const a=node('a','Вход в профила');a.href='auth.html';$('status').replaceChildren(node('span','Необходим е администраторски вход. '),a);return;}csrf=s.csrf;await list();$('orders-app').hidden=false;const wanted=Number(new URLSearchParams(location.search).get('order_id'));if(Number.isSafeInteger(wanted)&&wanted>0){current=wanted;await open(wanted);}$('status').textContent='Поръчките се записват в базата на магазина.';}catch(e){error(e);}})();
+  (async()=>{try{const s=await req('api/account-draft.php?action=session');if(s.user?.role!=='admin'){const a=node('a','Вход в профила');a.href='auth.html';$('status').replaceChildren(node('span','Необходим е администраторски вход. '),a);return;}csrf=s.csrf;await list();$('orders-app').hidden=false;const wanted=Number(new URLSearchParams(location.search).get('order_id'));if(Number.isSafeInteger(wanted)&&wanted>0){current=wanted;await open(wanted);}$('status').textContent='Поръчките се записват в базата на магазина.';if(typeof setInterval==='function'){void syncLoans();setInterval(()=>{if(!document.hidden)void syncLoans();},60000);}}catch(e){error(e);}})();
 })();

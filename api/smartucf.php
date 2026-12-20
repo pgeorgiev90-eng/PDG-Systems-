@@ -137,18 +137,144 @@ function smartucf_systems_session(array $settings, array $payload): array
     return ['action'=>$settings['REDIRECT_URL'], 'fields'=>[[$settings['POST_FIELD'], $sessionId]]];
 }
 
-function smartucf_systems_refresh(PDO $db, array $settings, array $row): array
+// Integration Guide v1.00, section 3.3: activation (65) is NOT settlement.
+const SMARTUCF_STATUS_LABELS = [
+    '01'=>'Невалидирана', '05'=>'Регистрирана', '10'=>'Въвежда се', '15'=>'Въвеждат се лични данни',
+    '20'=>'Въвежда се', '30'=>'Потвърдени данни', '35'=>'Очаква подаване', '40'=>'Подадена',
+    '44'=>'Чака обработка', '45'=>'В оценка', '50'=>'Кредитът е одобрен · очаква договор',
+    '55'=>'Клиентът е потвърдил договора', '60'=>'Сключен договор · очаква фактура',
+    '65'=>'Активиран договор · не е потвърдено плащане', '70'=>'Отхвърлена', '75'=>'Прекратена',
+    '80'=>'Изтекла', '85'=>'Отказан кредит', '90'=>'Грешка в данните', '91'=>'Отказана от клиента',
+    '92'=>'Заявка за отказ от клиента', '93'=>'Отказана от търговеца',
+];
+const SMARTUCF_NOTICE_CODES = ['50','55','60','65','70','75','80','85','90','91','92','93'];
+
+function smartucf_systems_status_settings(): ?array
+{
+    // Monitoring existing applications must not depend on enabling the public calculator.
+    if (smartucf_systems_production_enabled()) return smartucf_systems_production_settings();
+    if (!smartucf_systems_sandbox_enabled()) return null;
+    $settings = smartucf_systems_settings();
+    if (!isset($settings['CERT_PATH'])) return null;
+    $settings['STATUS_URL'] = smartucf_systems_config('SMARTUCF_SYSTEMS_STATUS_URL') ?: SMARTUCF_TEST_API.'getOrderStatus';
+    return $settings;
+}
+
+function smartucf_systems_sync_schema(PDO $db): void
+{
+    $db->exec("CREATE TABLE IF NOT EXISTS pdg_smartucf_sync (
+        order_id BIGINT UNSIGNED PRIMARY KEY, attempted DATETIME NOT NULL,
+        checked DATETIME NULL, error VARCHAR(32) NOT NULL DEFAULT ''
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    $db->exec("CREATE TABLE IF NOT EXISTS pdg_smartucf_notices (
+        order_id BIGINT UNSIGNED NOT NULL, bank_status CHAR(2) NOT NULL,
+        created DATETIME NOT NULL, attempted DATETIME NULL,
+        state VARCHAR(16) NOT NULL DEFAULT 'pending', PRIMARY KEY(order_id,bank_status)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+}
+
+function smartucf_systems_notice_payload(array $row): array
+{
+    $label = SMARTUCF_STATUS_LABELS[$row['bank_status']];
+    return [
+        'UniCredit · '.$label.' · PDG Systems',
+        "Поръчка № ".$row['order_number']."\nБанкова заявка № ".$row['bank_order_no'].
+        "\nСтатус: ".$label."\nОдобрението и активирането не потвърждават плащане. Проверете договора преди изпращане.".
+        "\nАдминистрация: https://pdgsystems.bg/admin-orders.html?order_id=".(int)$row['order_id'],
+    ];
+}
+
+function smartucf_systems_flush_notices(PDO $db): void
+{
+    $rows = $db->query("SELECT n.order_id,n.bank_status,o.order_number,a.bank_order_no
+      FROM pdg_smartucf_notices n JOIN pdg_orders o ON o.id=n.order_id
+      JOIN pdg_smartucf_applications a ON a.order_id=n.order_id
+      WHERE n.state='pending' AND a.bank_order_no LIKE 'P%'
+        AND (n.attempted IS NULL OR n.attempted<=UTC_TIMESTAMP()-INTERVAL 5 MINUTE)
+      ORDER BY n.created LIMIT 10")->fetchAll();
+    foreach ($rows as $row) {
+        // Claim before mail: an interrupted/ambiguous send remains visible for review,
+        // never silently retried because PHP mail has no provider idempotency key.
+        $q = $db->prepare("UPDATE pdg_smartucf_notices SET state='sending',attempted=UTC_TIMESTAMP()
+          WHERE order_id=? AND bank_status=? AND state='pending'");
+        $q->execute([$row['order_id'],$row['bank_status']]);
+        if (!$q->rowCount()) continue;
+        [$subject,$body] = smartucf_systems_notice_payload($row);
+        $sent = @mail('pdg2019@abv.bg', '=?UTF-8?B?'.base64_encode($subject).'?=', $body,
+            ['From'=>'no-reply@pdgsystems.bg','Content-Type'=>'text/plain; charset=UTF-8']);
+        $q = $db->prepare("UPDATE pdg_smartucf_notices SET state=? WHERE order_id=? AND bank_status=? AND state='sending'");
+        $q->execute([$sent?'sent':'pending',$row['order_id'],$row['bank_status']]);
+    }
+}
+
+function smartucf_systems_refresh(PDO $db, array $settings, array $row, ?callable $readStatus = null, bool $sendNotices = true): array
 {
     if (!str_starts_with($row['bank_order_no'], $settings['ORDER_PREFIX'] ?? 'S')) {
         throw new RuntimeException('SmartUCF order belongs to a different environment');
     }
-    $reply = smartucf_systems_post($settings, $settings['STATUS_URL'], ['orderNo'=>$row['bank_order_no']]);
-    $code = (string)($reply['reqStatusCode'] ?? '');
-    if (!preg_match('/^[0-9]{2}$/D', $code)) throw new RuntimeException('Invalid SmartUCF status');
-    $message = mb_substr((string)($reply['reqStatusText'] ?? ''), 0, 100);
-    $query = $db->prepare('UPDATE pdg_smartucf_applications SET status=?, message=? WHERE order_id=?');
-    $query->execute([$code, $message, $row['order_id']]);
-    return ['status'=>$code, 'message'=>$message];
+    smartucf_systems_sync_schema($db);
+    $lock = 'pdg_smartucf_status_'.(int)$row['order_id'];
+    $q = $db->prepare('SELECT GET_LOCK(?, 0)');
+    $q->execute([$lock]);
+    if ((int)$q->fetchColumn() !== 1) throw new RuntimeException('SmartUCF check already in progress');
+    try {
+        $q = $db->prepare("INSERT INTO pdg_smartucf_sync(order_id,attempted) VALUES (?,UTC_TIMESTAMP())
+          ON DUPLICATE KEY UPDATE attempted=UTC_TIMESTAMP()");
+        $q->execute([$row['order_id']]);
+        try {
+            $reply = ($readStatus ?? 'smartucf_systems_post')($settings, $settings['STATUS_URL'], ['orderNo'=>$row['bank_order_no']]);
+            $code = str_pad((string)($reply['reqStatusCode'] ?? ''),2,'0',STR_PAD_LEFT);
+            if (!array_key_exists($code, SMARTUCF_STATUS_LABELS)) throw new RuntimeException('Invalid SmartUCF status');
+            $message = mb_substr((string)(($reply['reqStatusText'] ?? '') ?: SMARTUCF_STATUS_LABELS[$code]), 0, 100);
+            $db->beginTransaction();
+            $q = $db->prepare('UPDATE pdg_smartucf_applications SET status=?, message=? WHERE order_id=?');
+            $q->execute([$code, $message, $row['order_id']]);
+            $q = $db->prepare("UPDATE pdg_smartucf_sync SET checked=UTC_TIMESTAMP(),error='' WHERE order_id=?");
+            $q->execute([$row['order_id']]);
+            if (($settings['ORDER_PREFIX'] ?? 'S') === 'P' && in_array($code, SMARTUCF_NOTICE_CODES, true)) {
+                $q = $db->prepare("INSERT IGNORE INTO pdg_smartucf_notices(order_id,bank_status,created) VALUES (?,?,UTC_TIMESTAMP())");
+                $q->execute([$row['order_id'],$code]);
+            }
+            $db->commit();
+        } catch (Throwable $e) {
+            if ($db->inTransaction()) $db->rollBack();
+            $q = $db->prepare("UPDATE pdg_smartucf_sync SET error='bank_unavailable' WHERE order_id=?");
+            $q->execute([$row['order_id']]);
+            throw $e;
+        }
+    } finally {
+        $q = $db->prepare('SELECT RELEASE_LOCK(?)');
+        $q->execute([$lock]);
+    }
+    if ($sendNotices && ($settings['ORDER_PREFIX'] ?? 'S') === 'P') smartucf_systems_flush_notices($db);
+    $q = $db->prepare("SELECT a.status,a.message,s.checked AS last_checked,s.error AS sync_error,n.state AS notification_state
+        FROM pdg_smartucf_applications a LEFT JOIN pdg_smartucf_sync s ON s.order_id=a.order_id
+        LEFT JOIN pdg_smartucf_notices n ON n.order_id=a.order_id AND n.bank_status=a.status WHERE a.order_id=?");
+    $q->execute([$row['order_id']]);
+    return $q->fetch(PDO::FETCH_ASSOC);
+}
+
+function smartucf_systems_sync(PDO $db, int $limit = 2): array
+{
+    smartucf_systems_sync_schema($db);
+    $settings = smartucf_systems_status_settings();
+    if (!$settings) return ['enabled'=>false,'checked'=>0,'failed'=>0];
+    $locked = (int)$db->query("SELECT GET_LOCK('pdg_smartucf_sync',0)")->fetchColumn();
+    if (!$locked) return ['enabled'=>true,'busy'=>true,'checked'=>0,'failed'=>0];
+    $result = ['enabled'=>true,'checked'=>0,'failed'=>0];
+    try {
+        $q = $db->prepare("SELECT a.* FROM pdg_smartucf_applications a LEFT JOIN pdg_smartucf_sync s ON s.order_id=a.order_id
+          WHERE LEFT(a.bank_order_no,1)=? AND (s.attempted IS NULL OR s.attempted<=UTC_TIMESTAMP()-INTERVAL 2 MINUTE)
+          AND (s.checked IS NULL OR a.status NOT IN ('01','65','70','75','80','85','90','91','93'))
+          ORDER BY COALESCE(s.attempted,'1970-01-01'),a.order_id LIMIT ".max(1,min(10,$limit)));
+        $q->execute([$settings['ORDER_PREFIX'] ?? 'S']);
+        foreach ($q->fetchAll() as $row) {
+            try { smartucf_systems_refresh($db,$settings,$row); $result['checked']++; }
+            catch (Throwable $e) { $result['failed']++; }
+        }
+        if (($settings['ORDER_PREFIX'] ?? 'S') === 'P') smartucf_systems_flush_notices($db);
+        return $result;
+    } finally { $db->query("SELECT RELEASE_LOCK('pdg_smartucf_sync')"); }
 }
 
 function smartucf_systems_payload(array $quote, int $months, float $coefficient, string $code): array
@@ -299,6 +425,14 @@ if (PHP_SAPI !== 'cli') {
     exit;
 }
 try {
+    if (($argv[1] ?? '') === '--sync') {
+        require_once __DIR__.'/shop-common.php';
+        $db = shop_db();
+        $db->exec(file_get_contents(dirname(__DIR__).'/database/orders-schema.sql'));
+        $result = smartucf_systems_sync($db, 10);
+        fwrite(STDOUT, json_encode($result, JSON_THROW_ON_ERROR).PHP_EOL);
+        exit($result['enabled'] && !$result['failed'] ? 0 : 1);
+    }
     foreach ([SMARTUCF_SYSTEMS_SOLAR_CODE, SMARTUCF_SYSTEMS_ELECTRONICS_CODE] as $code) {
         smartucf_systems_terms($code);
         fwrite(STDOUT, "SmartUCF: coefficient check passed for " . $code . PHP_EOL);

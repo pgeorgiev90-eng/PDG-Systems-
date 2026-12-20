@@ -50,8 +50,27 @@ try:
     assert int(stats['unicredit']['total']) == 1 and int(stats['unicredit']['cents']) == 2400 and int(stats['unicredit']['test_total']) == 1
     code, result = req(admin, endpoint, {'id':credit_id,'status':'shipped'}, csrf)
     assert code == 409 and result['error'] == 'financing_contract_required', result
+    # Real SQL and synthetic bank replies; never contact the bank or send mail.
+    sync_php = r'''require "api/smartucf.php";
+    $s=require dirname(getcwd())."/pdg-shop-db.php";
+    $d=new PDO("mysql:host=".$s["host"].";dbname=".$s["database"],$s["username"],$s["password"],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC]);
+    $id=(int)$argv[1];
+    $d->prepare("UPDATE pdg_smartucf_applications SET bank_order_no=?, status=? WHERE order_id=?")->execute(["P-ci-order","50",$id]);
+    $row=["order_id"=>$id,"bank_order_no"=>"P-ci-order"];
+    $settings=["ORDER_PREFIX"=>"P","STATUS_URL"=>"fixture"];
+    $approved=fn()=>["reqStatusCode"=>"50","reqStatusText"=>"Одобрена"];
+    $a=smartucf_systems_refresh($d,$settings,$row,$approved,false);
+    $b=smartucf_systems_refresh($d,$settings,$row,$approved,false);
+    $counts=$d->query("SELECT COUNT(*) FROM pdg_smartucf_notices WHERE order_id=".$id)->fetchColumn();
+    $signed=smartucf_systems_refresh($d,$settings,$row,fn()=>["reqStatusCode"=>"60"],false);
+    try { smartucf_systems_refresh($d,$settings,$row,fn()=>throw new RuntimeException("Offline"),false); } catch (RuntimeException $e) {}
+    $state=$d->query("SELECT status FROM pdg_smartucf_applications WHERE order_id=".$id)->fetchColumn();
+    echo json_encode([$a,$b,$counts,$signed,$state]);'''
+    a,b,count,signed,state = json.loads(subprocess.check_output(['php','-r',sync_php,str(credit_id)],text=True))
+    assert a['status']=='50' and b['status']=='50' and a['notification_state']=='pending' and int(count)==1
+    assert a['last_checked'] and signed['status']=='60' and state=='60'
 finally:
-    cleanup = r'$s=require dirname(getcwd())."/pdg-shop-db.php";$d=new PDO("mysql:host=".$s["host"].";dbname=".$s["database"],$s["username"],$s["password"]);$d->prepare("DELETE FROM pdg_smartucf_applications WHERE order_id=?")->execute([$argv[1]]);$d->prepare("DELETE FROM pdg_orders WHERE id=?")->execute([$argv[1]]);'
+    cleanup = r'$s=require dirname(getcwd())."/pdg-shop-db.php";$d=new PDO("mysql:host=".$s["host"].";dbname=".$s["database"],$s["username"],$s["password"]);$d->prepare("DELETE FROM pdg_smartucf_notices WHERE order_id=?")->execute([$argv[1]]);$d->prepare("DELETE FROM pdg_smartucf_sync WHERE order_id=?")->execute([$argv[1]]);$d->prepare("DELETE FROM pdg_smartucf_applications WHERE order_id=?")->execute([$argv[1]]);$d->prepare("DELETE FROM pdg_orders WHERE id=?")->execute([$argv[1]]);'
     subprocess.run(['php','-r',cleanup,str(credit_id)],check=True)
 
 # Validate credit email template without sending it.
