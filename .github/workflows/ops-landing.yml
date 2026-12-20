@@ -1,0 +1,60 @@
+name: Publish OPS landing page
+on: workflow_dispatch
+permissions:
+  contents: read
+concurrency:
+  group: pdg-production-deploy
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish only OPS page
+        env:
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        shell: python
+        run: |
+          import ftplib, io, os, ssl, time, urllib.request, urllib.error
+          from pathlib import Path
+          paths=('pdg-ops/screen-374b612e59.png', 'pdg-ops/screen-bca6b7c95b.png', 'pdg-ops/screen-3799d2d6aa.png', 'pdg-ops/screen-f751a9a6d7.png', 'pdg-ops/screen-eeac3501b0.png', 'pdg-ops/screen-5c70f77469.png', 'pdg-ops/screen-ede5bcf168.png', 'pdg-ops/screen-497647cc9f.png', 'pdg-ops/ops-share.jpg', 'pdg-ops/index.html')
+          suffix='.pdg-ops-'+os.environ['GITHUB_SHA'][:12]
+          root='https://pdgsystems.bg/'
+          def fetch(ftp,path):
+              out=io.BytesIO()
+              ftp.retrbinary('RETR '+path,out.write)
+              return out.getvalue()
+          def upload(ftp,path,content):
+              stage=path+suffix
+              ftp.storbinary('STOR '+stage,io.BytesIO(content))
+              assert fetch(ftp,stage)==content,path
+              ftp.rename(stage,path)
+          with ftplib.FTP_TLS(context=ssl.create_default_context(),timeout=45) as ftp:
+              ftp.connect(os.environ['FTP_HOST'],21)
+              ftp.login(os.environ['FTP_USER'],os.environ['FTP_PASSWORD'])
+              ftp.prot_p()
+              ftp.cwd('/')
+              backup={}
+              for path in paths:
+                  try:
+                      backup[path]=fetch(ftp,path)
+                  except ftplib.error_perm as exc:
+                      if path=='pdg-ops/index.html' or not str(exc).startswith('550'): raise
+                      backup[path]=None
+              replaced=[]
+              try:
+                  for path in paths:
+                      upload(ftp,path,Path(path).read_bytes())
+                      replaced.append(path)
+                  for path in paths:
+                      url=root+path+'?release='+os.environ['GITHUB_SHA']
+                      with urllib.request.urlopen(url,timeout=25) as response:
+                          assert response.read()==Path(path).read_bytes(),path
+              except Exception:
+                  for path in reversed(replaced):
+                      if backup[path] is None: ftp.delete(path)
+                      else: upload(ftp,path,backup[path])
+                  raise
