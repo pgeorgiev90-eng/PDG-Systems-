@@ -19,7 +19,7 @@ jobs:
         run: |
           php -l electrical-cad.php
           php -l api/electric-board.php
-          for script in cad-account-projects.js electrical-{board,busbar,cad-design,catalog,connections,dwg-data,dwg-import,dwg-worker,qr,quote}.js; do
+          for script in electrical-public.js electrical-schematic-symbols.js solar-offer.js cad-account-projects.js electrical-{board,busbar,cad-design,catalog,connections,dwg-data,dwg-import,dwg-worker,qr,quote}.js; do
             node --input-type=module --check < "$script" || exit 1
           done
       - name: Publish CAD files and verify public responses
@@ -33,13 +33,14 @@ jobs:
           from pathlib import Path
 
           paths = (
+              'electrical-schematic-symbols.js', 'electrical-public.js', 'solar-offer.js',
               'electrical-connections.js', 'electrical-busbar.js', 'electrical-cad-design.js',
               'electrical-catalog.js', 'electrical-dwg-data.js', 'electrical-dwg-worker.js',
               'electrical-dwg-import.js', 'electrical-quote.js', 'electrical-qr.js',
               'electrical-board.js', 'api/electric-board.php', 'cad-account-projects.js',
               'electrical-cad.php',
           )
-          new_paths = {'electrical-qr.js', 'electrical-board.js', 'api/electric-board.php'}
+          new_paths = {'electrical-schematic-symbols.js', 'electrical-public.js', 'electrical-qr.js', 'electrical-board.js', 'api/electric-board.php'}
           root = 'https://pdgsystems.bg/'
           suffix = '.pdg-cad-' + os.environ['GITHUB_SHA'][:12]
 

@@ -3,7 +3,7 @@
 const toolbar=document.querySelector('.toolbar');
 const button=document.createElement('button');
 button.type='button';
-button.textContent='Номер на табло';
+button.textContent='Паспорт / QR / Solar CAD';
 const dialog=document.createElement('dialog');
 dialog.setAttribute('aria-labelledby','electric-board-title');
 const title=document.createElement('h2');
@@ -36,7 +36,58 @@ const link=document.createElement('a');
 link.hidden=true;
 link.target='_blank';
 link.rel='noopener noreferrer';
-dialog.append(title,help,issue,pdf,solar,attach,close,status,link);
+const sharing=document.createElement('section');
+sharing.hidden=true;
+const publish=document.createElement('button');
+publish.textContent='Публикувай схема с постоянен QR';
+const revoke=document.createElement('button');
+revoke.textContent='Оттегли публичната схема';
+const preview=document.createElement('div');
+const notice=document.createElement('p');
+notice.textContent='Всеки с кода ще вижда типовете, номиналите и клемните връзки на публикуваната ревизия. Повторно публикуване обновява същия адрес.';
+sharing.append(notice,publish,revoke,preview);
+async function publication(action){
+ const current=registered;
+ if(!current)return;
+ if(action==='revoke'&&!confirm('Да деактивирам ли постоянния QR код на '+current.board.number+'?'))return;
+ publish.disabled=revoke.disabled=issue.disabled=true;
+ try{
+  const {csrf}=await request('api/account-draft.php?action=session');
+  const result=await request('api/electric-board.php',{method:'POST',
+   headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},
+   body:JSON.stringify({action,project:current.id,revision:current.board.revision})});
+  if(registered!==current)return;
+  preview.replaceChildren();
+  if(result.revoked){
+   delete current.drawing;
+   status.textContent='Публичният достъп е оттеглен.';
+   return;
+  }
+  const address=new URL(result.url,location.origin);
+  if(address.origin!==location.origin||address.pathname!=='/api/electric-board.php')throw Error();
+  current.drawing=address.href;
+  const open=document.createElement('a');
+  open.href=address.href;
+  open.target='_blank';
+  open.rel='noopener noreferrer';
+  open.textContent='Отвори публикуваната схема';
+  const print=document.createElement('button');
+  print.textContent='Печат на QR етикет';
+  print.onclick=()=>{
+   const sheet=document.createElement('section');
+   const title=document.createElement('h2');
+   title.textContent=current.board.number+' · Сканирай за схема';
+   sheet.append(title,PDGElectricQR(address.href));
+   PDGDocument.print(sheet,'PDG Systems');
+  };
+  preview.append(PDGElectricQR(address.href),open,print);
+  status.textContent='Публикувана ревизия '+current.board.revision;
+ }catch{status.textContent='Операцията не е потвърдена. Провери запазената ревизия.';}
+ finally{publish.disabled=revoke.disabled=issue.disabled=false;}
+}
+publish.onclick=()=>publication('publish');
+revoke.onclick=()=>publication('revoke');
+dialog.append(title,help,issue,pdf,sharing,solar,attach,close,status,link);
 document.body.append(dialog);
 toolbar.append(button);
 button.onclick=()=>{
@@ -46,6 +97,7 @@ button.onclick=()=>{
  solar.hidden=true;
  attach.hidden=true;
  registered=null;
+ sharing.hidden=true;preview.replaceChildren();
  dialog.showModal();
 };
 close.onclick=()=>dialog.close();
@@ -76,8 +128,8 @@ pdf.onclick=()=>{
  const name=document.createElement('p');
  name.textContent=project.project;
  const verification=document.createElement('p');
- verification.textContent='Проверка на ревизията: '+link.href;
- section.append(heading,name,PDGElectricQR(link.href),verification);
+ verification.textContent=registered.drawing?'Публична схема на таблото · '+registered.drawing:'Проверка на ревизията: '+link.href;
+ section.append(heading,name,PDGElectricQR(registered.drawing||link.href),verification);
  const spec=document.createElement('h2');
  spec.textContent='Спецификация';
  const list=document.createElement('ul'), counts=new Map();
@@ -106,7 +158,9 @@ pdf.onclick=()=>{
    block.className='drawing';
    const title=document.createElement('h2');
    title.textContent=label;
-   block.append(title,document.getElementById('drawing').cloneNode(true));
+   const sheet=mode==='schematic'?pdgTechnicalSheet(project,board.number):document.getElementById('drawing').cloneNode(true);
+   sheet.style.zoom='1';
+   block.append(title,sheet);
    section.append(block);
   }
  }finally{setView(previous);}
@@ -132,7 +186,11 @@ attach.onclick=async()=>{
   await request('api/electric-board.php',{method:'POST',
    headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},
    body:JSON.stringify({action:'attach',project:id,revision:board.revision,solar:Number(solar.value)})});
-  status.textContent=board.number+' · Ревизия '+board.revision+' е присъединена.';
+  status.textContent=board.number+' · Ревизия '+board.revision+' е присъединена. ';
+  const target=document.createElement('a');
+  target.href='roof-cad.php?project='+Number(solar.value);
+  target.textContent='Отвори Solar CAD за обща оферта';
+  status.append(target);
  }catch{
   status.textContent='Таблото не е присъединено. Провери проекта и опитай отново.';
  }finally{attach.disabled=false;}
@@ -149,6 +207,7 @@ issue.onclick=async()=>{
   status.textContent='Първо запази собствен проект в акаунта.';
   return;
  }
+ sharing.hidden=true;
  issue.disabled=true;
  status.textContent='Проверявам запазената версия…';
  try{
@@ -165,6 +224,7 @@ issue.onclick=async()=>{
   link.textContent='Отвори публичната проверка';
   link.hidden=false;
   registered={id,board,project};
+  sharing.hidden=false;preview.replaceChildren();
   pdf.hidden=false;
   try{await loadSolarProjects();}catch{status.textContent+=' · Списъкът със соларни проекти е недостъпен.';}
  }catch(error){

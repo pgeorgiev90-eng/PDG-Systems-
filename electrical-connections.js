@@ -137,3 +137,118 @@ const api = {proposeBends,placeOnPlate,audit,poleCount,key,validate,terminalPosi
 if (typeof module !== 'undefined') module.exports = api;
 root.PDGConnections = api;
 })(globalThis);
+
+// Order only unambiguous output-to-input links. Keep disconnected devices visible.
+function pdgCircuitLayout(items, links) {
+    const indices = new Map(items.map((item, index) => [item.connectionId, index]));
+    const children = items.map(() => new Set());
+    const incoming = items.map(() => 0);
+    for (const link of links) {
+        const [out, input] = link.from.side === 'bottom' ? [link.from, link.to] : [link.to, link.from];
+        const a = indices.get(out.device), b = indices.get(input.device);
+        if (out.side !== 'bottom' || input.side !== 'top' || a == null || b == null || children[a].has(b)) continue;
+        children[a].add(b);
+        incoming[b]++;
+    }
+    const queue = [], levels = items.map(() => 0);
+    incoming.forEach((count, i) => { if (!count) queue.push(i); });
+    for (const i of queue) {
+        for (const j of children[i]) {
+            levels[j] = Math.max(levels[j], levels[i] + 1);
+            if (--incoming[j] === 0) queue.push(j);
+        }
+    }
+    const rows = [], slots = [];
+    function insert(i, level) {
+        const row = rows[level] ||= [];
+        slots[i] = {level, column: row.length};
+        row.push(i);
+    }
+    for (const i of queue) insert(i, levels[i]);
+    const unresolved = rows.length;
+    incoming.forEach((count, i) => { if (count) insert(i, unresolved); });
+    const columns = Math.max(2, ...rows.map(row => row.length));
+    for (const entry of slots) entry.column += (columns - rows[entry.level].length) / 2;
+    return {slots, columns, depth: rows.length, unresolved: items.length - queue.length};
+}
+
+// The editor and the public passport render the same technical sheet.
+function pdgTechnicalSheet(project, title, selectDevice) {
+    const {items,connections=[]}=project;
+    const layout=pdgCircuitLayout(items,connections);
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    function shape(tag,attributes,parent=svg){
+        const el=document.createElementNS(svg.namespaceURI,tag);
+        for(const [name,value] of Object.entries(attributes))el.setAttribute(name,value);
+        parent.append(el);
+        return el;
+    }
+    function text(x,y,value,size=14,parent=svg){
+        const el=shape('text',{x,y,fill:'#142b46','font-size':size,'font-family':'Arial, sans-serif'},parent);
+        el.textContent=value;
+        return el;
+    }
+    function line(d,width=1.6,parent=svg){
+        shape('path',{d,fill:'none',stroke:'#182e48','stroke-width':width},parent);
+    }
+    const width=Math.max(960,layout.columns*168+64);
+    const step=(width-64)/layout.columns;
+    const top=layout.depth*137+86;
+    const height=top+items.length*29+116;
+    svg.setAttribute('viewBox','0 0 '+width+' '+height);
+    svg.setAttribute('width',width);
+    svg.setAttribute('height',height);
+    shape('rect',{x:10,y:10,width:width-20,height:height-20,stroke:'#314863',fill:'white'});
+    text(32,42,title,19);
+    text(width-185,42,'ЕЛЕКТРО   /   Е-01',15);
+    line('M10 58H'+(width-10));
+    const coords=layout.slots.map(({level,column})=>({x:32+(column+.5)*step,y:124+137*level}));
+    const ids=new Map(items.map((item,i)=>[item.connectionId,i]));
+    const drawn=new Set(),feeds=items.map(()=>new Set());
+    for(const link of connections){
+        const [from,to]=link.from.side==='bottom'?[link.from,link.to]:[link.to,link.from];
+        const i=ids.get(from.device),j=ids.get(to.device);
+        if(i==null||j==null)continue;
+        if(from.side==='bottom'&&to.side==='top')feeds[j].add('Q'+(i+1));
+        const key=[i,from.side,j,to.side].join(':');
+        if(drawn.has(key))continue;
+        drawn.add(key);
+        const a=coords[i],b=coords[j];
+        const y1=a.y+(from.side==='top'?-32:32);
+        const y2=b.y+(to.side==='top'?-32:32);
+        const mid=a.y===b.y?a.y-50:y1+(from.side==='top'?-31:31);
+        line('M'+a.x+' '+y1+'V'+mid+'H'+b.x+'V'+y2);
+        if(a.x!==b.x)shape('circle',{cx:a.x,cy:mid,r:3,fill:'#182e48'});
+    }
+    const cols=[32,118,width*.52,width*.68,width*.84];
+    line('M10 '+top+'H'+(width-10));
+    ['Апарат','Тип / модел','Номинал','Захранване','Монтаж'].forEach((label,i)=>text(cols[i],top+22,label));
+    items.forEach((item,i)=>{
+        const {x,y}=coords[i],type=item.catalogType||item.type;
+        const group=shape('g',{'data-sheet-device':i});
+        if(selectDevice){
+            group.style.cursor='pointer';
+            group.addEventListener('click',()=>selectDevice(i));
+        }
+        shape('rect',{x:x-33,y:y-32,width:112,height:64,fill:'transparent'},group);
+        const symbol=window.PDGSchematicSymbols?.paths[type];
+        if(typeof symbol==='string'){
+            line('M'+x+' '+(y-32)+'v15m0 34v15',1.8,group);
+            shape('path',{d:symbol,transform:'translate('+x+' '+y+')',stroke:'#132a44','stroke-width':2,fill:'none'},group);
+        }else{
+            line('M'+x+' '+(y-32)+'v16m0 32v16',1.8,group);
+            shape('rect',{x:x-14,y:y-16,width:28,height:32,stroke:'#182e48',fill:'white'},group);
+        }
+        text(x+20,y-3,'Q'+(i+1),15,group);
+        text(x+20,y+15,String(item.rating||type).slice(0,14),12,group);
+        const row=top+32+i*29;
+        line('M10 '+row+'H'+(width-10),.65);
+        const mount=item.row==null?'—':project.mode==='free'?'Плоча':'DIN '+(item.row+1)+' / '+(item.col+1);
+        const values=['Q'+(i+1),[type,item.sku,item.name].filter(Boolean).join(' · ').slice(0,42),
+            String(item.rating||'—').slice(0,16),[...feeds[i]].join(', ').slice(0,16)||'—',mount];
+        values.forEach((v,k)=>text(cols[k],row+20,v,13,group));
+    });
+    text(32,height-34,'Записани връзки: '+connections.length+'   /   Апарати: '+items.length+
+        (layout.unresolved?'   /   Проверете цикличните връзки.':''),14);
+    return svg;
+}

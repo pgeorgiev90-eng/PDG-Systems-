@@ -252,9 +252,10 @@ $('drawing').addEventListener('click',event=>{
 },true);
 function renderConnectionsSchematic() {
     const svg=$('drawing'), available=svg.parentElement.clientWidth;
-    const columns=Math.max(2,Math.min(6,Math.floor((available-36)/172)));
-    const width=Math.max(available-2,columns*172+36);
-    const height=Math.max(svg.parentElement.clientHeight-2,Math.ceil(items.length/columns)*160+90);
+    const layout=pdgCircuitLayout(items,connections);
+    const columns=layout.columns;
+    const width=Math.max(available-2,columns*182+36);
+    const height=Math.max(svg.parentElement.clientHeight-2,layout.depth*160+90);
     svg.replaceChildren();
     svg.setAttribute('width',width);
     svg.setAttribute('height',height);
@@ -267,7 +268,9 @@ function renderConnectionsSchematic() {
     const ends=new Map();
     const spacing=(width-36)/columns;
     const blocks=items.map((item,index)=>{
-        const x=18+(index%columns)*spacing+13,y=64+Math.floor(index/columns)*160,w=spacing-26;
+        const {level,column}=layout.slots[index];
+        const w=Math.min(220,spacing-26);
+        const x=18+(column+.5)*spacing-w/2,y=64+level*160;
         const poles=W.poleCount(item);
         const terminals=[];
         for(const side of ['top','bottom'])for(let pole=0;pole<poles;pole++){
@@ -293,7 +296,8 @@ function renderConnectionsSchematic() {
             stroke:isSelected?'#1254ed':'#8197b3','stroke-width':isSelected?2.5:1.3},device);
         device.addEventListener('click',()=>{if(wiring)return;selected=index;active=-1;redraw();showSelection();});
         txt(x+10,y+25,'Q'+(index+1)+' · '+(item.catalogType||item.type),14,'#123055',device);
-        txt(x+10,y+47,(item.sku||item.rating||'').slice(0,20),12,'#405a78',device);
+        txt(x+10,y+43,String(item.name||item.sku||'').slice(0,21),12,'#405a78',device);
+        txt(x+10,y+57,String(item.rating||'').slice(0,18),11,'#405a78',device);
         for(const p of terminals){
             const {end}=p,chosen=wireStart&&W.key(wireStart)===W.key(end);
             const label='Q'+(index+1)+' · '+(end.side==='top'?'Г':'Д')+(end.pole+1);
@@ -309,6 +313,7 @@ function renderConnectionsSchematic() {
     const preview=wireStart&&ends.get(W.key(wireStart));
     if(preview)node('path',{'data-wire-preview':'1','data-x':preview.x,'data-y':preview.y,
         fill:'none',stroke:'#1254ed','stroke-width':2,'stroke-dasharray':'5 3','pointer-events':'none'});
+    if(layout.unresolved)txt(25,27,'Провери цикличните връзки и зависимите апарати: '+layout.unresolved,14,'#923c05');
     if(!items.length)txt(32,42,'Избери апарат от каталога, за да започнеш.',16);
     $('bom').textContent=items.map(it=>[it.sku,it.name,it.rating].filter(Boolean).join(' · ')).join(' | ');
     $('summary').textContent='Апарати: '+items.length+' · връзки: '+connections.length;
@@ -366,5 +371,137 @@ $('autoArrange').onclick=()=>{if(bars.length)return status('Автоматичн
     return status('Предложена подредба на плоча · провери монтажните отстъпи и трасетата.');
 }let r=0,c=0;const arranged=[];for(const source of items){if(c+source.width>modules){r++;c=0}if(r>=rows)return status('Недостатъчно място — проектът е запазен без промени.');const it={...source,row:r,col:c};delete it.x;delete it.y;arranged.push(it);c+=source.width}items=arranged;selected=-1;active=-1;redraw();showSelection();status('Апаратите са подредени по DIN редове.');};
 document.addEventListener('keydown',e=>{if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if(e.key==='Escape'){stopWire();cancel();}if(e.key==='Enter'&&editing)finish()});
+
+for(const control of [topAlign,leftAlign,groupButton,clearGroup])control.classList.add('cad-mount-only');
+const projectTools=document.querySelector('.toolbar');
+const supply=document.createElement('select');
+supply.setAttribute('aria-label','Захранваща клема за новия автомат');
+projectTools.append(supply);
+function refreshSupply(){
+    const previous=supply.value, previousSource=supply.selectedOptions[0]?.source;
+    supply.replaceChildren(new Option('Без автоматична връзка',''));
+    items.forEach((item,index)=>{
+        const type=item.catalogType||item.type;
+        if(!['MAIN','MCB','RCD','RCBO'].includes(type))return;
+        for(let pole=0;pole<W.poleCount(item);pole++){
+            const end={device:item.connectionId,side:'bottom',pole};
+            if(end.device&&connections.some(link=>[link.from,link.to].some(t=>W.key(t)===W.key(end))))continue;
+            const option=new Option('От Q'+(index+1)+' · долна '+(pole+1),index+':'+pole);
+            option.source=item;
+            supply.add(option);
+        }
+    });
+    if([...supply.options].some(o=>o.value===previous&&o.source===previousSource))supply.value=previous;
+}
+window.addEventListener('pdg-cad-change',refreshSupply);
+button(projectTools,'Добави към схемата',()=>{
+    if(mode!=='din')return status('За свободен монтаж постави апарата върху плочата.');
+    const width=selectedCatalog?.modules||types[tool]?.[1];
+    const origin=supply.selectedOptions[0];
+    const source=origin?.source;
+    if(source){
+        const type=selectedCatalog?.type||tool;
+        if(!items.includes(source)||type!=='MCB'||(selectedCatalog?.poles||width)!==1||
+            !['L1','L2','L3'].includes(phaseSelect.value))
+            return status('За автоматична връзка избери фазов изход и еднополюсен автомат. Другите връзки се чертаят по клеми.');
+        if(!confirm(origin.text+' → горна клема 1 · '+phaseSelect.value+
+            '. Потвърди, че избраният изход е фазов и допуска тази връзка.'))return;
+    }
+    if(!width)return status('Първо избери апарат от каталога.');
+    for(let r=0;r<rows;r++)for(let c=0;c+width<=modules;c++){
+        if(items.some(it=>it.row===r&&it.col<c+width&&it.col+it.width>c))continue;
+        const before=items.length;
+        view='front';
+        place(r,c);
+        placing=false;
+        if(source&&items.length>before){
+            const target=items.at(-1);
+            const sourceId=source.connectionId||crypto.randomUUID();
+            target.connectionId=crypto.randomUUID();
+            const link={
+                from:{device:sourceId,side:'bottom',pole:Number(origin.value.split(':')[1])},
+                to:{device:target.connectionId,side:'top',pole:0},
+                phase:phaseSelect.value,bends:[]
+            };
+            try{
+                W.validate(items.map(it=>it===source?{...it,connectionId:sourceId}:it),[...connections,link]);
+                source.connectionId=sourceId;
+                connections.push(link);
+            }catch(error){
+                items.pop();
+                selected=-1;
+                setView('schematic');
+                showSelection();
+                return status(error.message);
+            }
+        }
+        supply.value='';
+        setView('schematic');
+        status(items.length===before?'Провери размерите на апарата и корпуса.':'Поставен на DIN '+(r+1)+' · позиция '+(c+1));
+        return;
+    }
+    status('Липсват последователни свободни модули.');
+},'cadInsert');
+button(projectTools,'Избор на монтаж',()=>{
+    const dialog=document.createElement('dialog');
+    const heading=document.createElement('h2');
+    heading.textContent='Избор на монтаж';
+    const note=document.createElement('p');
+    const oversized=items.some(it=>widthOf(it)>modules*18||heightOf(it)>pitch()||it.width>modules);
+    const count=items.reduce((sum,it)=>sum+it.width,0);
+    note.textContent='Заетост '+count+' / '+(modules*rows)+' M. '+(oversized||mode==='free'?
+        'Прегледай свободния монтаж върху плоча.':'Провери DIN съвместимостта и отстоянията на апаратите.');
+    dialog.append(heading,note);
+    for(const [value,label] of [['din','Редово табло'],['free','Монтажна плоча']]){
+        button(dialog,label,()=>{
+            dialog.close();
+            if(value!==mode){
+                if(bars.length||connections.some(link=>link.bends.length))
+                    return status('Провери ръчните трасета и шините преди смяна на монтажа.');
+                $('boardMode').value=value;
+                $('boardMode').dispatchEvent(new Event('change'));
+                if(value!==mode)return;
+            }
+            setView('front');
+        });
+    }
+    button(dialog,'Назад',()=>dialog.close());
+    dialog.onclose=()=>dialog.remove();
+    document.body.append(dialog);
+    dialog.showModal();
+},'cadMount');
+const canvas=$('drawing').parentElement;
+button(projectTools,'Скрий панелите',function(){
+    const hidden=document.body.classList.toggle('cad-wide');
+    this.textContent=hidden?'Покажи панелите':'Скрий панелите';
+    redraw();
+});
+let zoom=1;
+function scaleDrawing(factor){
+    zoom=Math.max(.4,Math.min(4,zoom*factor));
+    $('drawing').style.zoom=String(zoom);
+}
+button(projectTools,'−',()=>scaleDrawing(1/1.2));
+button(projectTools,'100%',()=>scaleDrawing(1/zoom));
+button(projectTools,'+',()=>scaleDrawing(1.2));
+canvas.addEventListener('wheel',event=>{
+    if(!event.ctrlKey)return;
+    event.preventDefault();
+    scaleDrawing(event.deltaY<0?1.12:1/1.12);
+},{passive:false});
+let pan;
+canvas.addEventListener('pointerdown',event=>{
+    if(event.button!==1)return;
+    event.preventDefault();
+    event.stopPropagation();
+    canvas.setPointerCapture(event.pointerId);
+    pan={x:event.clientX+canvas.scrollLeft,y:event.clientY+canvas.scrollTop};
+},true);
+canvas.addEventListener('pointermove',event=>{
+    if(!pan)return;
+    canvas.scrollLeft=pan.x-event.clientX;
+    canvas.scrollTop=pan.y-event.clientY;
+});
+canvas.addEventListener('lostpointercapture',()=>{pan=null;});
 document.querySelectorAll('[data-type]').forEach(b=>b.addEventListener('click',()=>{stopWire();placing=true;redraw()}));window.PDGCad={arm(value=true){stopWire();placing=value;redraw()},project:data,restore:restoreAccountProject,cabinet:()=>({...cabinet}),chooseCabinet(p){if(!p||p.widthMm<200||p.heightMm<200||p.depthMm<50)return false;const nr=Number(p.specifications?.['Редове'])||rows,nm=Number(p.specifications?.['Брой модули на ред'])||modules,w=p.widthMm-Math.min(96,p.widthMm*.16),h=p.heightMm-125;if(mode==='din'&&(nm*18>w||items.some(it=>it.row>=nr||it.col+it.width>nm||heightOf(it)>Math.max(95,(p.heightMm-180)/nr)))||items.some(it=>{const pos=position(it);return it.depthMm>p.depthMm||(mode==='free'&&(pos.x+widthOf(it)>w||pos.y+heightOf(it)>h))})||bars.some(b=>b.points.some(q=>q.x>w||q.y>h||q.z>p.depthMm)))return status('Елементите не се побират в този корпус.'),false;cabinet={sku:p.sku,widthMm:p.widthMm,heightMm:p.heightMm,depthMm:p.depthMm};if(mode==='din'&&[12,18,24,36].includes(nm)&&nr>=1&&nr<=8){rows=nr;modules=nm;$('rows').value=rows;$('modules').value=modules}redraw();status('Избран корпус '+p.sku);return true}};$('drawing').setAttribute('tabindex','0');document.title='PDG Electric CAD | PDG Systems';document.querySelector('header b').textContent='PDG Electric CAD';redraw();
 })();

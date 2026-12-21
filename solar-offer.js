@@ -103,6 +103,81 @@
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),35000);
     try{const r=await fetch('api/solar-yield.php?'+params,{cache:'no-store',signal:controller.signal});if(!r.ok)throw Error();const d=await r.json();if(!(d.annual_kwh_per_kwp>0))throw Error();return {...d,kwh:d.annual_kwh_per_kwp*roof.kwp};}finally{clearTimeout(timer);}
   }
+  const solarId=Number(new URL(location.href).searchParams.get('project'));
+  const selectedBoards=new Map();
+  async function boardPrices(){
+    const response=await fetch('api/electric-board.php?prices=1&solar='+solarId,{cache:'no-store'});
+    if(!response.ok)throw Error('Грешка при зареждане на свързаните табла.');
+    return (await response.json()).boards;
+  }
+  if(Number.isSafeInteger(solarId)&&solarId>0){
+    const box=document.createElement('fieldset');
+    const heading=document.createElement('legend');
+    heading.textContent='Electric CAD · обща оферта';
+    const refresh=document.createElement('button');
+    refresh.type='button';
+    refresh.textContent='Покажи свързаните табла';
+    const list=document.createElement('div');
+    refresh.onclick=async()=>{
+      refresh.disabled=true;
+      selectedBoards.clear();
+      invalidate();
+      list.textContent='Зареждане…';
+      try{
+        const boards=await boardPrices();
+        list.textContent=boards.length?'Включи само непокрити разходи. Посочи вече включените материали без ДДС за всяко табло. Трудът се задава в монтажа на Solar CAD.':'Няма присъединени табла.';
+        for(const board of boards){
+          const line=document.createElement('p');
+          const label=document.createElement('label');
+          const check=document.createElement('input');
+          check.type='checkbox';
+          const credit=document.createElement('input');
+          credit.type='number';credit.step='0.01';credit.min='0';credit.value='0';
+          credit.disabled=true;
+          credit.setAttribute('aria-label','Включена сума без ДДС за '+board.number);
+          const amount=board.materialsCents;
+          if(amount!==null)credit.max=String(amount/100);
+          label.append(check,' '+board.number+' · '+board.name+' · рев. '+board.revision+
+            (board.newer?' (има нова версия)':'')+' · '+(amount===null?'По запитване':money(amount)));
+          check.onchange=()=>{
+            credit.disabled=!check.checked||amount===null;
+            if(check.checked)selectedBoards.set(board.id,{board,credit});
+            else selectedBoards.delete(board.id);
+            invalidate();
+          };
+          credit.oninput=invalidate;
+          line.append(label,' Вече включени € ',credit);
+          list.append(line);
+        }
+      }catch(error){list.textContent=error.message;}
+      finally{refresh.disabled=false;}
+    };
+    box.append(heading,refresh,list);
+    $('solar-offer-settings').append(box);
+  }
+  async function includeBoards(prices){
+    const selected=[...selectedBoards.values()];
+    const current=await boardPrices();
+    let deductions=0;
+    const original=prices.subtotal;
+    for(const {board,credit} of selected){
+      const live=current.find(b=>b.id===board.id);
+      if(!live||live.revision!==board.revision||live.materialsCents!==board.materialsCents)
+        throw Error('Табло или цена е променена. Зареди отново свързаните табла.');
+      const amount=live.materialsCents;
+      const name=live.number+' · рев. '+live.revision+' · материали';
+      prices.rows.push({name,qty:1,unit:amount,total:amount});
+      if(amount===null){prices.complete=false;continue;}
+      if(!credit.checkValidity())throw Error('Провери приспадането за '+live.number);
+      const deduction=Math.round(Number(credit.value)*100);
+      deductions+=deduction;
+      if(deductions>original)throw Error('Приспаданията надвишават стойността на соларната система.');
+      if(deduction)prices.rows.push({name:'Вече включено · '+live.number,qty:1,unit:-deduction,total:-deduction});
+      prices.subtotal+=amount-deduction;
+    }
+    prices.vat=Math.round(prices.subtotal*0.2);
+    prices.total=prices.subtotal+prices.vat;
+  }
   $('offer-generate').onclick=async()=>{
     // Re-read product characteristics so administrative edits cannot leave stale voltage limits.
     const generate=$('offer-generate');if(generate.disabled)return;generate.disabled=true;try{if(field('inverter').value)await loadElectrical(false);}finally{generate.disabled=false;}
@@ -115,6 +190,11 @@
       if(s.yieldMode==='manual'&&!(Number(s.manualYield)>0))throw Error('Въведете специфичен годишен добив за ръчната оценка.');
       if(summary.roofs.filter(r=>r.count).length>20)throw Error('Офертата поддържа до 20 ската с панели.');
       prices=core.costs(summary,s);
+      if(selectedBoards.size){
+        const version=++generation;
+        await includeBoards(prices);
+        if(version!==generation)return;
+      }
       if(prices.rows.some(r=>r.name==='Монтаж и останали материали')||!prices.rows.some(r=>r.name==='Останали материали'))throw Error('Изчисленията са от стара версия. Обновете страницата и генерирайте офертата отново.');
       if(s.installMode==='perW'&&s.installCentsPerW!==''&&prices.rows.find(r=>r.name==='Монтаж — общо по мощност')?.total!==Math.round(summary.kwp*1000*Number(s.installCentsPerW)))throw Error('Несъответствие в изчислението на монтажа. Обновете страницата.');
       strings=core.stringPlan(window.PDGSolarProject.snapshot(),electricalSpec,s.minTemperature);

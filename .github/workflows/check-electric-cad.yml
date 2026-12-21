@@ -1,5 +1,7 @@
 name: Check Electric CAD
 on:
+  push:
+    branches: [feature/cad-integrated-boards]
   pull_request:
     paths:
       - 'electrical-*'
@@ -19,3 +21,29 @@ jobs:
           for script in electrical-{board,qr,catalog,connections,cad-design,quote}.js; do
             node --check "$script" || exit 1
           done
+  board-flow:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_DATABASE: pdg_test
+          MYSQL_ROOT_PASSWORD: test-root-password
+          MYSQL_ROOT_HOST: '%'
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -ptest-root-password"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Exercise the board registry and combined offers
+        run: |
+          php tests/bootstrap-account-ci.php
+          php -d auto_prepend_file=/tmp/pdg-test-https.php -S 127.0.0.1:8199 -t . > /tmp/board-test.log 2>&1 &
+          trap 'cat /tmp/board-test.log' ERR
+          curl --retry 5 --retry-connrefused -fsS -o /dev/null http://127.0.0.1:8199/api/account-draft.php?action=session
+          python3 tests/cad_board_flow.py
+          npm install --prefix /tmp/pdg-cad --no-audit --no-fund jsdom@26
+          export PDG_JSDOM=/tmp/pdg-cad/node_modules/jsdom
+          node tests/electrical_editor_regression_test.cjs
+          node tests/solar_quote_version_ui_test.js
