@@ -131,3 +131,53 @@
   .pdg-store-product .image-panel { min-height:210px; }
   .pdg-store-product .product-image { max-height:310px; }
 }
+
+@media (max-width: 760px) {
+  /* Give the shop launchers their own row above the categories. */
+  body.pdg-store-shop {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto;
+  }
+  .pdg-store-shop > :is(header,main,footer) { grid-column: 1 / -1; }
+  .pdg-store-shop > #pdg-ai-chat-link {
+    position: static !important;
+    grid-area: 2 / 1;
+    justify-self: end;
+    align-self: center;
+  }
+  .pdg-store-shop > #pdg-help {
+    position: static;
+    grid-area: 2 / 2;
+    margin: 6px 16px 6px 10px;
+  }
+  .pdg-store-shop .banner .btn {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .pdg-store-product > #pdg-help {
+    position: static;
+    width: fit-content;
+    margin: 12px 16px 12px auto;
+  }
+  :is(.pdg-store-shop,.pdg-store-product) #pdg-panel {
+    z-index: 9999;
+    position: fixed;
+    right: 12px;
+    bottom: 12px;
+  }
+
+  /* Keep descriptions before specifications, below the purchase controls. */
+  .pdg-store-product .product-layout { gap: 8px; }
+  .pdg-store-product #image-caption { margin: 0; font-size: 14px; }
+  .pdg-store-product :is(#category,#code,h1) { margin-bottom: 5px; }
+  .pdg-store-product h1 { font-size: 23px; }
+  .pdg-store-product .product-action-stack { gap: 6px; margin-top: 8px; }
+  .pdg-store-product .product-layout > div:first-child { display: contents; }
+  .pdg-store-product #description-section { order: 1; margin-top: 0; }
+  .pdg-store-product #photo.image-panel { min-height: 0; padding: 8px; }
+  .pdg-store-product #photo .product-image {
+    height: clamp(160px, 48vw, 260px);
+    object-fit: contain;
+  }
+}
