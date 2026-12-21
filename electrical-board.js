@@ -174,12 +174,16 @@ async function loadSolarProjects(){
   for(const project of result.projects)solar.add(new Option(project.name,String(project.id)));
   if(!result.more)break;
  }
+ const preferred=new URL(location.href).searchParams.get('solar');
+ if(preferred&&[...solar.options].some(o=>o.value===preferred))solar.value=preferred;
  solar.hidden=false;
  attach.hidden=false;
 }
 attach.onclick=async()=>{
  if(!registered||!solar.value)return;
  attach.disabled=true;
+ solar.disabled=true;
+ issue.disabled=true;
  try{
   const {csrf}=await request('api/account-draft.php?action=session');
   const {id,board}=registered;
@@ -193,7 +197,7 @@ attach.onclick=async()=>{
   status.append(target);
  }catch{
   status.textContent='Таблото не е присъединено. Провери проекта и опитай отново.';
- }finally{attach.disabled=false;}
+ }finally{attach.disabled=false;solar.disabled=false;issue.disabled=false;}
 };
 issue.onclick=async()=>{
  const url=new URL(location.href);

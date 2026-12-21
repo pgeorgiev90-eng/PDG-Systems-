@@ -103,14 +103,15 @@
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),35000);
     try{const r=await fetch('api/solar-yield.php?'+params,{cache:'no-store',signal:controller.signal});if(!r.ok)throw Error();const d=await r.json();if(!(d.annual_kwh_per_kwp>0))throw Error();return {...d,kwh:d.annual_kwh_per_kwp*roof.kwp};}finally{clearTimeout(timer);}
   }
-  const solarId=Number(new URL(location.href).searchParams.get('project'));
+  const currentSolarId=()=>Number(new URL(location.href).searchParams.get('project'));
+  let solarId=currentSolarId();
   const selectedBoards=new Map();
   async function boardPrices(){
     const response=await fetch('api/electric-board.php?prices=1&solar='+solarId,{cache:'no-store'});
     if(!response.ok)throw Error('Грешка при зареждане на свързаните табла.');
     return (await response.json()).boards;
   }
-  if(Number.isSafeInteger(solarId)&&solarId>0){
+  if(!new URL(location.href).searchParams.has("support")){
     const box=document.createElement('fieldset');
     const heading=document.createElement('legend');
     heading.textContent='Electric CAD · обща оферта';
@@ -119,13 +120,19 @@
     refresh.textContent='Покажи свързаните табла';
     const list=document.createElement('div');
     refresh.onclick=async()=>{
+      solarId=currentSolarId();
+      if(!Number.isSafeInteger(solarId)||solarId<1){
+        selectedBoards.clear();
+        list.textContent='Първо запази соларния проект в акаунта.';
+        return;
+      }
       refresh.disabled=true;
       selectedBoards.clear();
       invalidate();
       list.textContent='Зареждане…';
       try{
         const boards=await boardPrices();
-        list.textContent=boards.length?'Включи само непокрити разходи. Посочи вече включените материали без ДДС за всяко табло. Трудът се задава в монтажа на Solar CAD.':'Няма присъединени табла.';
+        list.textContent=boards.length?'Текущи каталожни цени без ДДС. Включи само непокрити разходи. Посочи вече включените материали без ДДС за всяко табло. Трудът се задава в монтажа на Solar CAD.':'Няма присъединени табла.';
         for(const board of boards){
           const line=document.createElement('p');
           const label=document.createElement('label');
@@ -156,8 +163,10 @@
     $('solar-offer-settings').append(box);
   }
   async function includeBoards(prices){
+    if(currentSolarId()!==solarId)throw Error('Проектът е сменен. Зареди отново таблата.');
     const selected=[...selectedBoards.values()];
     const current=await boardPrices();
+    if(currentSolarId()!==solarId)throw Error('Проектът е сменен. Зареди отново таблата.');
     let deductions=0;
     const original=prices.subtotal;
     for(const {board,credit} of selected){

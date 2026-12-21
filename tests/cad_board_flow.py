@@ -24,7 +24,7 @@ def save(editor,name,project,**meta):
     return result['meta']['id']
 
 api='api/electric-board.php'
-electric={'version':2,'items':[{'type':'MCB','name':'private-client','rating':'B16','sku':'BM617116'}],
+electric={'version':2,'items':[{'type':'MCB','name':'private-client','rating':'B16','sku':'BM617116--'}],
           'cabinet':{'sku':'WSA8060260'},'connections':[],'busbars':[]}
 panel=save('electric','private-project',electric)
 solar=save('solar','Solar',{'version':1,'planes':[]})
@@ -44,7 +44,7 @@ for _ in range(2):
 req(owner,'api/electric-catalog.php')
 status,result=req(owner,api+'?prices=1&solar='+str(solar))
 assert status==200 and len(result['boards'])==1,result
-assert 'materialsCents' in result['boards'][0]
+assert result['boards'][0]['materialsCents']==21016,result
 electric['items'][0]['rating']='C16'
 save('electric','private-project',electric,id=panel,revision=1)
 assert 'B16' in urllib.request.urlopen(url).read().decode()

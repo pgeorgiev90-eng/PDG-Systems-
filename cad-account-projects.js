@@ -108,8 +108,25 @@ document.addEventListener('DOMContentLoaded',()=>{
    const {boards}=await response.json();
    list.replaceChildren();
    if(!boards.length)show('Няма присъединени табла.');
-   for(const board of boards)show(board.number+' · '+board.name+' · Ревизия '+board.revision+
+   for(const board of boards){
+    const row=document.createElement('li');
+    const link=document.createElement('a');
+    link.href='electrical-cad.php?project='+board.id;
+    link.target='_blank';
+    link.rel='noopener';
+    link.textContent=board.number+' · '+board.name;
+    row.append(link,' · Ревизия '+board.revision+
      (board.newer?' · Има по-нова версия в Electric CAD':''));
+    list.append(row);
+   }
+   const create=document.createElement('a');
+   create.href='electrical-cad.php?fresh=1&solar='+id;
+   create.textContent='Създай табло за този проект';
+   create.target='_blank';
+   create.rel='noopener';
+   const row=document.createElement('li');
+   row.append(create);
+   list.append(row);
   }catch{list.replaceChildren();show('Таблата временно са недостъпни.');}
  };
 });

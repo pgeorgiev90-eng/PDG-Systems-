@@ -448,12 +448,18 @@ button(projectTools,'Избор на монтаж',()=>{
     heading.textContent='Избор на монтаж';
     const note=document.createElement('p');
     const oversized=items.some(it=>widthOf(it)>modules*18||heightOf(it)>pitch()||it.width>modules);
+    const plateRequired=items.some(it=>['MCCB','ACB'].includes(it.catalogType||it.type));
+    const knownModuleTypes=items.every(it=>['MCB','RCBO','RCD','BLANK'].includes(it.catalogType||it.type));
     const count=items.reduce((sum,it)=>sum+it.width,0);
-    note.textContent='Заетост '+count+' / '+(modules*rows)+' M. '+(oversized||mode==='free'?
-        'Прегледай свободния монтаж върху плоча.':'Провери DIN съвместимостта и отстоянията на апаратите.');
+    const recommendation=oversized||plateRequired||count>modules*rows?'free':
+        items.length&&knownModuleTypes?'din':null;
+    note.textContent='Заетост '+count+' / '+(modules*rows)+' M. '+(recommendation==='free'?
+        'Предложение: монтажна плоча. Провери размерите, отстоянията и закрепването.':
+        recommendation==='din'?'Предложение: редово табло. Потвърди DIN съвместимостта.':
+        'Избери монтаж според каталожните данни за закрепване.');
     dialog.append(heading,note);
     for(const [value,label] of [['din','Редово табло'],['free','Монтажна плоча']]){
-        button(dialog,label,()=>{
+        const option=button(dialog,label,()=>{
             dialog.close();
             if(value!==mode){
                 if(bars.length||connections.some(link=>link.bends.length))
@@ -461,9 +467,13 @@ button(projectTools,'Избор на монтаж',()=>{
                 $('boardMode').value=value;
                 $('boardMode').dispatchEvent(new Event('change'));
                 if(value!==mode)return;
+                document.querySelectorAll('.cad-mode [data-mode]').forEach(control=>{
+                    control.classList.toggle('primary',control.dataset.mode===mode);
+                });
             }
             setView('front');
         });
+        option.classList.toggle('primary',value===recommendation);
     }
     button(dialog,'Назад',()=>dialog.close());
     dialog.onclose=()=>dialog.remove();
