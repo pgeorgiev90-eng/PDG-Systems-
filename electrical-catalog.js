@@ -61,6 +61,22 @@ function render(){const q=norm(search.value);filterTitle.textContent='Техни
 function renderCabinet(){const c=PDGCad.cabinet(),p=byCode.get(norm(c.sku));boardCard.replaceChildren();const title=document.createElement('strong');title.textContent=p?p.sku:'▢ Корпус';const specs=document.createElement('p');specs.textContent=`${c.widthMm} × ${c.heightMm} × ${c.depthMm} mm`;const button=document.createElement('button');button.textContent='Избери корпус от каталога';button.onclick=()=>{category='ENCLOSURE';search.value='';render();left.scrollTop=0};boardCard.append(title,specs,button)}
 function fromProduct(p,row,col){return {type:'CAT',width:p.modules,row,col,name:p.name,rating:p.rating,sku:p.sku,manufacturer:p.manufacturer,widthMm:p.widthMm,heightMm:p.heightMm,depthMm:p.depthMm,imageUrl:p.imageUrl,poles:p.poles,catalogType:p.type}}
 const initialItems=items;const openingSavedOrNew=new URLSearchParams(location.search);let initialDemo=!openingSavedOrNew.has('support')&&!openingSavedOrNew.has('project')&&openingSavedOrNew.get('fresh')!=='1'&&items.length>0&&items.every(it=>!it.sku);const oldDemo=$('demo').onclick;$('demo').onclick=()=>{oldDemo();sample()};
+// Illustrative single-line topology only. Never infer links in a user's board.
+if(initialDemo){
+ const names=['Главен','Група 1','Група 2','Хол','Спалня','Кухня','Фурна','Бойлер','Пералня','Климатик','Коридор'];
+ const demo=names.map((name,i)=>({
+    name,type:i===0?'MAIN':i<3?'RCD':'MCB',width:i<3?2:1,
+    rating:i===0?'2P':i<3?'30 mA':[3,4,10].includes(i)?'B10':'B16',
+    row:i<3?0:i<7?1:2,col:i<3?i*4:(i-3)%4,connectionId:'demo-'+i
+ }));
+ const links=demo.slice(1).map((it,k)=>({
+    from:{device:demo[k<2?0:k<6?1:2].connectionId,side:'bottom',pole:0},
+    to:{device:it.connectionId,side:'top',pole:0},phase:'L1',bends:[]
+ }));
+ PDGCad.restore({...PDGCad.project(),project:'ТП-01 · Учебен пример · Само фазови връзки',mode:'din',rows:3,modules:18,items:demo,connections:links,busbars:[]});
+ selected=5;setView('schematic');showSelection();
+ $('status').textContent='Учебна схема · Само фазови връзки. Не е монтажна документация.';
+}
 function sample(){const box=byCode.get(norm('WSA8060260'));if(box)PDGCad.chooseCabinet(box);const picks=[['BM617332',0,0],['BC054103',0,6],['BM617116',1,0],['BM617116',1,2],['BM617116',1,4],['BM617120',1,6],['BM617316',1,8],['BZ326471',2,0],['BZ326471',2,3]];const next=picks.flatMap(([sku,r,c])=>{const p=byCode.get(norm(sku));return p&&c+p.modules<=modules&&r<rows?[fromProduct(p,r,c)]:[]});if(next.length){items=next;selected=-1;redraw();showSelection()}renderCabinet()}
 search.oninput=()=>{limit=24;if(search.value.trim())category='';render()};
 const originalSelection=showSelection;showSelection=function(){originalSelection();const it=items[selected];if(!it?.sku||!$('editName'))return;const p=byCode.get(norm(it.sku)),el=$('selection'),head=document.createElement('div');head.className='electric-selected-product';if(/^https:\/\/image\.schrackcdn\.com\//.test(it.imageUrl||'')){const img=document.createElement('img');img.src=it.imageUrl;img.alt='';head.append(img)}const title=document.createElement('strong');title.textContent=it.sku;head.append(title);el.prepend(head);const detail=document.createElement('p');detail.className='hint';detail.textContent=`${it.widthMm||it.width*18} × ${it.heightMm||'—'} × ${it.depthMm||'—'} mm · ${publicPrice(p)===null?'Цена при запитване':fmt(p.unitPrice)+' без ДДС'+(p.priceSource==='schrack_2026_06'?' · справочна':'')}`;el.append(detail);};
@@ -91,5 +107,5 @@ async function lookupExact(sku){
  return exactLookups.get(code);
 }
 window.PDGElectricCatalog={lookupExact,find:sku=>byCode.get(norm(sku)),rate:(w,t)=>{const r=rates.find(x=>Number(x.width_mm)===Number(w)&&Number(x.thickness_mm)===Number(t));return r?Number(r.price_per_m_cents)/100:null},online:()=>online,ready:null};
-window.PDGElectricCatalog.ready=(async()=>{try{const r=await fetch('api/electric-catalog.php',{cache:'no-store'});if(!r.ok)throw Error();const data=await r.json();if(!Array.isArray(data.products))throw Error();products=data.products;rates=data.busbarRates||[];online=true}catch{try{const r=await fetch('database/electrical-catalog-public.json');if(!r.ok)throw Error();products=(await r.json()).products||[];const ref=await fetch('database/electrical-reference-prices-public.json').then(r=>r.ok?r.json():{}).catch(()=>({}));rates=Object.values(ref.busbarRates||{});for(const p of products){const cents=ref.products?.[norm(p.sku)];if(Number.isInteger(cents)){p.unitPrice=cents/100;p.priceSource='schrack_2026_06'}}}catch{products=[]}}for(const p of products){byCode.set(norm(p.sku),p);if(p.ean)byCode.set(norm(p.ean),p)}render();if(initialDemo&&items===initialItems&&items.every(it=>!it.sku))sample();renderCabinet();document.dispatchEvent(new Event('pdg-electric-catalog-ready'))})();
+window.PDGElectricCatalog.ready=(async()=>{try{const r=await fetch('api/electric-catalog.php',{cache:'no-store'});if(!r.ok)throw Error();const data=await r.json();if(!Array.isArray(data.products))throw Error();products=data.products;rates=data.busbarRates||[];online=true}catch{try{const r=await fetch('database/electrical-catalog-public.json');if(!r.ok)throw Error();products=(await r.json()).products||[];const ref=await fetch('database/electrical-reference-prices-public.json').then(r=>r.ok?r.json():{}).catch(()=>({}));rates=Object.values(ref.busbarRates||{});for(const p of products){const cents=ref.products?.[norm(p.sku)];if(Number.isInteger(cents)){p.unitPrice=cents/100;p.priceSource='schrack_2026_06'}}}catch{products=[]}}for(const p of products){byCode.set(norm(p.sku),p);if(p.ean)byCode.set(norm(p.ean),p)}render();renderCabinet();document.dispatchEvent(new Event('pdg-electric-catalog-ready'))})();
 })();

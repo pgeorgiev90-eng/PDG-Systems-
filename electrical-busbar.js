@@ -334,6 +334,7 @@ redraw=function(){
     const ids=new Set(items.map(it=>it.connectionId).filter(Boolean));
     connections=connections.filter(link=>ids.has(link.from.device)&&ids.has(link.to.device));
     if (wireStart && !ids.has(wireStart.device)) {wireStart=null;wireBends=[];}
+    document.body.classList.toggle('sheet-active',view==='schematic'&&!wiring);
     if (view==='schematic') renderConnectionsSchematic();
     else {boardRender();barsRender();if (view==='front') drawWires(terminalEntries());}
     renderWireList();
@@ -357,7 +358,7 @@ const previousDemo=$('demo').onclick;$('demo').onclick=()=>{stopWire();connectio
 function data(){return {version:2,project:$('project').value,rows,modules,items,mode,cabinet,busbars:bars,connections,quote:window.PDGQuote?.settings()}}
 function download(name,obj){const url=URL.createObjectURL(new Blob([JSON.stringify(obj,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
 $('save').onclick=()=>{try{C.validate(data());download('pdg-electric-cad.json',data())}catch(err){status('Неуспешен запис: '+err.message)}};
-function restoreAccountProject(value){const d=C.validate(value);rows=d.rows;modules=d.modules;items=d.items;bars=d.busbars;connections=d.connections||[];mode=d.mode;cabinet=d.cabinet||{sku:'',widthMm:600,heightMm:800,depthMm:260};window.PDGQuote?.load(d.quote);$('boardMode').value=mode;$('project').value=String(d.project||'Електрическо табло');$('rows').value=rows;$('modules').value=modules;active=-1;selected=-1;setView('front');showSelection();status('Проектът е отворен успешно.')}
+function restoreAccountProject(value){const d=C.validate(value);rows=d.rows;modules=d.modules;items=d.items;bars=d.busbars;connections=d.connections||[];mode=d.mode;cabinet=d.cabinet||{sku:'',widthMm:600,heightMm:800,depthMm:260};window.PDGQuote?.load(d.quote);$('boardMode').value=mode;$('project').value=String(d.project||'Електрическо табло');$('rows').value=rows;$('modules').value=modules;active=-1;selected=-1;setView('schematic');showSelection();status('Проектът е отворен успешно.')}
 $('load').onchange=async e=>{try{const f=e.target.files[0];if(!f)return;if(f.size>1048576)throw Error('Файлът е над 1 MB.');restoreAccountProject(JSON.parse(await f.text()))}catch(err){status('Грешка при отваряне: '+err.message)}finally{e.target.value=''}};
 const previousBoard=$('newBoard').onclick;$('newBoard').onclick=()=>{if(mode==='din'&&Number($('modules').value)*18>usableW())return status('Избери по-широк корпус.');previousBoard()};
 $('autoArrange').onclick=()=>{if(bars.length)return status('Автоматичното подреждане е блокирано при начертани шини. Премести апаратите и точките заедно ръчно.');if(mode==='free'){
@@ -490,6 +491,7 @@ let zoom=1;
 function scaleDrawing(factor){
     zoom=Math.max(.4,Math.min(4,zoom*factor));
     $('drawing').style.zoom=String(zoom);
+    if($('liveSheet'))$('liveSheet').style.zoom=String(zoom);
 }
 button(projectTools,'−',()=>scaleDrawing(1/1.2));
 button(projectTools,'100%',()=>scaleDrawing(1/zoom));
