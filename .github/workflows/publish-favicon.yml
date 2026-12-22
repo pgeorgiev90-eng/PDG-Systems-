@@ -1,0 +1,48 @@
+name: Publish PDG favicon only
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/publish-favicon.yml, favicon.ico]
+permissions:
+  contents: read
+concurrency: pdg-favicon
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and publish existing approved icon
+        shell: python
+        env:
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          import ftplib, io, os, ssl, urllib.request
+          from pathlib import Path
+          body=Path('favicon.ico').read_bytes()
+          assert body[:4]==bytes([0,0,1,0]) and len(body)>100
+          with ftplib.FTP_TLS(context=ssl.create_default_context(), timeout=40) as ftp:
+              ftp.connect(os.environ['FTP_HOST'],21)
+              ftp.login(os.environ['FTP_USER'],os.environ['FTP_PASSWORD'])
+              ftp.prot_p();ftp.cwd('/')
+              old=io.BytesIO()
+              try:ftp.retrbinary('RETR favicon.ico',old.write)
+              except ftplib.error_perm as e:
+                  if not str(e).startswith('550'):raise
+              temp='favicon.ico.'+os.environ['GITHUB_SHA'][:12]+'.upload'
+              ftp.storbinary('STOR '+temp,io.BytesIO(body))
+              check=io.BytesIO();ftp.retrbinary('RETR '+temp,check.write)
+              assert check.getvalue()==body
+              ftp.rename(temp,'favicon.ico')
+              try:
+                  with urllib.request.urlopen('https://pdgsystems.bg/favicon.ico?release='+os.environ['GITHUB_SHA'],timeout=30) as r:
+                      assert r.status==200 and r.read()==body
+                  print('PASS: favicon HTTP 200 and exact approved icon')
+              except Exception:
+                  if old.getvalue():
+                      ftp.storbinary('STOR '+temp,io.BytesIO(old.getvalue()));ftp.rename(temp,'favicon.ico')
+                  else:ftp.delete('favicon.ico')
+                  raise
