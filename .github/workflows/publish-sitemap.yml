@@ -32,12 +32,18 @@ jobs:
           with urllib.request.urlopen(request, timeout=60) as response:
               products = json.load(response)['products']
           assert isinstance(products, list) and products, 'Refusing to publish an empty catalog'
-          ids = sorted({int(p['id']) for p in products})
+          by_id = {int(p['id']): str(p['name']) for p in products}
+          ids = sorted(by_id)
+          import re
+          translit = dict(zip('абвгдежзийклмнопрстуфхцчшщъьюя', 'a b v g d e zh z i y k l m n o p r s t u f h ts ch sh sht a y yu ya'.split()))
+          def product_url(i):
+              slug = re.sub(r'[^a-z0-9]+', '-', ''.join(translit.get(c, c) for c in by_id[i].lower())).strip('-')[:100].rstrip('-') or 'artikul'
+              return base + 'product.html?id=' + str(i) + '&slug=' + slug
           assert all(i > 0 for i in ids)
           categories = sorted({str(p['category']).strip() for p in products if p.get('category')})
-          urls = [base, base + 'shop.html', base + 'pokupka-na-izplashtane.html', base + 'catalog.html', base + 'electrical-panels.html', base + 'photovoltaic-systems.html', base + 'zavarsheni-obekti.html', base + 'solax-support.html', base + 'deye-support.html', base + 'help-center.html', base + 'panel-projects.html', base + 'solar-cad.html', base + 'electric-cad.html', base + 'pdg-ems/']
+          urls = [base, base + 'shop.html', base + 'pokupka-na-izplashtane.html', base + 'catalog.html', base + 'electrical-panels.html', base + 'photovoltaic-systems.html', base + 'zavarsheni-obekti.html', base + 'solax-support.html', base + 'deye-support.html', base + 'help-center.html', base + 'panel-projects.html', base + 'pdg-ems/']
           urls += [base + 'catalog.html?category=' + urllib.parse.quote(c, safe='') for c in categories]
-          urls += [base + 'product.html?id=' + str(i) for i in ids]
+          urls += [product_url(i) for i in ids]
           ns = 'http://www.sitemaps.org/schemas/sitemap/0.9'
           ET.register_namespace('', ns)
           root = ET.Element('{'+ns+'}urlset')

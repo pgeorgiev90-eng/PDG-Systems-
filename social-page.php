@@ -115,6 +115,15 @@ try {
             $structured=['@context'=>'https://schema.org','@type'=>'Product','name'=>$p['name'],'sku'=>$p['code'],
                 'brand'=>['@type'=>'Brand','name'=>$p['brand']],'description'=>$full,'url'=>$data['url']];
             if($image)$structured['image']=$image;
+            foreach($fields as $field){
+                $key=mb_strtolower(trim((string)$field['label']),'UTF-8');
+                $value=trim((string)$field['value']);
+                if(in_array($key,['ean','ean-13','gtin','gtin-13','barcode','баркод'],true)&&preg_match('/^(?:\d{8}|\d{12}|\d{13}|\d{14})$/D',$value)){
+                    $digits=str_split($value);$check=(int)array_pop($digits);$sum=0;foreach(array_reverse($digits) as $i=>$digit)$sum+=(int)$digit*($i%2===0?3:1);
+                    if((10-$sum%10)%10===$check)$structured['gtin']=$value;
+                }
+                if(in_array($key,['mpn','manufacturer part number','код на производителя'],true)&&$value!=='')$structured['mpn']=$value;
+            }
             $offer=pdg_product_seo_offer($p,$data['url'],$operations);
             if($offer) {
                 $offer['seller']=['@type'=>'Organization','name'=>'PDG Systems LTD','url'=>$base];
@@ -143,7 +152,7 @@ try {
             'inverters'=>'Инвертори', 'batteries'=>'Батерии', 'mounting'=>'Конструкции и крепежи',
             'bms'=>'BMS модули', 'battery_accessories'=>'Аксесоари за батерии', 'storage'=>'Системи за съхранение',
             'chargers'=>'Зарядни станции', 'energy_management'=>'Енергийно управление', 'system_cabinets'=>'Системни шкафове',
-            'panels'=>'Фотоволтаични панели', 'electrical'=>'Електроапаратура', 'protection'=>'Защити и апаратура',
+            'archive'=>'Архивни модели', 'panels'=>'Фотоволтаични панели', 'electrical'=>'Електроапаратура', 'protection'=>'Защити и апаратура',
             'enclosures'=>'Табла и кутии', 'accessories'=>'Кабели и аксесоари'
         ];
         $params = []; $label = '';
@@ -176,6 +185,48 @@ try {
             }
             $data['url'] = $base.'catalog.html?'.http_build_query($params, '', '&', PHP_QUERY_RFC3986);
         }
+        // Server-render the same public catalog scope before the interactive filters load.
+        $db = $db ?? pdg_social_db();
+        $rows = $db->query('SELECT id,name,brand,category,code,price,image_url,image_index FROM products WHERE active=1 ORDER BY id')->fetchAll();
+        $scope = static function(array $p,string $section): bool {
+            $c=mb_strtolower(trim($p['category']),'UTF-8');
+            if ($section==='') return true;
+            if ($c==='батерии и аксесоари') {
+                $group=in_array($p['name'],['TB-HS51','TB-HR76','TB-HR140','HS160-PA','TB-LD16'],true)?'batteries':(in_array($p['name'],['TBMS-MCS0800','TBMS-S8-1','TBMS-R76','TBMS-R15','HS160-BA'],true)?'bms':'battery_accessories');
+                return $section===$group;
+            }
+            return match($section) {
+                'inverters'=>str_contains($c,'инвертор'),
+                'batteries'=>in_array($c,['батерии','високоволтови батерии','нисковолтови батерии'],true),
+                'mounting'=>in_array($c,['мини рейл','ламарина','керемида','баласт','наземен','ограда'],true)||str_starts_with($c,'паркинг'),
+                'bms'=>$c==='bms модули','battery_accessories'=>$c==='аксесоари за батерии',
+                'storage'=>$c==='системи за съхранение','chargers'=>$c==='зарядни станции',
+                'energy_management'=>$c==='енергийно управление','system_cabinets'=>$c==='системни шкафове',
+                'archive'=>$c==='архивни модели','panels'=>$c==='фотоволтаични панели','electrical'=>str_starts_with($c,'електроапаратура / '),
+                'protection'=>$c==='защити и апаратура'||(str_starts_with($c,'електроапаратура / ')&&preg_match('/прекъсвачи|защити|защита/u',$c)),
+                'enclosures'=>in_array($c,['табла и кутии','електроапаратура / табла и корпуси'],true),
+                'accessories'=>$c==='кабели и аксесоари',
+                default=>true
+            };
+        };
+        $filtered=array_values(array_filter($rows,static fn($p)=>$scope($p,$params['section']??'')&&(!isset($params['category'])||$p['category']===$params['category'])&&(!isset($params['brand'])||$p['brand']===$params['brand'])));
+        $cards='';
+        foreach(array_slice($filtered,0,24) as $p) {
+            $url=pdg_social_escape(pdg_product_url($p));$name=pdg_social_escape($p['name']);
+            $image=pdg_seo_image($p);
+            $cards.='<article class="card"><a href="'.$url.'" class="product-link">'.($image?'<img class="solax-photo" src="'.pdg_social_escape($image).'" alt="'.$name.'" loading="lazy" decoding="async">':'').'</a><div class="tag">'.pdg_social_escape($p['brand'].' · '.$p['category']).'</div><h2><a class="product-link" href="'.$url.'">'.$name.'</a></h2><div class="code">'.pdg_social_escape('Код: '.$p['code']).'</div><div class="price">'.(is_numeric($p['price'])&&(float)$p['price']>0?pdg_social_escape(number_format(round((float)$p['price']*1.2,2),2,',',' ').' € с ДДС'):'Цена по запитване').'</div><a href="'.$url.'">Разгледай продукта</a></article>';
+        }
+        $template=pdg_seo_fill($template,'products',$cards);
+        $template=pdg_seo_fill($template,'count','Артикули: '.count($filtered));
+        $categoryNav='';
+        foreach($sections as $slug=>$caption) if(array_filter($rows,static fn($p)=>$scope($p,$slug))) $categoryNav.='<a href="catalog.html?section='.$slug.'">'.pdg_social_escape($caption).'</a>';
+        $template=pdg_seo_fill($template,'catalog-sections',$categoryNav);
+        // Keep dedicated category descriptions distinct and grounded in product type.
+        $categoryKey=mb_strtolower($params['category']??'','UTF-8');
+        if(str_contains($categoryKey,'инвертор'))$data['description']=$label.' за фотоволтаични системи. Сравнете мощност, фазност, MPPT входове и съвместимост с батерия при конкретния модел.';
+        elseif(str_contains($categoryKey,'батерии')&&!str_contains($categoryKey,'аксесоар'))$data['description']=$label.' за соларни системи. Сравнете енергия, напрежение, BMS и съвместимост с инвертор по конкретен модел.';
+        elseif($categoryKey==='фотоволтаични панели')$data['description']='Фотоволтаични панели за соларни системи. Сравнете мощност, размери, напрежение и технически характеристики в PDG Systems.';
+        elseif($categoryKey==='баласт')$data['description']='Баластни конструкции и крепежи за фотоволтаични панели. Сравнете компонентите и размерите според монтажната система.';
         $catalogLinks = '';
         if($label!=='')$template=preg_replace_callback('~(<h1[^>]*>).*?(</h1>)~s',static fn($m)=>$m[1].pdg_social_escape($label).$m[2],$template,1);
         $intro=[
