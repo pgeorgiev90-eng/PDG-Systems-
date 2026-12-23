@@ -13,14 +13,14 @@ jobs:
     environment: production
     steps:
       - uses: actions/checkout@v4
-      - name: Verify and publish existing approved icon
+      - name: Verify icon and patch only missing favicon links in deployed pages
         shell: python
         env:
           FTP_HOST: ${{ secrets.FTP_HOST }}
           FTP_USER: ${{ secrets.FTP_USER }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
         run: |
-          import ftplib, io, os, ssl, urllib.request
+          import ftplib, io, os, ssl, urllib.request, re
           from pathlib import Path
           body=Path('favicon.ico').read_bytes()
           assert body[:4]==bytes([0,0,1,0]) and len(body)>100
@@ -46,3 +46,44 @@ jobs:
                       ftp.storbinary('STOR '+temp,io.BytesIO(old.getvalue()));ftp.rename(temp,'favicon.ico')
                   else:ftp.delete('favicon.ico')
                   raise
+
+              # Source control already contains the approved links; patch only the live tag,
+              # never publish stale full-page content or unrelated website changes.
+              pages=['zavarsheni-obekti.html','pdg-ems/index.html','deye-support.html',
+                     'solar-cad.html','electric-cad.html','roof-cad.php','electrical-cad.php',
+                     'my-projects.php','ai-chat/index.html','pdg-ops/index.html','admin-orders.html']
+              tag=b'<link rel="icon" href="/favicon.ico" type="image/x-icon" sizes="16x16 32x32 48x48 64x64">'
+              pattern=rb'<link\b[^>]*\brel\s*=\s*["\'](?:shortcut\s+)?icon["\']'
+              for file in pages:
+                  source=Path(file).read_bytes()
+                  assert re.search(pattern, source, re.I), 'Source favicon link missing: '+file
+                  previous=io.BytesIO()
+                  ftp.retrbinary('RETR '+file,previous.write)
+                  old=previous.getvalue()
+                  if re.search(pattern,old,re.I):
+                      print('ALREADY',file)
+                      continue
+                  match=re.search(rb'<head(?:\s[^>]*)?>',old,re.I)
+                  if match:
+                      new=old[:match.end()]+b'\n'+tag+old[match.end():]
+                  else:
+                      # HTML5 may omit the head start tag (the existing AI landing page).
+                      match=re.search(rb'</title\s*>',old,re.I)
+                      assert match, 'No safe HTML head insertion point: '+file
+                      new=old[:match.end()]+tag+old[match.end():]
+                  temp=file+'.'+os.environ['GITHUB_SHA'][:12]+'.upload'
+                  ftp.storbinary('STOR '+temp,io.BytesIO(new))
+                  verify=io.BytesIO();ftp.retrbinary('RETR '+temp,verify.write)
+                  assert verify.getvalue()==new
+                  ftp.rename(temp,file)
+                  try:
+                      verify=io.BytesIO();ftp.retrbinary('RETR '+file,verify.write)
+                      assert verify.getvalue()==new
+                      if file.endswith('.html'):
+                          url='https://pdgsystems.bg/'+file+'?favicon_release='+os.environ['GITHUB_SHA'][:12]
+                          with urllib.request.urlopen(url,timeout=30) as resp:
+                              assert resp.status==200 and re.search(pattern,resp.read(),re.I)
+                      print('PATCHED',file)
+                  except Exception:
+                      ftp.storbinary('STOR '+temp,io.BytesIO(old));ftp.rename(temp,file)
+                      raise
