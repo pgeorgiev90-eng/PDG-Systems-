@@ -1,5 +1,9 @@
 name: Publish OPS landing page
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['pdg-ops/index.html']
 permissions:
   contents: read
 concurrency:
