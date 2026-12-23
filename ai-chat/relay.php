@@ -216,6 +216,20 @@ try {
     }
     $owner = $primaryWorker ? 'w550' : 'legacy';
 
+    // Authenticated, expiring primary pause for a planned GPU maintenance window.
+    // The existing legacy consumer can continue serving all public requests.
+    if ($op === 'maintenance' && $primaryWorker) {
+        $duration = $body['seconds'] ?? null;
+        if (!is_int($duration) || $duration < 0 || $duration > 900) {
+            reply(400, ['error'=>'Invalid maintenance duration']);
+        }
+        $db->exec('BEGIN IMMEDIATE');
+        $q = $db->prepare('UPDATE primary_route SET cooldown_until=? WHERE id=1');
+        $q->execute([$duration === 0 ? 0 : $now+$duration]);
+        $db->exec('COMMIT');
+        reply(200, ['ok'=>true,'paused_seconds'=>$duration]);
+    }
+
     if ($op === 'claim') {
         $db->exec('BEGIN IMMEDIATE');
         if ($primaryWorker) {
