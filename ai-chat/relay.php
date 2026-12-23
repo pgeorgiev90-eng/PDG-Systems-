@@ -68,6 +68,16 @@ try {
     $db->exec('CREATE TABLE IF NOT EXISTS feedback_retries (
         parent_id TEXT PRIMARY KEY, revision_id TEXT NOT NULL UNIQUE, created INTEGER NOT NULL
     )');
+    // Dedicated W550 route: a fresh authenticated heartbeat takes priority.
+    // The existing worker remains eligible for fallback if the primary is offline.
+    $db->exec('CREATE TABLE IF NOT EXISTS primary_route (
+        id INTEGER PRIMARY KEY CHECK(id=1), last_seen INTEGER NOT NULL DEFAULT 0,
+        cooldown_until INTEGER NOT NULL DEFAULT 0
+    )');
+    $db->exec('INSERT OR IGNORE INTO primary_route(id,last_seen,cooldown_until) VALUES(1,0,0)');
+    $db->exec('CREATE TABLE IF NOT EXISTS worker_claims (
+        id TEXT PRIMARY KEY, owner TEXT NOT NULL, model TEXT NOT NULL DEFAULT \'\'
+    )');
     $now = time();
     $method = $_SERVER['REQUEST_METHOD'];
     if ($method === 'GET' && $op === 'status') {
@@ -75,14 +85,14 @@ try {
         if (!is_string($id) || !preg_match('/^[a-f0-9]{48}$/D', $id)) {
             reply(400, ['error' => 'Невалидна заявка.']);
         }
-        $q = $db->prepare('SELECT rowid, created, lease, answer FROM jobs WHERE id=?');
+        $q = $db->prepare('SELECT j.rowid, j.created, j.lease, j.answer, c.model FROM jobs j LEFT JOIN worker_claims c ON c.id=j.id WHERE j.id=?');
         $q->execute([$id]);
         $job = $q->fetch(PDO::FETCH_ASSOC);
         if (!$job || $job['created'] < $now - 3600) {
             reply(404, ['error' => 'Заявката е изтекла.']);
         }
         if ($job['answer'] !== null) {
-            reply(200, ['status'=>'done','answer'=>$job['answer']]);
+            reply(200, ['status'=>'done','answer'=>$job['answer'],'model'=>$job['model'] ?: null]);
         }
         if ((int)$job['lease'] > $now) {
             reply(200, ['status'=>'pending','stage'=>'processing']);
@@ -195,14 +205,32 @@ try {
     }
 
     $authorization = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
-    if (!str_starts_with($authorization, 'Bearer ') || !hash_equals('c7726e7eeeef36933ea3ce36485d022b9d35b4bd95bac6b0172b9c8fb3d6e086', hash('sha256', substr($authorization, 7)))) {
+    if (!str_starts_with($authorization, 'Bearer ')) {
         reply(401, ['error'=>'Unauthorized']);
     }
+    $presented = hash('sha256', substr($authorization, 7));
+    $primaryWorker = hash_equals('f9a366ca8b7961307ee2c68de5463bd264e70b598adf7a2f47ae0b5db6dc9d0c', $presented);
+    $legacyWorker = hash_equals('c7726e7eeeef36933ea3ce36485d022b9d35b4bd95bac6b0172b9c8fb3d6e086', $presented);
+    if (!$primaryWorker && !$legacyWorker) {
+        reply(401, ['error'=>'Unauthorized']);
+    }
+    $owner = $primaryWorker ? 'w550' : 'legacy';
 
     if ($op === 'claim') {
         $db->exec('BEGIN IMMEDIATE');
+        if ($primaryWorker) {
+            $q = $db->prepare('UPDATE primary_route SET last_seen=? WHERE id=1');
+            $q->execute([$now]);
+        }
+        $route = $db->query('SELECT last_seen,cooldown_until FROM primary_route WHERE id=1')->fetch(PDO::FETCH_ASSOC);
+        $primaryAvailable = (int)$route['last_seen'] >= $now-60 && (int)$route['cooldown_until'] <= $now;
+        if (($primaryWorker && !$primaryAvailable) || (!$primaryWorker && $primaryAvailable)) {
+            $db->exec('COMMIT');
+            reply(200, ['job'=>null]);
+        }
         $db->exec('DELETE FROM jobs WHERE created < ' . ($now - 3600));
         $db->exec('DELETE FROM feedback_retries WHERE created < ' . ($now - 3600));
+        $db->exec('DELETE FROM worker_claims WHERE NOT EXISTS (SELECT 1 FROM jobs WHERE jobs.id=worker_claims.id)');
         $q = $db->prepare('SELECT j.id, j.question, prior.answer AS prior_answer
             FROM jobs j LEFT JOIN feedback_retries r ON r.revision_id=j.id
             LEFT JOIN jobs prior ON prior.id=r.parent_id AND prior.client=j.client
@@ -213,6 +241,9 @@ try {
         if ($job) {
             $q = $db->prepare('UPDATE jobs SET lease=? WHERE id=?');
             $q->execute([$now+240,$job['id']]);
+            $q = $db->prepare("INSERT INTO worker_claims(id,owner,model) VALUES(?,?,'')
+                ON CONFLICT(id) DO UPDATE SET owner=excluded.owner, model=''");
+            $q->execute([$job['id'],$owner]);
         }
         $db->exec('COMMIT');
         if ($job) {
@@ -221,6 +252,25 @@ try {
                 FROM feedback_totals ORDER BY helpful + unhelpful DESC LIMIT 40')->fetchAll(PDO::FETCH_ASSOC);
         }
         reply(200, ['job'=>$job ?: null]);
+    }
+
+    // An inference error releases only this worker's own claim and allows
+    // the already installed legacy consumer to answer during the cooldown.
+    if ($op === 'release' && $primaryWorker) {
+        $id = $body['id'] ?? null;
+        if (!is_string($id) || !preg_match('/^[a-f0-9]{48}$/D', $id)) {
+            reply(400, ['error'=>'Invalid claim']);
+        }
+        $db->exec('BEGIN IMMEDIATE');
+        $q = $db->prepare("UPDATE jobs SET lease=0 WHERE id=? AND answer IS NULL
+            AND EXISTS (SELECT 1 FROM worker_claims c WHERE c.id=jobs.id AND c.owner='w550')");
+        $q->execute([$id]);
+        if ($q->rowCount() === 1) {
+            $q = $db->prepare('UPDATE primary_route SET cooldown_until=? WHERE id=1');
+            $q->execute([$now+30]);
+        }
+        $db->exec('COMMIT');
+        reply(200,['ok'=>true]);
     }
 
     if ($op === 'finish') {
@@ -239,10 +289,20 @@ try {
         feedbackSchema($db);
         $db->exec('BEGIN IMMEDIATE');
         $db->exec('DELETE FROM feedback_jobs WHERE created < ' . ($now - 3600));
-        $q = $db->prepare('UPDATE jobs SET answer=?, question=? WHERE id=? AND answer IS NULL');
-        $q->execute([$answer,'',$id]);
+        // A pre-upgrade legacy in-flight claim can finish; once a job is
+        // assigned to a specific route, only that route may finish it.
+        $q = $db->prepare("UPDATE jobs SET answer=?, question=? WHERE id=? AND answer IS NULL
+            AND (EXISTS (SELECT 1 FROM worker_claims c WHERE c.id=jobs.id AND c.owner=?)
+                 OR (?='legacy' AND NOT EXISTS (SELECT 1 FROM worker_claims c WHERE c.id=jobs.id)))");
+        $q->execute([$answer,'',$id,$owner,$owner]);
         $accepted = $q->rowCount() === 1;
         if ($accepted) {
+            if ($primaryWorker) {
+                $q = $db->prepare('UPDATE worker_claims SET model=? WHERE id=? AND owner=?');
+                $q->execute(['pdg-asistent:latest',$id,$owner]);
+                $q = $db->prepare('UPDATE primary_route SET last_seen=? WHERE id=1');
+                $q->execute([$now]);
+            }
             $q = $db->prepare('INSERT INTO feedback_jobs(id,topic,outcome,created) VALUES (?,?,?,?)');
             $q->execute([$id,$topic,$outcome,$now]);
         }
