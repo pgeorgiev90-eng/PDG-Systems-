@@ -51,7 +51,7 @@ jobs:
               # never publish stale full-page content or unrelated website changes.
               pages=['zavarsheni-obekti.html','pdg-ems/index.html','deye-support.html',
                      'solar-cad.html','electric-cad.html','roof-cad.php','electrical-cad.php',
-                     'my-projects.php','ai-chat/index.html','pdg-ops/index.html','admin-orders.html']
+                     'my-projects.php','pdg-ops/index.html','admin-orders.html']
               tag=b'<link rel="icon" href="/favicon.ico" type="image/x-icon" sizes="16x16 32x32 48x48 64x64">'
               pattern=rb'<link\b[^>]*\brel\s*=\s*["\'](?:shortcut\s+)?icon["\']'
               for file in pages:
