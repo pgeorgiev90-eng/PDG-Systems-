@@ -293,6 +293,17 @@ try {
         if (!is_string($id) || !is_string($answer) || trim($answer) === '' || strlen($answer) > 6000) {
             reply(400, ['error'=>'Invalid result']);
         }
+        // Only the authenticated W550 worker may declare a supported serving model.
+        // Old workers omit the field; preserve their existing identity.
+        $servingModel = 'pdg-asistent:latest';
+        if ($primaryWorker && array_key_exists('model', $body)) {
+            if (!is_string($body['model']) || !in_array($body['model'], [
+                'pdg-asistent:latest', 'qwen4-35b-a3b-ud-q4_k_m'
+            ], true)) {
+                reply(400, ['error'=>'Invalid serving model']);
+            }
+            $servingModel = $body['model'];
+        }
         $topic = $body['topic'] ?? null;
         $outcome = $body['outcome'] ?? null;
         if (!is_string($topic) || !preg_match('/^[a-z_]{1,32}$/D', $topic)
@@ -313,7 +324,7 @@ try {
         if ($accepted) {
             if ($primaryWorker) {
                 $q = $db->prepare('UPDATE worker_claims SET model=? WHERE id=? AND owner=?');
-                $q->execute(['pdg-asistent:latest',$id,$owner]);
+                $q->execute([$servingModel,$id,$owner]);
                 $q = $db->prepare('UPDATE primary_route SET last_seen=? WHERE id=1');
                 $q->execute([$now]);
             }
