@@ -1,0 +1,72 @@
+name: Test authenticated Strata relay model identity
+on:
+  push:
+    branches: ['test/pdg-strata-relay-identity-20261229']
+    paths: ['ai-chat/relay.php','.github/workflows/test-strata-relay-identity.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: PHP lint and isolated relay regression
+        run: |
+          php -l ai-chat/relay.php
+          php -r 'if (!in_array("sqlite", PDO::getAvailableDrivers(), true)) exit(1);'
+          python3 - <<'PY'
+          import hashlib,json,os,re,sqlite3,subprocess,tempfile,time
+          from pathlib import Path
+          from urllib.request import Request,urlopen
+          from urllib.error import HTTPError,URLError
+          with tempfile.TemporaryDirectory() as d:
+              root=Path(d); private=root/"data"
+              src=Path("ai-chat/relay.php").read_text()
+              for var,token in [("primaryWorker","fixture-primary-not-production"),("legacyWorker","fixture-legacy-not-production")]:
+                  src,n=re.subn(r"(\$"+var+r" = hash_equals\(')[0-9a-f]{64}(', \$presented\);)",lambda m:m[1]+hashlib.sha256(token.encode()).hexdigest()+m[2],src)
+                  assert n==1
+              (root/"relay.php").write_text(src)
+              with open(root/"php.log","w") as capture:
+                  p=subprocess.Popen(["php","-S","127.0.0.1:18765","-t",str(root)],env=dict(os.environ,PDG_CHAT_PRIVATE_DIR=str(private)),stdout=capture,stderr=capture)
+                  try:
+                      def request(op,body=None,token=None):
+                          headers={"Content-Type":"application/json"}
+                          if token:headers["Authorization"]="Bearer "+token
+                          req=Request("http://127.0.0.1:18765/relay.php?op="+op,data=None if body is None else json.dumps(body).encode(),headers=headers)
+                          try:
+                              with urlopen(req,timeout=3) as res:return res.status,json.load(res)
+                          except HTTPError as e:return e.code,json.load(e)
+                      for _ in range(20):
+                          try:
+                              assert request("claim",{})[0]==401
+                              break
+                          except URLError:time.sleep(.25)
+                      else:raise RuntimeError("PHP fixture unavailable")
+                      def seed(i):
+                          job=f"{i:048x}"
+                          with sqlite3.connect(private/"queue.sqlite") as db:
+                              db.execute("INSERT INTO jobs(id,client,question,created) VALUES(?,?,?,?)",(job,"fixture","Synthetic question",int(time.time())))
+                          return job
+                      primary="fixture-primary-not-production";legacy="fixture-legacy-not-production"
+                      qwen="qwen4-35b-a3b-ud-q4_k_m"
+                      job=seed(1)
+                      assert request("claim",{},primary)[1]["job"]["id"]==job
+                      assert request("finish",{"id":job,"answer":"Fixture","model":"invalid"},primary)[0]==400
+                      assert request("finish",{"id":job,"answer":"Fixture","model":qwen},primary)[1]["accepted"]
+                      assert request("status&id="+job)[1]["model"]==qwen
+                      job=seed(2)
+                      assert request("claim",{},primary)[1]["job"]["id"]==job
+                      assert request("finish",{"id":job,"answer":"Fixture"},primary)[1]["accepted"]
+                      assert request("status&id="+job)[1]["model"]=="pdg-asistent:latest"
+                      assert request("maintenance",{"seconds":60},primary)[1]["ok"]
+                      job=seed(3)
+                      assert request("claim",{},legacy)[1]["job"]["id"]==job
+                      assert request("finish",{"id":job,"answer":"Fixture","model":qwen},legacy)[1]["accepted"]
+                      assert request("status&id="+job)[1]["model"] is None
+                      print("PDG_RELAY_IDENTITY_FIXTURE_PASS qwen4=true legacy_compatible=true invalid_model_rejected=true legacy_cannot_spoof=true")
+                  finally:
+                      p.terminate();p.wait(timeout=5)
+          PY
