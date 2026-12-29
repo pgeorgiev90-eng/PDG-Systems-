@@ -40,7 +40,7 @@ if relay_only:
 suffix = '.pdg-' + os.environ['GITHUB_SHA'][:12]
 
 def verify_relay():
-    check = Request(BASE + 'api/site-ai-chat.php?op=claim&v=' + os.environ['GITHUB_SHA'], data=b'{}', headers={'Content-Type':'application/json'})
+    check = Request(BASE + 'api/site-ai-chat.php?op=claim', data=b'{}', headers={'Content-Type':'application/json','Accept':'application/json','Cache-Control':'no-cache'})
     try:
         with urlopen(check, timeout=20) as response:
             raise RuntimeError(f'Unexpected relay response: {response.status} {response.geturl()} {response.headers.get("Content-Type")}')
