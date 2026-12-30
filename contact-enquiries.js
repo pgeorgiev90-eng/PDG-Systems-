@@ -8,15 +8,15 @@
     document.querySelectorAll('[data-panel-enquiry]').forEach(link => link.addEventListener('click', () => {
         document.getElementById('panel-projects-dialog')?.close();
         const message = form.elements.namedItem('message');
-        if (!message.value.trim()) message.value = 'Запитване за електрическо табло по поръчка\nНаселено място: \nВид обект: \nНеобходимо оборудване / задание: \nПредпочитан срок: \nТелефон за връзка (по желание): ';
+        if (!message.value.trim()) message.value = 'Запитване за електрическо табло по поръчка\nНаселено място: \nВид обект: \nНеобходимо оборудване / задание: \nПредпочитан срок: ';
         form.scrollIntoView({block: 'center'});
         form.elements.namedItem('name').focus({preventScroll: true});
     }));
     document.querySelectorAll('[data-about-enquiry]').forEach(link => link.addEventListener('click', () => {
         const message = form.elements.namedItem('message');
         if (!message.value.trim()) message.value = link.dataset.aboutEnquiry === 'diagnostics'
-            ? 'Запитване за диагностика и техническа помощ\nНаселено място: \nИнвертор / батерия (марка и модел): \nОписание на проблема / код на грешка: \nТелефон за връзка (по желание): '
-            : 'Запитване за изграждане на фотоволтаична система\nНаселено място: \nВид обект: \nЖелана мощност / оборудване: \nТелефон за връзка (по желание): ';
+            ? 'Запитване за диагностика и техническа помощ\nНаселено място: \nИнвертор / батерия (марка и модел): \nОписание на проблема / код на грешка: '
+            : 'Запитване за изграждане на фотоволтаична система\nНаселено място: \nВид обект: \nЖелана мощност / оборудване: ';
         form.scrollIntoView({block: 'center'});
         form.elements.namedItem('name').focus({preventScroll: true});
     }));
@@ -44,6 +44,17 @@
             const result = await response.json();
             if (!response.ok || !result.ok) {
                 if (response.status === 403 || response.status === 409) ticket = null;
+                if (result.error === 'invalid_contact') {
+                    const messages = {
+                        name: 'Въведете име или фирма.',
+                        email: 'Въведете валиден имейл.',
+                        phone: 'Въведете валиден телефон за връзка.',
+                        message: 'Въведете съобщение.'
+                    };
+                    status.textContent = messages[result.field] || 'Проверете попълнените полета.';
+                    if (result.field) form.elements.namedItem(result.field)?.focus();
+                    return;
+                }
                 if (response.status === 429) {
                     status.textContent = 'Изчакайте малко, преди да изпратите ново запитване.';
                     return;
