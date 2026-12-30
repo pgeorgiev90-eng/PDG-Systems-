@@ -77,9 +77,13 @@ check(status==200 and body['user']['role']=='admin','new admin login')
 visitor=client()
 _,body=request(visitor,'api/account-draft.php?action=session')
 visitor_csrf=body['csrf']
-registration={'email':'new-customer@example.test','password':'Customer-long-password-123'}
+registration={'email':'new-customer@example.test','password':'Customer-long-password-123',
+              'password_confirmation':'Customer-long-password-123'}
 status,_=request(visitor,'api/registration-draft.php?action=register',registration)
 check(status==403,'registration requires CSRF')
+status,_=request(visitor,'api/registration-draft.php?action=register',
+                 {**registration,'password_confirmation':'Another-test-password'},visitor_csrf)
+check(status==422,'registration requires matching passwords')
 status,body=request(visitor,'api/registration-draft.php?action=register',registration,visitor_csrf)
 check(status==200 and body['ok'],'registration')
 status,_=request(visitor,'api/account-draft.php?action=login',registration,visitor_csrf)
@@ -105,4 +109,29 @@ check(status==200 and body['ok'],'administrator approves confirmed customer')
 status,body=request(visitor,'api/account-draft.php?action=login',registration,visitor_csrf)
 check(status==200 and body['user']['role']=='customer','approved customer login')
 check_editor_access(visitor, True)
-print('Login, admin authorization, setup and email verification checks passed.')
+
+recover=client()
+_,session=request(recover,'api/account-draft.php?action=session')
+csrf=session['csrf']
+status,unknown=request(recover,'api/registration-draft.php?action=request_reset',{'email':'unknown@example.test'},csrf)
+check(status==200,'unknown email receives generic response')
+status,known=request(recover,'api/registration-draft.php?action=request_reset',{'email':registration['email']},csrf)
+check(status==200 and known==unknown,'password recovery accepts email without exposing account status')
+with open('/tmp/pdg-captured-mail.txt',encoding='utf-8') as mail:
+    reset_link=re.search(r'#reset=([a-f0-9]{64})',mail.read())
+check(bool(reset_link),'password recovery email contains a link')
+new_password='Replacement-test-password-123'
+reset={'token':reset_link.group(1),'password':new_password,'password_confirmation':new_password}
+status,_=request(recover,'api/registration-draft.php?action=reset',reset,csrf)
+check(status==200,'password recovery accepts the valid link')
+status,_=request(recover,'api/registration-draft.php?action=reset',reset,csrf)
+check(status==400,'recovery link is single-use')
+check_editor_access(visitor, False)
+status,body=request(visitor,'api/account-draft.php?action=session')
+check(status==200 and body['user'] is None,'prior session revoked by password recovery')
+status,_=request(recover,'api/account-draft.php?action=login',registration,csrf)
+check(status==401,'previous password no longer authenticates')
+status,body=request(recover,'api/account-draft.php?action=login',
+                    {'email':registration['email'],'password':new_password},csrf)
+check(status==200 and body['user']['role']=='customer','updated password authenticates')
+print('Login, registration, approval and password recovery checks passed.')

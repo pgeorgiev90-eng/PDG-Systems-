@@ -88,6 +88,7 @@ check(int(profit['missing_costs'])==0 and int(profit['cost_cents'])==3200,'immut
 import re
 fresh=client();session=call(fresh,path='api/account-draft.php?action=session');fc=session['csrf']
 registration={'email':'flow@example.test','password':'Flow-test-password-123456'}
+registration['password_confirmation']=registration['password']
 call(fresh,registration,fc,path='api/registration-draft.php?action=register')
 token=re.search(r'#token=([a-f0-9]{64})',open('/tmp/pdg-captured-mail.txt').read()).group(1)
 confirmed=call(fresh,{'token':token,'password':registration['password']},fc,path='api/registration-draft.php?action=verify')

@@ -3,6 +3,17 @@ on:
   push:
     branches:
       - work/dashboard-stat-charts
+  pull_request:
+    paths:
+      - auth.html
+      - account-draft.html
+      - api/account-draft.php
+      - api/registration-draft.php
+      - api/demo-account-bootstrap.php
+      - api/admin-common.php
+      - api/customer-pricing.php
+      - tests/account_security.py
+      - .github/workflows/check-accounts.yml
 permissions:
   contents: read
 jobs:
@@ -30,6 +41,8 @@ jobs:
           php -l api/admin-products-draft.php
           php -l api/setup-admin-draft.php
           php -l api/registration-draft.php
+          php -l api/demo-account-bootstrap.php
+          php -l api/customer-pricing.php
           php -l tests/bootstrap-account-ci.php
           php -l api/admin-common.php
           php -l api/admin-users.php

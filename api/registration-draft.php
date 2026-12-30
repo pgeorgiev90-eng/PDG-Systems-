@@ -2,6 +2,7 @@
 declare(strict_types=1);
 // New CAD accounts require email verification.
 require_once __DIR__.'/registration-notifications.php';
+require_once __DIR__.'/demo-account-bootstrap.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
@@ -16,15 +17,15 @@ if (!is_string($csrf)||!isset($_SESSION['csrf'])||!hash_equals($_SESSION['csrf']
 $action=$_GET['action']??'';
 $data=json_decode(file_get_contents('php://input'),true);
 if (!is_array($data)) response(400,['error'=>'invalid_request']);
+if (!in_array($action,['register','verify','request_reset','reset'],true)) response(404,['error'=>'not_found']);
+$recovering = $action==='request_reset' || $action==='reset';
+if ($recovering && !function_exists('pdg_password_reset_version')) response(503,['error'=>'service_unavailable']);
 try {
   $path=dirname(__DIR__,2).'/pdg-shop-db.php';
   if (!is_file($path)) throw new RuntimeException('config');
   $s=require $path;
-  if (!is_array($s) || ($s['cad_registration_enabled']??true)!==true) response(503,['error'=>'registration_unavailable']);
+  if (!is_array($s) || (!$recovering && ($s['cad_registration_enabled']??true)!==true)) response(503,['error'=>'registration_unavailable']);
   $db=new PDO('mysql:host='.($s['host']??'localhost').';dbname='.($s['database']??'').';charset=utf8mb4',$s['username']??'',$s['password']??'',[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC,PDO::ATTR_EMULATE_PREPARES=>false]);
-  pdg_registration_notice_schema($db);
-  pdg_account_approval_schema($db);
-  if (!in_array($action,['register','verify'],true)) response(404,['error'=>'not_found']);
   $key=hash('sha256','registration:'.$action.':'.($_SERVER['REMOTE_ADDR']??'unknown'));
   $db->beginTransaction();
   $q=$db->prepare("INSERT INTO pdg_login_attempts(identifier_hash,window_start,attempt_count) VALUES (?,NOW(),0) ON DUPLICATE KEY UPDATE identifier_hash=VALUES(identifier_hash)");$q->execute([$key]);
@@ -32,6 +33,73 @@ try {
   if ((int)$a['expired']===1){$q=$db->prepare("UPDATE pdg_login_attempts SET window_start=NOW(),attempt_count=0 WHERE identifier_hash=?");$q->execute([$key]);$a['attempt_count']=0;}
   if ((int)$a['attempt_count']>=5){$db->commit();response(429,['error'=>'try_later']);}
   $q=$db->prepare('UPDATE pdg_login_attempts SET attempt_count=attempt_count+1 WHERE identifier_hash=?');$q->execute([$key]);$db->commit();
+  if ($recovering) {
+    $db->exec("CREATE TABLE IF NOT EXISTS pdg_password_resets (
+      user_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+      token_hash CHAR(64) NULL UNIQUE,
+      expires_at DATETIME NULL,
+      requested_at DATETIME NULL,
+      session_version INT UNSIGNED NOT NULL DEFAULT 0
+    ) ENGINE=InnoDB");
+    if ($action==='request_reset') {
+      $email=is_string($data['email']??null)?trim($data['email']):'';
+      if (strlen($email)>254 || !filter_var($email,FILTER_VALIDATE_EMAIL)) response(422,['error'=>'invalid_details']);
+      $db->beginTransaction();
+      $query=$db->prepare("SELECT id,email FROM pdg_users WHERE email=? AND role='customer' AND is_active=1 FOR UPDATE");
+      $query->execute([$email]);$account=$query->fetch();
+      if ($account && !pdg_is_demo_account($account['email'])) {
+        $query=$db->prepare('SELECT 1 FROM pdg_password_resets WHERE user_id=? AND requested_at>DATE_SUB(NOW(),INTERVAL 3 MINUTE)');
+        $query->execute([$account['id']]);
+        if (!$query->fetchColumn()) {
+          $token=bin2hex(random_bytes(32));
+          $tokenHash=hash('sha256',$token);
+          $query=$db->prepare("INSERT INTO pdg_password_resets(user_id,token_hash,expires_at,requested_at)
+            VALUES(?,?,DATE_ADD(NOW(),INTERVAL 30 MINUTE),NOW())
+            ON DUPLICATE KEY UPDATE token_hash=VALUES(token_hash),expires_at=VALUES(expires_at),requested_at=VALUES(requested_at)");
+          $query->execute([$account['id'],$tokenHash]);
+        }
+      }
+      $db->commit();
+      if (isset($token)) {
+        $link='https://pdgsystems.bg/auth.html#reset='.$token;
+        $body="Здравейте,\n\nЗадайте нова парола за PDG Systems:\n".$link."\n\nЛинкът е валиден 30 минути. Ако не сте поискали смяна на парола, игнорирайте съобщението.";
+        try {
+          $sent=mail($account['email'],'PDG Systems - Nova parola',$body,"From: no-reply@pdgsystems.bg\r\nContent-Type: text/plain; charset=UTF-8");
+        } catch (Throwable $mailError) { $sent=false; }
+        if (!$sent) {
+          error_log('PDG Systems password reset email delivery failed');
+          $query=$db->prepare('UPDATE pdg_password_resets SET token_hash=NULL,expires_at=NULL,requested_at=NULL WHERE user_id=? AND token_hash=?');
+          $query->execute([$account['id'],$tokenHash]);
+        }
+      }
+      response(200,['ok'=>true]);
+    }
+    $token=$data['token']??null;
+    $password=$data['password']??null;
+    if (!is_string($token)||!preg_match('/^[a-f0-9]{64}$/D',$token)) response(400,['error'=>'invalid_token']);
+    if (!is_string($password)||strlen($password)<12||strlen($password)>72||str_contains($password,chr(0))) response(422,['error'=>'invalid_details']);
+    if ($password!==($data['password_confirmation']??null)) response(422,['error'=>'password_mismatch']);
+    $tokenHash=hash('sha256',$token);
+    $query=$db->prepare('SELECT user_id FROM pdg_password_resets WHERE token_hash=? AND expires_at>NOW()');
+    $query->execute([$tokenHash]);$userId=$query->fetchColumn();
+    if (!$userId) response(400,['error'=>'invalid_token']);
+    $passwordHash=password_hash($password,PASSWORD_DEFAULT);
+    $db->beginTransaction();
+    $query=$db->prepare("SELECT email FROM pdg_users WHERE id=? AND role='customer' AND is_active=1 FOR UPDATE");
+    $query->execute([$userId]);$email=$query->fetchColumn();
+    if (!$email || pdg_is_demo_account($email)) {
+      $db->rollBack();response(400,['error'=>'invalid_token']);
+    }
+    $query=$db->prepare('UPDATE pdg_password_resets SET token_hash=NULL,expires_at=NULL,requested_at=NULL,
+      session_version=session_version+1 WHERE user_id=? AND token_hash=? AND expires_at>NOW()');
+    $query->execute([$userId,$tokenHash]);
+    if ($query->rowCount()!==1) {$db->rollBack();response(400,['error'=>'invalid_token']);}
+    $db->prepare('UPDATE pdg_users SET password_hash=? WHERE id=?')->execute([$passwordHash,$userId]);
+    $db->commit();
+    response(200,['ok'=>true]);
+  }
+  pdg_registration_notice_schema($db);
+  pdg_account_approval_schema($db);
   if ($action==='verify') {
     $token=is_string($data['token']??null)?$data['token']:'';
     $password=is_string($data['password']??null)?$data['password']:'';
@@ -46,7 +114,8 @@ try {
   }
   $email=is_string($data['email']??null)?trim($data['email']):'';
   $password=is_string($data['password']??null)?$data['password']:'';
-  if (strlen($email)>254||!filter_var($email,FILTER_VALIDATE_EMAIL)||strlen($password)<12||strlen($password)>72) response(422,['error'=>'invalid_details']);
+  if (strlen($email)>254||!filter_var($email,FILTER_VALIDATE_EMAIL)||strlen($password)<12||strlen($password)>72||str_contains($password,chr(0))) response(422,['error'=>'invalid_details']);
+  if ($password!==($data['password_confirmation']??null)) response(422,['error'=>'password_mismatch']);
   $db->beginTransaction();
   $q=$db->prepare('SELECT id,is_active,role FROM pdg_users WHERE email=? FOR UPDATE');$q->execute([$email]);$user=$q->fetch();
   $pending = !$user;
@@ -85,5 +154,5 @@ try {
   response(200,['ok'=>true]);
 } catch(Throwable $e) {
   if(isset($db)&&$db->inTransaction())$db->rollBack();
-  response(503,['error'=>'registration_unavailable']);
+  response(503,['error'=>$recovering?'service_unavailable':'registration_unavailable']);
 }

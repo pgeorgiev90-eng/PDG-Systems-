@@ -33,6 +33,11 @@ function pdg_account_session(bool $adminOnly, ?string $loginPage = null): array 
   $s=require $path;if(!is_array($s))throw new RuntimeException('configuration');
   $db=new PDO('mysql:host='.($s['host']??'localhost').';dbname='.($s['database']??'').';charset=utf8mb4',$s['username']??'',$s['password']??'',[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC,PDO::ATTR_EMULATE_PREPARES=>false]);
   $q=$db->prepare('SELECT id,email,role,is_active FROM pdg_users WHERE id=?');$q->execute([$id]);$user=$q->fetch();
+  if ($user && $user['role']==='customer' && function_exists('pdg_password_reset_version') &&
+      pdg_password_reset_version($db,$id) !== (int)($_SESSION['password_reset_version']??0)) {
+    unset($_SESSION['user'],$_SESSION['login_at'],$_SESSION['last_activity']);
+    $requireLogin('session_expired');
+  }
   if ((!$user || (int)$user['is_active']!==1 || pdg_is_demo_account($user['email'])) && $loginPage !== null) {
     unset($_SESSION['user'], $_SESSION['login_at'], $_SESSION['last_activity']);
     $requireLogin('authentication_required');
