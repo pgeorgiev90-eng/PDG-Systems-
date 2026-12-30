@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/demo-account-bootstrap.php';
 
 function pdg_pricing_account(PDO $db, bool $keepSession=false): ?array {
     if (empty($_SERVER['HTTPS']) || $_SERVER['HTTPS']==='off' || empty($_COOKIE['PDGSESSION'])) return null;
@@ -19,7 +20,8 @@ function pdg_pricing_account(PDO $db, bool $keepSession=false): ?array {
     $q=$db->prepare('SELECT id,role FROM pdg_users WHERE id=? AND is_active=1');
     $q->execute([$id]);
     $user=$q->fetch();
-    if (!$user) {
+    if (!$user || ($user['role']==='customer' && function_exists('pdg_password_reset_version') &&
+        pdg_password_reset_version($db,$id) !== (int)($_SESSION['password_reset_version']??0))) {
         if ($keepSession) session_write_close();
         return null;
     }

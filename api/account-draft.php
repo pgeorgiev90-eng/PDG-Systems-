@@ -39,7 +39,9 @@ if ($action === 'session' && $_SERVER['REQUEST_METHOD'] === 'GET') {
                 if (!isset($cfg) || !is_array($cfg)) throw new RuntimeException('configuration');
                 $db=new PDO('mysql:host='.($cfg['host']??'localhost').';dbname='.($cfg['database']??'').';charset=utf8mb4',$cfg['username']??'',$cfg['password']??'',[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC,PDO::ATTR_EMULATE_PREPARES=>false]);
                 $q=$db->prepare('SELECT id,email,role,is_active FROM pdg_users WHERE id=?');$q->execute([(int)$_SESSION['user']['id']]);$fresh=$q->fetch();
-                if (!$fresh || (int)$fresh['is_active']!==1 || pdg_is_demo_account($fresh['email'])) {
+                if (!$fresh || (int)$fresh['is_active']!==1 || pdg_is_demo_account($fresh['email']) ||
+                    (function_exists('pdg_password_reset_version') && ($fresh['role']==='customer') &&
+                     pdg_password_reset_version($db,(int)$fresh['id']) !== (int)($_SESSION['password_reset_version']??0))) {
                     unset($_SESSION['user'],$_SESSION['login_at'],$_SESSION['last_activity']);
                     session_regenerate_id(true); $_SESSION['csrf']=bin2hex(random_bytes(32));
                 } else {
@@ -130,10 +132,19 @@ try {
     $dummy='$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi.';
     $valid=password_verify($password, $user['password_hash'] ?? $dummy);
     if (!$user || !$valid || (int)$user['is_active']!==1 || pdg_is_demo_account($user['email'])) respond(401,['error'=>'invalid_credentials']);
+    $resetVersion = 0;
+    if ($user['role']==='customer' && function_exists('pdg_password_reset_version')) {
+        $resetVersion = pdg_password_reset_version($pdo,(int)$user['id']);
+        // A reset may have completed while password_verify was running.
+        $check = $pdo->prepare("SELECT password_hash FROM pdg_users WHERE id=? AND is_active=1 AND role='customer'");
+        $check->execute([$user['id']]);
+        if ($check->fetchColumn() !== $user['password_hash']) respond(401,['error'=>'invalid_credentials']);
+    }
     session_regenerate_id(true);
     $_SESSION['csrf']=bin2hex(random_bytes(32));
     $_SESSION['user']=['id'=>(int)$user['id'],'email'=>$user['email'],'role'=>$user['role']];
     $_SESSION['login_at']=time(); $_SESSION['last_activity']=time();
+    $_SESSION['password_reset_version']=$resetVersion;
     respond(200,['ok'=>true,'user'=>$_SESSION['user']]);
 } catch (Throwable $e) {
     if (isset($pdo) && $pdo->inTransaction()) $pdo->rollBack();
