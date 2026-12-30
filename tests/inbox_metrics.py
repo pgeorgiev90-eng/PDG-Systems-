@@ -43,13 +43,23 @@ request(admin, 'account-draft.php?action=login',
     {'X-CSRF-Token':session['csrf']})
 baseline = request(admin, 'enquiry-inbox.php')['unread']
 ticket = request(visitor, 'contact-enquiries.php')
-payload = {'name':'Тест PDG', 'email':'pdg-test@example.test', 'message':'Тест за непрочетено запитване.',
+payload = {'name':'Тест PDG', 'email':'pdg-test@example.test', 'phone':'+359 2 123 4567', 'message':'Тест за непрочетено запитване.',
            'website':'', 'request_key':ticket['request_key']}
-receipt = request(visitor, 'contact-enquiries.php', payload, {'X-CSRF-Token':ticket['csrf']}, expected=201)
+headers = {'X-CSRF-Token':ticket['csrf']}
+for field in ('name', 'email', 'phone'):
+    incomplete = {key: value for key, value in payload.items() if key != field}
+    assert request(visitor, 'contact-enquiries.php', incomplete, headers, expected=422)['field'] == field
+for field, value in [('phone', '  '), ('phone', 'abc'), ('email', 'invalid')]:
+    error = request(visitor, 'contact-enquiries.php', {**payload, field:value}, headers, expected=422)
+    assert error['field'] == field
+assert request(admin, 'enquiry-inbox.php')['unread'] == baseline
+receipt = request(visitor, 'contact-enquiries.php', payload, headers, expected=201)
 ref = receipt['reference']
 inbox = request(admin, 'enquiry-inbox.php')
 assert inbox['unread'] == baseline + 1
-assert next(row for row in inbox['enquiries'] if row['public_ref'] == ref)['unread']
+received = next(row for row in inbox['enquiries'] if row['public_ref'] == ref)
+assert received['unread']
+assert received['phone'] == payload['phone']
 assert request(admin, 'enquiry-inbox.php')['unread'] == baseline + 1
 request(admin, 'enquiry-inbox.php', {'reference':ref}, expected=403)
 for _ in range(2):

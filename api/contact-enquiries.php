@@ -24,15 +24,22 @@ try {
         shop_answer(429, ['error'=>'try_later']);
     }
     $fields = [];
-    foreach (['name'=>160, 'email'=>190, 'message'=>3000] as $field=>$limit) {
+    foreach (['name'=>160, 'email'=>190, 'phone'=>40, 'message'=>3000] as $field=>$limit) {
         $value = $input[$field] ?? null;
         if (!is_string($value) || trim($value)==='' || mb_strlen($value, 'UTF-8') > $limit) {
-            shop_answer(422, ['error'=>'invalid_contact']);
+            shop_answer(422, ['error'=>'invalid_contact', 'field'=>$field]);
         }
         $fields[$field] = trim($value);
     }
-    if (($input['website'] ?? '') !== '' || !filter_var($fields['email'], FILTER_VALIDATE_EMAIL)) {
+    if (($input['website'] ?? '') !== '') {
         shop_answer(422, ['error'=>'invalid_contact']);
+    }
+    if (!filter_var($fields['email'], FILTER_VALIDATE_EMAIL)) {
+        shop_answer(422, ['error'=>'invalid_contact', 'field'=>'email']);
+    }
+    if (!preg_match('/^[+\d ().-]{6,40}$/D', $fields['phone']) ||
+        strlen(preg_replace('/\D/', '', $fields['phone'])) < 6) {
+        shop_answer(422, ['error'=>'invalid_contact', 'field'=>'phone']);
     }
 
     $db = shop_db();
@@ -58,12 +65,12 @@ try {
         $subject = mb_encode_mimeheader('Запитване за '.mb_substr($productName, 0, 120, 'UTF-8').' #'.$ref, 'UTF-8', 'B', "\r\n");
     }
     $insert = $db->prepare('INSERT INTO pdg_electric_enquiries (public_ref,customer_name,email,phone,project_name,material_json,materials_cents,missing_prices) VALUES (?,?,?,?,?,?,0,0)');
-    $insert->execute([$ref, $fields['name'], $fields['email'], '', $projectName, json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)]);
+    $insert->execute([$ref, $fields['name'], $fields['email'], $fields['phone'], $projectName, json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)]);
     $result = ['ok'=>true, 'reference'=>$ref];
     $_SESSION['contact_last'] = time();
     $_SESSION['contact_requests'][$key] = $result;
 
-    $body = "Запитване от pdgsystems.bg\nНомер: $ref\nИме: {$fields['name']}\nИмейл: {$fields['email']}\n\n{$payload['message']}";
+    $body = "Запитване от pdgsystems.bg\nНомер: $ref\nИме: {$fields['name']}\nИмейл: {$fields['email']}\nТелефон: {$fields['phone']}\n\n{$payload['message']}";
     $headers = [
         'From'=>'no-reply@pdgsystems.bg',
         'Reply-To'=>$fields['email'],
