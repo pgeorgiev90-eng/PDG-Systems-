@@ -1,0 +1,33 @@
+name: PDG Systems isolated PHP checkout integration
+on:
+  push:
+    branches: ['audit/2026-12-31-canonical-related']
+permissions:
+  contents: read
+jobs:
+  checkout-php:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: synthetic_root_ci_only
+          MYSQL_DATABASE: pdg_audit_stage9
+          MYSQL_USER: pdg_audit
+          MYSQL_PASSWORD: synthetic_ci_only
+        ports:
+          - 33306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h localhost"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: |
+          php -v
+          php -r 'if (!extension_loaded("pdo_mysql") || !extension_loaded("mbstring")) exit(1);'
+      - run: bash tests/checkout_http_audit.sh
