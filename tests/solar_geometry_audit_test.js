@@ -27,3 +27,15 @@ check([[0,0],[5,0],[10,0],[10,10],[0,10]],[panel(5,5)],true,'collinear vertex');
 check([[0,0],[10,0],[10,10],[5.01,10],[5.01,4],[4.99,4],[4.99,10],[0,10]],[panel(5,8,6,2)],false,'thin notch across panel edges');
 check([[0,0],[10,0],[10,10],[0,10]],[panel(3,3,4,2,90)],true,'rotated 90 non-square');
 console.log('PASS: 5 reviewed Qwen4 boundary cases');
+
+// Qwen4 task 901ec737-e34b-41ac-ac1e-9a23a594f15d: cases translated to actual helper API.
+check([...rectangle].reverse(),[panel(2,2)],true,'clockwise off-center');
+check(rectangle,[panel(1,2)],true,'edge contact');
+check(rectangle,[panel(0.999,2)],false,'edge outside by 1mm');
+const lroof=[[0,0],[10,0],[10,5],[5,5],[5,10],[0,10]];
+check(lroof,[panel(7,7)],false,'L roof missing quadrant');
+check([[0,0],[1.5,0],[1.5,1.5],[0,1.5]],[panel(.75,.75,3,1,90)],false,'rotation too large');
+check([...rectangle,rectangle[0],rectangle[0]],[panel(2,2)],false,'two closing duplicates');
+check([[0,0],[.000005,0],[10,0],[10,10],[0,10]],[panel(2,2)],false,'edge below EPS');
+check(lroof,[panel(1,1)],true,'L roof positive control');
+console.log('PASS: 8 reviewed winding, edge, closure and concave fixtures');
