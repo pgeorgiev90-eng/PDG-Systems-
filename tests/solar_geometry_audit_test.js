@@ -20,3 +20,10 @@ check([...rectangle,rectangle[0]],[],true,'explicit closure');
 check([...rectangle].reverse(),[panel(5,5)],true,'clockwise');
 check([[0,0],[10,0],[5,0],[10,10],[0,10]],[],false,'adjacent overlap');
 console.log('PASS: 13 geometry regression cases');
+// Qwen4 task e59743d8-1333-405a-8a17-8565ef73464c: reviewed and corrected.
+check(rectangle,[panel(9.001,4)],false,'1mm outside right edge');
+check(rectangle,[panel(8.999,4)],true,'1mm inside right edge');
+check([[0,0],[5,0],[10,0],[10,10],[0,10]],[panel(5,5)],true,'collinear vertex');
+check([[0,0],[10,0],[10,10],[5.01,10],[5.01,4],[4.99,4],[4.99,10],[0,10]],[panel(5,8,6,2)],false,'thin notch across panel edges');
+check([[0,0],[10,0],[10,10],[0,10]],[panel(3,3,4,2,90)],true,'rotated 90 non-square');
+console.log('PASS: 5 reviewed Qwen4 boundary cases');
