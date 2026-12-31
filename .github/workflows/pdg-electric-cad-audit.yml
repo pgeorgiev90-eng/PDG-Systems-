@@ -1,0 +1,36 @@
+name: PDG Electric CAD isolated browser fixtures
+on:
+  push:
+    branches:
+      - audit/2026-12-31-electric-quote
+permissions:
+  contents: read
+jobs:
+  offline-fixtures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          node tests/electrical_quote_test.js
+          node tests/electric_quote_ui_audit_test.js
+  browser-fixtures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install pinned test dependency
+        run: npm install --prefix "$RUNNER_TEMP/pdg-cad-browser" --no-save --ignore-scripts playwright@1.62.1
+      - name: Run Chromium fixture, no network requests from page
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/pdg-cad-browser/node_modules"
+          if command -v google-chrome >/dev/null; then
+            export PDG_CHROMIUM_PATH="$(command -v google-chrome)"
+          else
+            "$RUNNER_TEMP/pdg-cad-browser/node_modules/.bin/playwright" install chromium
+          fi
+          node tests/electric_cad_browser_audit_test.js
