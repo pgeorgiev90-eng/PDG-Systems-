@@ -3,9 +3,11 @@
   const id=new URLSearchParams(location.search).get('id');if(!id||!/^\d+$/.test(id))return;
   const node=(tag,text)=>{const e=document.createElement(tag);if(text)e.textContent=text;return e;};
   const money=p=>Number(p).toLocaleString('bg-BG',{style:'currency',currency:'EUR'});
+  // Use the same slug rules as catalog-card.js.
+  const pdgCanonicalProduct=p=>{const letters='абвгдежзийклмнопрстуфхцчшщъьюя',latin='a b v g d e zh z i y k l m n o p r s t u f h ts ch sh sht a y yu ya'.split(' '),map=Object.fromEntries(Array.from(letters).map((c,i)=>[c,latin[i]]));const slug=String(p.name||'').toLowerCase().replace(/[а-я]/g,c=>map[c]??c).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,100).replace(/-$/,'')||'artikul';return 'product.html?id='+encodeURIComponent(p.id)+'&slug='+slug;};
   function card(p){
     const item=node('article');item.className='related-card';
-    const link=node('a');link.href='product.html?id='+encodeURIComponent(p.id);link.className='related-main';
+    const link=node('a');link.href=pdgCanonicalProduct(p);link.className='related-main';
     let imageUrl=p.imageUrl;
     const index=Number(p.imageIndex);
     if(!imageUrl&&p.imageIndex!==null&&Number.isInteger(index)&&index>=0&&index<130)imageUrl='assets/enerack-product-'+index+'.webp';
