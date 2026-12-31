@@ -71,21 +71,40 @@
   return corners.every(p=>p.every(finite)&&inside(p,geometry.poly)) &&
    corners.every((p,i)=>edgeInside(p,corners[(i+1)%4],geometry.poly));
  }
+ // The editor may mutate a path or a vertex array in place. Compare numeric
+ // coordinates, not reference identity; cache only derived immutable geometry.
+ const coordinate=x=>Array.isArray(x)&&x.length===2&&finite(x[0])&&finite(x[1])&&Math.abs(x[0])<=90&&Math.abs(x[1])<=180;
+ const validPanel=x=>x&&finite(x.lat)&&finite(x.lng)&&Math.abs(x.lat)<=90&&Math.abs(x.lng)<=180&&finite(x.w)&&x.w>0&&finite(x.h)&&x.h>0&&finite(x.power)&&x.power>0&&finite(x.rotation);
+ const roofCache=new WeakMap();
+ function geometryFor(path){
+  if(!Array.isArray(path)||path.length<3||path.length>200||!path.every(coordinate))return null;
+  const cached=roofCache.get(path);
+  if(cached&&cached.snapshot.length===path.length&&path.every((p,i)=>p[0]===cached.snapshot[i][0]&&p[1]===cached.snapshot[i][1]))return cached.geometry;
+  const geometry=roofGeometry(path);
+  roofCache.set(path,{snapshot:path.map(p=>p.slice()),geometry});
+  return geometry;
+ }
+ function validRoofPath(path){return !!geometryFor(path);}
+ function panelFitsRoof(panel,path){
+  if(!validPanel(panel))return false;
+  const geometry=geometryFor(path);
+  return !!geometry&&fits(panel,geometry);
+ }
  function validProject(data){
-  const coordinate=x=>Array.isArray(x)&&x.length===2&&finite(x[0])&&finite(x[1])&&Math.abs(x[0])<=90&&Math.abs(x[1])<=180;
   if(!data||data.version!==1||!Array.isArray(data.planes)||data.planes.length>100)return false;
   let total=0;
   return data.planes.every(p=>{
    if(!p||!Array.isArray(p.path)||p.path.length<3||p.path.length>200||!p.path.every(coordinate)||!finite(p.azimuth)||p.azimuth<0||p.azimuth>=360||!finite(p.tilt)||p.tilt<0||p.tilt>80)return false;
-   const geometry=roofGeometry(p.path);if(!geometry)return false;
+   const geometry=geometryFor(p.path);if(!geometry)return false;
    if(p.roofPlane!=null){const r=p.roofPlane;if(!r||!coordinate(r.origin)||![r.east,r.north,r.offset].every(finite))return false;}
    if(p.moduleTilt!=null&&(!finite(p.moduleTilt)||p.moduleTilt<0||p.moduleTilt>80))return false;
    if(p.manualArea!=null&&(!finite(p.manualArea)||p.manualArea<=0))return false;
    if(!Array.isArray(p.panels)||p.panels.length>1500)return false;
    total+=p.panels.length;if(total>20000)return false;
-   return p.panels.every(x=>x&&finite(x.lat)&&finite(x.lng)&&Math.abs(x.lat)<=90&&Math.abs(x.lng)<=180&&finite(x.w)&&x.w>0&&finite(x.h)&&x.h>0&&finite(x.power)&&x.power>0&&finite(x.rotation)&&fits(x,geometry));
+   return p.panels.every(x=>validPanel(x)&&fits(x,geometry));
   });
  }
- const api={validProject};
+ const api={validProject,validRoofPath,panelFitsRoof};
  if(typeof module==='object'&&module.exports)module.exports=api;else root.PDGSolarProjectFormat=api;
 })(typeof window==='object'?window:globalThis);
+
