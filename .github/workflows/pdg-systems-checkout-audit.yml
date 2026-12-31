@@ -1,0 +1,32 @@
+name: PDG Systems isolated checkout browser fixtures
+on:
+  push:
+    branches:
+      - audit/2026-12-31-canonical-related
+permissions:
+  contents: read
+jobs:
+  checkout-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - run: |
+          node --check store.js
+          node tests/related_canonical_audit_test.js
+      - name: Install pinned test dependency
+        run: npm install --prefix "$RUNNER_TEMP/pdg-cad-browser" --no-save --ignore-scripts playwright@1.62.1
+      - name: Reproduce baseline and test fixed browser checkout with synthetic fetch
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/pdg-cad-browser/node_modules"
+          if command -v google-chrome >/dev/null; then
+            export PDG_CHROMIUM_PATH="$(command -v google-chrome)"
+          else
+            "$RUNNER_TEMP/pdg-cad-browser/node_modules/.bin/playwright" install chromium
+          fi
+          git show HEAD^:store.js > "$RUNNER_TEMP/store-baseline.js"
+          PDG_BASELINE_STORE="$RUNNER_TEMP/store-baseline.js" node tests/checkout_browser_audit_test.js
+          node tests/checkout_browser_audit_test.js

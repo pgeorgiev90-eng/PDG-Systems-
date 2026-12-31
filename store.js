@@ -2,7 +2,7 @@
   'use strict';
   const money = cents => (Number(cents) / 100).toLocaleString('bg-BG', {style:'currency', currency:'EUR'});
   const errors = {authentication_required:'Влезте в профила си, за да използвате количката.',shop_unavailable:'Магазинът временно не е достъпен.', product_unavailable:'Този продукт е само по запитване или вече не се предлага.', invalid_quantity:'Въведете количество от 1 до 999.', cart_limit:'Достигнат е лимитът на количката (50 продукта, до 999 броя).', invalid_request:'Сесията е обновена. Презаредете страницата.', cart_changed:'Количката или цените са променени. Прегледайте обновените суми и изпратете отново.', invalid_customer:'Проверете данните за контакт и адреса.', try_later:'Достигнат е лимитът за поръчки. Опитайте по-късно.', checkout_unavailable:'Поръчката не може да бъде потвърдена. Опитайте отново със същата количка.', empty_cart:'Количката е празна.', invalid_payment_method:'Изберете начин на плащане.', choose_financing_term:'Изберете актуален срок за изплащане.', financing_unavailable:'Финансирането временно не е достъпно. Опитайте отново или изберете друг метод.'};
-  let cart = null, queue = Promise.resolve(),cartState='loading',refreshPromise=null,guestMode=false;
+  let cart = null, queue = Promise.resolve(),cartState='loading',refreshPromise=null,guestMode=false,pendingMutations=0,submitting=false;
   const node = (tag, text, cls) => {const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
   const notice = node('div', '', 'store-toast');
   notice.setAttribute('role','status'); notice.setAttribute('aria-live','polite'); document.body.append(notice);
@@ -19,8 +19,11 @@
   function updateBadge() {document.querySelectorAll('[data-cart-count]').forEach(e=>{e.textContent=cart?String(cart.items.reduce((sum,p)=>sum+p.quantity,0)):cartState==='login'?'Вход':cartState==='error'?'!':'…';e.setAttribute('aria-label',cart?'Продукти в количката: '+e.textContent:cartState==='login'?'За количката е необходим вход':cartState==='error'?'Количката временно не е достъпна':'Зареждане на количката');});}
   async function refresh(){if(refreshPromise)return refreshPromise;refreshPromise=(async()=>{try{let data;try{data=await request('api/cart.php');}catch(e){if(e.message!=='authentication_required'||guestMode)throw e;guestMode=true;data=await request('api/cart.php');}if(!Array.isArray(data.items))throw Error('shop_unavailable');cart=data;cartState='ready';updateBadge();return cart;}catch(e){failed(e);throw e;}finally{refreshPromise=null;}})();return refreshPromise;}
   function mutate(data) {
+    if(submitting)return Promise.reject(Error('cart_changed'));
+    pendingMutations++;syncCheckout();
     const operation=queue.then(async()=>{if(!cart)await refresh();cart=await request('api/cart.php',data);cartState='ready';updateBadge();return cart;});
-    queue=operation.catch(()=>{});return operation;
+    const settled=operation.finally(()=>{pendingMutations--;syncCheckout();});
+    queue=settled.catch(()=>{});return settled;
   }
   function cartLink() {const a=node('a',undefined,'cart-link');a.href='cart.html';a.append(node('span','Количка '));const count=node('span','…');count.dataset.cartCount='';a.append(count);return a;}
   document.querySelectorAll('[data-store-cart-link]').forEach(e=>e.append(cartLink()));
@@ -44,7 +47,9 @@
   }
   const dataButtonLabel=()=>form?.querySelector('input[name="payment_method"]:checked')?.value==='unicredit'
     ? (cart?.financingSandbox?'Продължи към тестова среда на UniCredit':'Продължи към UniCredit'):'Изпрати поръчка за потвърждение';
-  let submitting=false;
+  function syncCheckout(){
+    if(form)form.querySelector('[type=submit]').disabled=submitting||pendingMutations>0||!cart?.can_checkout||!cart?.items?.length;
+  }
   const setStatus=text=>{if(status)status.textContent=text;};
   function render() {
     if(!root)return;
@@ -64,23 +69,22 @@
         if(submitting)return;
         const quantity=action==='remove'?1:Number(input.value);
         if(!Number.isInteger(quantity)||quantity<1||quantity>999){setStatus(errors.invalid_quantity);return;}
-        save.disabled=remove.disabled=true;
+        save.disabled=remove.disabled=true;pendingMutations++;syncCheckout();
         try{await mutate({action,id:p.id,quantity});render();setStatus('Количката е обновена.');}
-        catch(e){setStatus(errors[e.message]||'Количката не е обновена.');save.disabled=remove.disabled=false;}
+        catch(e){try{await refresh();render();}catch{}setStatus('Провери обновената количка преди поръчка. '+(errors[e.message]||'Неуспешна промяна.'));save.disabled=remove.disabled=false;}finally{pendingMutations--;syncCheckout();}
       }
       save.onclick=()=>change('set');remove.onclick=()=>change('remove');controls.append(label,save,remove);
       row.append(info,controls,node('strong',p.available?money(Math.round(p.line_cents*1.2))+' с ДДС':'—'));root.append(row);
     }
     for(const [label,value] of [['Стойност без ДДС',cart.subtotal_cents],['ДДС 20%',cart.vat_cents],['Общо за продуктите с ДДС',cart.total_cents]]){const line=node('div',undefined,'sum-line');line.append(node('span',label),node('strong',money(value)));summary.append(line);}
     summary.append(node('p','Доставката не е включена. Цената и срокът се потвърждават с вас преди изпращане.','muted'));
-    form.querySelector('[type=submit]').disabled=!cart.can_checkout;
+    syncCheckout();
   }
   if(form)form.addEventListener('submit',async event=>{
-    event.preventDefault();if(submitting||!form.reportValidity())return;
+    event.preventDefault();if(submitting||pendingMutations>0||!cart?.can_checkout||!cart?.items?.length||!form.reportValidity())return;
     submitting=true;const button=form.querySelector('[type=submit]');button.disabled=true;button.textContent='Изпращане…';
     root.querySelectorAll('button,input').forEach(e=>e.disabled=true);
     try {
-      await queue;
       const data=Object.fromEntries(new FormData(form));
       data.acknowledge=form.elements.acknowledge.checked;data.checkout_key=cart.checkout_key;data.revision=cart.revision;
       if(!payment)throw Error('invalid_payment_method');
@@ -95,7 +99,7 @@
       if(data.payment_method==='bank_transfer')confirmation.append(node('p','Избран банков превод. Ще получите данни за превод след потвърждение.'));
       if(data.payment_method==='cash_on_delivery')confirmation.append(node('p','Избрано плащане при получаване.'));
       const back=node('a','Продължи пазаруването','button');back.href='catalog.html';confirmation.append(back);root.append(confirmation);confirmation.focus();setStatus('');
-      cart={...cart,items:[]};updateBadge();
+      cart={...cart,items:[],can_checkout:false};updateBadge();
       if (receipt.financing?.redirect) {
         confirmation.append(node('p','Прехвърляне към UniCredit…'));
         window.PDGPostToBank(receipt.financing.redirect);
@@ -106,7 +110,7 @@
       setStatus(errors[e.message]||'Не успяхме да потвърдим поръчката. Опитайте отново.');
       if(e.message==='cart_changed'){try{await refresh();render();}catch(_){}}
     } finally {
-      submitting=false;payment?.lock(false);button.disabled=!cart?.can_checkout;button.textContent=dataButtonLabel();root.querySelectorAll('button,input').forEach(e=>e.disabled=false);
+      submitting=false;payment?.lock(false);syncCheckout();button.textContent=dataButtonLabel();root.querySelectorAll('button,input').forEach(e=>e.disabled=false);
     }
   });
   refresh().then(render).catch(()=>{});
