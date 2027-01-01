@@ -43,3 +43,4 @@ jobs:
           name: audit-production-backup
           path: production-backup/
           retention-days: 7
+# Release request: 2027-01-01; publish exclusively the audited source.
