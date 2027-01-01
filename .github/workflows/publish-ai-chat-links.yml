@@ -13,7 +13,7 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     environment: production
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - name: Mobile and desktop UI acceptance checks
