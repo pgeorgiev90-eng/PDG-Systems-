@@ -29,3 +29,8 @@ Private bounded text tasks:
 - OPS login UI requires separate repository and session/API authorization tests. Hidden DOM alone isn't evidence of data disclosure or auth bypass.
 - Corporate email alias must exist and receive mail before changing contact details; real payment/subscription activation requires payment integration and owner-approved plan.
 - Persist this record in project version control. To automatically ingest to RAG, use a verified private knowledge destination with least privilege, source/test metadata, deduplication and independent fresh-session retrieval. Do not copy private code, logs, PII or secrets into text-only model requests.
+
+## Update: validated review and isolated demo
+- Initial branch CI run 53156816431, job 164608174412: actual log confirms 7/7 unit tests, PHP server-rendered price test, existing desktop/mobile filter suites, manufacturer and shared-category suites, and direct URL/history/facet-degradation/retry DOM regression.
+- A6 Qwen task `e5d5ef71-2fa1-4627-88b0-84f0d310df00`: local guest/OPS acceptance checklist; OPS work is separate PR 7, with isolated anonymous/authenticated HTTP checks and full CI run 53157709138.
+- A7 Qwen task `001ec24e-5951-4aa5-b7ef-9d8fad4267fe`: grid boundaries, overlap, empty state and no persistence; incorporated in minimal guest demo. Added cad-demo.html/js and 4/4 local tests. This is a fixed synthetic placement demo, not the real CAD editor; cannot save, access account projects, buy, connect to API, or generate engineering documentation.

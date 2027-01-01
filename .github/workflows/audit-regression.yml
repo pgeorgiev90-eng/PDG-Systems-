@@ -10,6 +10,7 @@ on:
       - 'shop.html'
       - 'shopping-tools-core.js'
       - 'api/seo-render.php'
+      - 'cad-demo.*'
       - 'tests/audit_*'
 permissions:
   contents: read
@@ -23,7 +24,7 @@ jobs:
           for f in catalog-app.js catalog-card.js shop-search.js product.js shopping-tools-core.js site-navigation.js; do node --check "$f"; done
           php -l api/seo-render.php
           php tests/seo_render.php
-          node --test tests/audit_pagination_sku_test.cjs
+          node --test tests/audit_pagination_sku_test.cjs tests/audit_cad_demo_test.cjs
           node tests/catalog_filters_test.cjs
           node tests/catalog_categories_test.js
       - name: DOM regressions
