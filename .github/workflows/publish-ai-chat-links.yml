@@ -27,7 +27,7 @@ jobs:
           export CHROME_PATH="$(command -v google-chrome || command -v chromium || true)"
           if [ -z "$CHROME_PATH" ]; then npx playwright install --with-deps chromium; fi
           node tests/pdg-ai-ui.test.cjs
-      - name: Publish and verify only the chat UI
+      - name: Publish shared chat assets and patch customer templates only
         env:
           FTP_USER: ${{ secrets.FTP_USER }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
