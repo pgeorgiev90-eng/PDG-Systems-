@@ -29,9 +29,10 @@ if not changed and event.get('before') and event.get('after'):
     subprocess.run(['git', 'fetch', '--depth=1', 'origin', before], check=True)
     diff = subprocess.check_output(['git', 'diff', '--name-only', before, after], text=True)
     changed = set(diff.splitlines())
-chat_only = bool(changed) and changed <= {
-    'ai-chat/relay.php', 'ai-chat/index.html', 'scripts/publish_ai_chat.py'
-}
+chat_files = {'ai-chat/relay.php', 'ai-chat/index.html', 'scripts/publish_ai_chat.py'}
+chat_regression_files = {'tests/pdg-ai-ui.test.cjs', 'tests/public_chat_queue_test.py',
+                         '.github/workflows/qwen4-public-queue-regression.yml'}
+chat_only = bool(changed & chat_files) and changed <= chat_files | chat_regression_files
 if chat_only:
     FILES = {name: FILES[name] for name in ('api/site-ai-chat.php', 'ai-chat.html')}
 relay_only = chat_only and '[relay-only]' in (event.get('head_commit') or {}).get('message', '')

@@ -1,0 +1,32 @@
+name: Qwen4 public queue regression
+on:
+  push:
+    branches: ['fix/qwen4-chat-recovery-20270101']
+  pull_request:
+    paths:
+      - 'ai-chat/relay.php'
+      - 'ai-chat/index.html'
+      - 'tests/public_chat_queue_test.py'
+      - '.github/workflows/qwen4-public-queue-regression.yml'
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate PHP and JavaScript syntax
+        run: |
+          php -l ai-chat/relay.php
+          python3 - <<'PY'
+          import re, pathlib, subprocess, tempfile
+          source=pathlib.Path('ai-chat/index.html').read_text()
+          for body in re.findall(r'<script(?:\s[^>]*)?>(.*?)</script>',source,re.S|re.I):
+              if body.strip():
+                  with tempfile.NamedTemporaryFile(suffix='.js',mode='w') as f:
+                      f.write(body);f.flush()
+                      subprocess.run(['node','--check',f.name],check=True)
+          PY
+      - name: Exercise loopback-only queue, retry, model identity and maintenance
+        run: python3 tests/public_chat_queue_test.py

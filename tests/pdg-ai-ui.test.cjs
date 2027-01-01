@@ -15,7 +15,7 @@ const server=http.createServer((req,res)=>{
  if(url.pathname==='/api/site-ai-chat.php'){
    res.setHeader('content-type','application/json');
    if(url.searchParams.get('op')==='submit')res.end(JSON.stringify({id:'local-ui-test'}));
-   else res.end(JSON.stringify({status:'done',answer:JSON.stringify({version:1,kind:'requested',text:'Тестов отговор за клиент. Това е симулирана оферта.',items:[{id:1,name:'Тестов инвертор с много дълго продуктово наименование 10 kW трифазен хибриден',quantity:1,code:'TEST-10KW',unit_cents:10000}]})}));
+   else res.end(JSON.stringify({status:'done',model:'qwen4-35b-a3b-ud-q4_k_m',answer:JSON.stringify({version:1,kind:'requested',text:'Тестов отговор за клиент. Това е симулирана оферта.',items:[{id:1,name:'Тестов инвертор с много дълго продуктово наименование 10 kW трифазен хибриден',quantity:1,code:'TEST-10KW',unit_cents:10000}]})}));
    return;
  }
  const file=path.join(root,url.pathname==='/'?'index.html':url.pathname==='/ai-chat.html'?'ai-chat/index.html':url.pathname.slice(1));
