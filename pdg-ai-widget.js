@@ -25,8 +25,17 @@
 
   const viewport = window.visualViewport;
   function fitViewport() {
-    panel.style.setProperty('--pdg-vv-height', (viewport?.height || window.innerHeight) + 'px');
-    panel.style.setProperty('--pdg-vv-top', (viewport?.offsetTop || 0) + 'px');
+    const width=viewport?.width || document.documentElement.clientWidth || window.innerWidth;
+    const height=viewport?.height || window.innerHeight;
+    const left=viewport?.offsetLeft || 0;
+    const top=viewport?.offsetTop || 0;
+    panel.style.setProperty('--pdg-vv-height',height+'px');
+    panel.style.setProperty('--pdg-vv-width',width+'px');
+    panel.style.setProperty('--pdg-vv-top',top+'px');
+    panel.style.setProperty('--pdg-vv-left',left+'px');
+    // Wide legacy content must not push the launcher outside the visible phone viewport.
+    launch.style.setProperty('--pdg-vv-right-edge',(left+width)+'px');
+    launch.style.setProperty('--pdg-vv-bottom-edge',(top+height)+'px');
   }
   function showChat(restoreFocus=true) {
     const helperPanel=guideView.querySelector('#pdg-panel');
@@ -72,6 +81,7 @@
     showChat(false);
     document.documentElement.classList.remove('pdg-ai-open');
     launch.setAttribute('aria-expanded','false');
+    showLauncher();
     launch.focus({preventScroll:true});
   });
   panel.addEventListener('click', event => {
@@ -89,4 +99,5 @@
   viewport?.addEventListener('resize', fitViewport);
   viewport?.addEventListener('scroll', fitViewport);
   window.addEventListener('resize', fitViewport);
+  fitViewport();
 })();

@@ -36,7 +36,12 @@ const server=http.createServer((req,res)=>{
   assert.equal(await page.locator('#pdg-ai-chat-link:visible').count(),1);
   assert.equal(await page.locator('#pdg-launch:visible').count(),0);
   await page.waitForFunction(()=>{const img=document.querySelector('#pdg-ai-chat-link img');return img?.complete&&img.naturalWidth>0;});
-  await page.locator('#pdg-ai-chat-link').click();
+  console.log('LAUNCH_GEOMETRY',route,await page.evaluate(()=>{
+    const e=document.getElementById('pdg-ai-chat-link'), r=e.getBoundingClientRect(), v=visualViewport, c=getComputedStyle(e);
+    const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+    return JSON.stringify({rect:{x:r.x,y:r.y,w:r.width,h:r.height},inner:[innerWidth,innerHeight],client:[document.documentElement.clientWidth,document.documentElement.clientHeight],scroll:[scrollX,scrollY,document.documentElement.scrollWidth],vv:[v.width,v.height,v.offsetLeft,v.offsetTop,v.scale],position:c.position,pointer:c.pointerEvents,hit:hit?.id||hit?.className||hit?.tagName});
+  }));
+  await page.locator('#pdg-ai-chat-link').click({timeout:8000});
   assert.equal(await page.locator('#pdg-ai-chat-panel').evaluate(d=>d.open),true);
   const frame=page.frameLocator('#pdg-ai-chat-frame');
   const field=frame.locator('#question'),send=frame.locator('button[type=submit]');
