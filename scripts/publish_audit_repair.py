@@ -22,7 +22,7 @@ REVIEWED_LIVE_SHA256 = {
 FILES = (
     "site-navigation.css", "site-navigation.js", "catalog-app.js", "catalog-card.js",
     "catalog-filters.css", "shop-search.js", "product.js", "shopping-tools-core.js",
-    "cad-demo.js", "api/seo-render.php", "index.html", "shop.html", "catalog.html",
+    "cad-demo.js", "api/seo-render.php", "social-page.php", "index.html", "shop.html", "catalog.html",
     "product.html", "shopping-tools.html", "solar-cad.html", "electric-cad.html",
     "cad-demo.html", "help-center.html", "photovoltaic-systems.html", "ai-asistent.html",
     "pdg-ems/index.html", "pdg-ops/index.html", "about.html", "contact.html",

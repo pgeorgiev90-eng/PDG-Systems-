@@ -87,7 +87,7 @@ try {
             $template = str_replace('<details class="product-enquiry">', $link.'<details class="product-enquiry">', $template);
             if(is_numeric($p['price'])&&(float)$p['price']>0) {
                 $gross=number_format(round((float)$p['price']*1.2,2),2,',',' ').' € с ДДС';
-                $template=pdg_seo_fill($template,'vat',pdg_social_escape($gross));
+                // The shared renderer already fills the secondary NET price; preserve it.
                 $priceDescription = $p['name'].' – цена '.$gross.'. Технически характеристики.';
                 if ($description !== '' && !str_contains($description, $p['name'])) $priceDescription .= ' '.$description;
                 $description = pdg_seo_excerpt($priceDescription);

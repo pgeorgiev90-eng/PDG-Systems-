@@ -21,6 +21,8 @@ jobs:
       - name: Validate exact release source
         run: |
           php -l api/seo-render.php
+          php -l social-page.php
+          ! grep -F "'vat',pdg_social_escape(\$gross)" social-page.php
           php tests/seo_render.php
           python3 -m py_compile scripts/publish_audit_repair.py
           for file in catalog-app.js catalog-card.js shop-search.js product.js shopping-tools-core.js site-navigation.js cad-demo.js; do node --check "$file"; done
@@ -43,4 +45,3 @@ jobs:
           name: audit-production-backup
           path: production-backup/
           retention-days: 7
-# Retry only with three exact, independently reviewed live formatting hashes.
