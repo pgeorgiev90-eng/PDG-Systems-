@@ -12,6 +12,17 @@
   const guideView = document.getElementById('pdg-ai-guide');
   if (typeof panel.showModal !== 'function') return;
   document.documentElement.classList.add('pdg-unified-chat');
+  // Use the browser top layer when supported, so arbitrary public page content
+  // (images, sticky bars and stacking contexts) cannot swallow the launcher.
+  function showLauncher() {
+    if (typeof launch.showPopover !== 'function') return;
+    try {
+      if (!launch.hasAttribute('popover')) launch.setAttribute('popover','manual');
+      if (!launch.matches(':popover-open')) launch.showPopover();
+    } catch { launch.removeAttribute('popover'); }
+  }
+  showLauncher();
+
   const viewport = window.visualViewport;
   function fitViewport() {
     panel.style.setProperty('--pdg-vv-height', (viewport?.height || window.innerHeight) + 'px');
