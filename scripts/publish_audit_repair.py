@@ -1,5 +1,6 @@
 """Scoped FTPS release. Fail closed on production drift; no database/credential/host config changes."""
 import ftplib
+import hashlib
 import io
 import json
 import os
@@ -11,6 +12,13 @@ from urllib.request import Request, urlopen
 
 BASE = "https://pdgsystems.bg/"
 BASE_COMMIT = "fb18d37266b99595d5a7de216ea58feed72e18b4"
+# Exact hashes from production's backed-up files, reviewed against BASE_COMMIT.
+# Differences were only UTF-8 meta tag placement and trailing line endings.
+REVIEWED_LIVE_SHA256 = {
+    "solar-cad.html": "2932393296b3316b24eace3561618a46c7075c1ba71b39deca8a5219ecf5bc3f",
+    "electric-cad.html": "e34d7925af78a4b449586d25f9382cc33d151ebd451612934a2239493d0f1d03",
+    "pdg-ems/index.html": "66f9d4ef04f93acd221b000c72c364d77c375ff8b0875c59f5897fba7647ba93",
+}
 FILES = (
     "site-navigation.css", "site-navigation.js", "catalog-app.js", "catalog-card.js",
     "catalog-filters.css", "shop-search.js", "product.js", "shopping-tools-core.js",
@@ -96,7 +104,10 @@ def main():
         drift=[]
         for path in FILES:
             old[path]=read(ftp,path)
-            if old[path] not in (old_source(path),new[path]):drift.append(path)
+            if old[path] not in (old_source(path),new[path]):
+                known = old[path] is not None and hashlib.sha256(old[path]).hexdigest() == REVIEWED_LIVE_SHA256.get(path)
+                if not known:drift.append(path)
+                else:print("AUDIT_REVIEWED_HEAD_FORMAT",path,flush=True)
             if old[path] is not None:
                 saved=backup/path;saved.parent.mkdir(parents=True,exist_ok=True);saved.write_bytes(old[path])
         if drift:
