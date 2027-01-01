@@ -279,7 +279,7 @@ try {
             LEFT JOIN jobs prior ON prior.id=r.parent_id AND prior.client=j.client
             LEFT JOIN job_attempts a ON a.id=j.id
             WHERE j.answer IS NULL AND j.lease<=? AND j.created>=?
-              AND COALESCE(a.failed,0)=0 AND COALESCE(a.attempts,0)<2 AND COALESCE(a.retry_at,0)<=?
+              AND COALESCE(a.failed,0)=0 AND COALESCE(a.attempts,0)<2 AND COALESCE(a.retry_at,0)<=CAST(? AS INTEGER)
             ORDER BY j.created,j.rowid LIMIT 1');
         $q->execute([$now,$now-3600,$now]);
         $job = $q->fetch(PDO::FETCH_ASSOC);
