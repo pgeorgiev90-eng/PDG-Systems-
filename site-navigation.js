@@ -1,5 +1,6 @@
 (() => {
   'use strict';
+  document.querySelectorAll('[data-pdg-year]').forEach(node=>{node.textContent=String(new Date().getFullYear());});
   const button=document.querySelector('[data-menu-toggle]');
   const nav=document.getElementById('site-navigation');
   if(!button || !nav)return;

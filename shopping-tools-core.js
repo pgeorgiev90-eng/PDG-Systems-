@@ -11,7 +11,7 @@
       const code=parts[0],qty=parts[1]===undefined?1:Number(parts[1]);
       if(parts.length>2||!Number.isInteger(qty)||qty<1||qty>999){errors.push('Ред '+(index+1)+': количество от 1 до 999.');continue;}
       const matches=products.filter(p=>/^#[1-9]\d*$/.test(code)?Number(p.id)===Number(code.slice(1)):String(p.code).toLocaleUpperCase()===code.toLocaleUpperCase());
-      if(matches.length!==1){errors.push('Ред '+(index+1)+': '+code+(matches.length?' има различни варианти. Използвайте #ID от продуктовия адрес.':' не е намерен.'));continue;}
+      if(matches.length!==1){errors.push('Ред '+(index+1)+': '+code+(matches.length?' има различни варианти: '+matches.map(p=>'#'+p.id+' '+p.name).join(' / ')+'. Въведете точния #ID.':' не е намерен.'));continue;}
       const id=Number(matches[0].id),quantity=(items.get(id)||0)+qty;
       if(quantity>999){errors.push('Ред '+(index+1)+': сборът надхвърля 999.');continue;}items.set(id,quantity);
     }

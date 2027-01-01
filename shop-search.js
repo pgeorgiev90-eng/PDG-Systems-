@@ -14,13 +14,16 @@
   const more = document.getElementById('product-search-more');
   let request, data, limit = 24, timer;
   function load() {
-    if (!request) request = fetch('api/products.php', {cache:'no-store'}).then(r => {
+    if (!request) {
+      const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),25000);
+      request = fetch('api/products.php', {cache:'no-store',signal:controller.signal}).then(r => {
       if (!r.ok) throw Error('catalog');
       return r.json();
     }).then(value => {
       if (!Array.isArray(value.products)) throw Error('catalog');
       data = value; return value;
-    }).catch(error => { request = null; throw error; });
+    }).catch(error => { request = null; throw error; }).finally(()=>clearTimeout(timeout));
+    }
     return request;
   }
   async function render() {
@@ -45,7 +48,7 @@
           image.loading = 'lazy'; image.style.cssText = 'width:100%;height:160px;object-fit:contain;background:white';
           card.append(image);
         }
-        const code = document.createElement('p'); code.textContent = p.brand + ' · Код: ' + p.code;
+        const code = document.createElement('p'); code.textContent = p.brand + ' · Код: ' + p.code + ' · ID: #' + p.id;
         const category = document.createElement('p'); category.textContent = p.category;
         const price = document.createElement('p'); price.style.cssText = 'margin-top:14px;font-weight:750';
         price.textContent = data.prices_visible !== true ? 'Цена след регистрация' : Number(p.price) > 0 ? (Number(p.price)*1.2).toLocaleString('bg-BG', {style:'currency',currency:'EUR'}) + ' с ДДС' : 'Цена по запитване';
@@ -125,5 +128,14 @@
     section.querySelector('.featured-controls').hidden = pages <= 1;
     render();
   }
-  if (document.getElementById('shop-featured')) load().then(featureProducts).catch(() => {});
+  const featured=document.getElementById('shop-featured');
+  if(featured){
+    const status=document.getElementById('shop-featured-page');
+    const retry=document.createElement('button');retry.type='button';retry.textContent='Опитай отново';retry.hidden=true;status.after(retry);
+    const refresh=()=>{featured.hidden=Boolean(search.value.trim());status.textContent='Зареждане на артикули…';retry.hidden=true;featured.querySelector('.featured-controls').hidden=true;
+      load().then(catalog=>{if(!catalog.products.length){status.textContent='В момента няма публикувани артикули.';return;}featureProducts(catalog);}).catch(()=>{status.textContent='Каталогът временно не е достъпен.';retry.hidden=false;});};
+    retry.onclick=refresh;
+    search.addEventListener('input',()=>{featured.hidden=Boolean(search.value.trim());});
+    refresh();
+  }
 })();
