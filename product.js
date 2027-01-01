@@ -65,7 +65,7 @@
       const data=await r.json(),p=data.product;
       const pricesVisible=data.prices_visible===true;
       document.title=p.name+' – цена и характеристики | PDG Systems';$('name').textContent=p.name;
-      $('category').textContent=p.brand+' · '+p.category;$('code').textContent='Код: '+p.code;
+      $('category').textContent=p.brand+' · '+p.category;$('code').textContent='Код: '+p.code+' · ID: #'+p.id;
       $('enquiry-product-id').defaultValue=String(p.id);
       $('enquiry-product-name').textContent=p.name;
       $('description').textContent=p.description||'';$('description-section').hidden=!p.description;
@@ -88,7 +88,7 @@
         const links=document.createElement('span');links.style.cssText='display:flex;gap:14px;margin-top:10px';
         for(const [label,mode]of [['Създай акаунт','register'],['Вход','login']]){const a=document.createElement('a');a.textContent=label;a.href='auth.html?next='+encodeURIComponent('product.html?id='+p.id)+(mode==='register'?'&mode=register':'');links.append(a);}$('price').append(links);
       }else if(Number(p.price)>0) {
-        $('price').textContent=money(p.price)+' без ДДС';$('vat').textContent=money(Number(p.price)*1.2)+' с ДДС';$('buy').hidden=false;
+        $('price').textContent=money(Number(p.price)*1.2)+' с ДДС';$('vat').textContent=money(p.price)+' без ДДС';$('buy').hidden=false;
         window.PDGQuickOrder?.(p);
         const quick = $('quick-order-button');
         const quickSlot = $('product-quick-action');

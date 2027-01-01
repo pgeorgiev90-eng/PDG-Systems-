@@ -1,0 +1,36 @@
+name: Audit regression checks
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/audit-regression.yml'
+      - 'catalog-app.js'
+      - 'catalog-card.js'
+      - 'catalog.html'
+      - 'shop-search.js'
+      - 'shop.html'
+      - 'shopping-tools-core.js'
+      - 'api/seo-render.php'
+      - 'tests/audit_*'
+permissions:
+  contents: read
+jobs:
+  audit-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate source and price rendering
+        run: |
+          for f in catalog-app.js catalog-card.js shop-search.js product.js shopping-tools-core.js site-navigation.js; do node --check "$f"; done
+          php -l api/seo-render.php
+          php tests/seo_render.php
+          node --test tests/audit_pagination_sku_test.cjs
+          node tests/catalog_filters_test.cjs
+          node tests/catalog_categories_test.js
+      - name: DOM regressions
+        run: |
+          npm install --prefix /tmp/pdg-audit --no-audit --no-fund jsdom@26
+          export PDG_JSDOM=/tmp/pdg-audit/node_modules/jsdom
+          node tests/catalog_filters_ui_test.cjs
+          node tests/catalog_manufacturers_test.cjs
+          node tests/catalog_shared_categories_test.cjs
+          node tests/audit_pagination_ui_test.cjs

@@ -19,3 +19,5 @@
   .top .wrap{gap:12px}
 }
 @media(max-width:360px){header img,.top .brand img{width:160px}header .menu-toggle{padding:10px}}
+
+@media(min-width:901px){header nav.site-navigation{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;column-gap:14px;row-gap:6px;min-width:0}header .wrap:has(nav.site-navigation),header>div:has(nav.site-navigation){flex-wrap:wrap}}
