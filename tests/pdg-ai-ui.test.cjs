@@ -1,6 +1,15 @@
 const {chromium}=require('playwright');
 const http=require('node:http'), fs=require('node:fs'),path=require('node:path'), assert=require('node:assert/strict');
 const root=process.cwd();
+const templates=JSON.parse(fs.readFileSync(path.join(root,'scripts/pdg_ai_pages.json'),'utf8'));
+for(const template of templates){
+  const html=fs.readFileSync(path.join(root,template),'utf8');
+  assert.equal((html.match(/pdg-ai-chat-widget:start/g)||[]).length,1,template);
+  assert.equal((html.match(/src="\/pdg-ai-widget\.js\?v=global-20270101"/g)||[]).length,1,template);
+  assert.equal((html.match(/id="pdg-ai-chat-link"/g)||[]).length,0,template);
+}
+console.log('PDG_AI_SOURCE_TEMPLATES_PASS',templates.length);
+
 const server=http.createServer((req,res)=>{
  const url=new URL(req.url,'http://localhost');
  if(url.pathname==='/api/site-ai-chat.php'){
@@ -19,10 +28,11 @@ const server=http.createServer((req,res)=>{
  const origin='http://127.0.0.1:'+server.address().port;
  const browser=await chromium.launch({...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{}),headless:true,args:['--no-sandbox']});
  try{
- for(const [w,h,route] of [[320,568,'/'],[390,844,'/'],[430,932,'/shop.html'],[1366,768,'/shop.html'],[844,390,'/']]){
+ for(const [w,h,route] of [[320,568,'/'],[390,844,'/'],[430,932,'/shop.html'],[1366,768,'/shop.html'],[844,390,'/'],[390,844,'/catalog.html'],[390,844,'/photovoltaic-systems.html'],[390,844,'/pokupka-na-izplashtane.html'],[390,844,'/poveritelnost.html']]){
   const page=await browser.newPage({viewport:{width:w,height:h},isMobile:w<600,hasTouch:w<600,reducedMotion:'reduce'});
   await page.goto(origin+route,{waitUntil:'domcontentloaded'});
-  await page.locator('#pdg-launch').waitFor({state:'attached'});
+  await page.locator('#pdg-ai-chat-link').waitFor({state:'visible'});
+  const legacy=await page.locator('#pdg-launch').count();
   assert.equal(await page.locator('#pdg-ai-chat-link:visible').count(),1);
   assert.equal(await page.locator('#pdg-launch:visible').count(),0);
   await page.waitForFunction(()=>{const img=document.querySelector('#pdg-ai-chat-link img');return img?.complete&&img.naturalWidth>0;});
@@ -35,7 +45,7 @@ const server=http.createServer((req,res)=>{
   assert(bounds.x>=-1&&bounds.y>=-1&&bounds.x+bounds.width<=w+1&&bounds.y+bounds.height<=h+1,JSON.stringify(bounds));
   assert.equal(await field.evaluate(e=>parseFloat(getComputedStyle(e).fontSize)),16);
   const buttonBounds=await send.boundingBox(); assert(buttonBounds.y+buttonBounds.height<=h+1,JSON.stringify(buttonBounds));
-  if(w===390){
+  if(w===390&&route==='/'){
    await field.fill('Покажи подходящ тестов инвертор');
    await send.click();
    await frame.locator('.offer-row').waitFor({timeout:15000});
@@ -49,18 +59,20 @@ const server=http.createServer((req,res)=>{
    const keyboard=await send.boundingBox(); assert(keyboard.y+keyboard.height<=421,JSON.stringify(keyboard));
    await page.setViewportSize({width:390,height:844});
   }
-  await page.locator('#pdg-ai-chat-guide').click();
-  assert.equal(await page.locator('#pdg-ai-guide #pdg-panel:visible').count(),1);
-  await page.locator('#pdg-ai-guide #pdg-menu button').first().click();
-  assert((await page.locator('#pdg-ai-guide #pdg-msg').innerText()).includes('PDG Solar CAD'));
-  await page.locator('#pdg-ai-chat-guide').click();
-  assert.equal(await field.isVisible(),true);
+  if(legacy){
+    await page.locator('#pdg-ai-chat-guide').click();
+    assert.equal(await page.locator('#pdg-ai-guide #pdg-panel:visible').count(),1);
+    await page.locator('#pdg-ai-guide #pdg-menu button').first().click();
+    assert((await page.locator('#pdg-ai-guide #pdg-msg').innerText()).includes('PDG Solar CAD'));
+    await page.locator('#pdg-ai-chat-guide').click();
+    assert.equal(await field.isVisible(),true);
+  }
   await page.locator('#pdg-ai-chat-close').click();
   assert.equal(await page.locator('#pdg-ai-chat-panel').evaluate(d=>d.open),false);
   assert.equal(await page.locator('#pdg-ai-chat-link').evaluate(a=>document.activeElement===a),true);
   await page.locator('#pdg-ai-chat-link').click();
   assert.equal(await field.isVisible(),true);
-  if(w===390)assert.equal(await frame.locator('.offer-row').count(),1);
+  if(w===390&&route==='/')assert.equal(await frame.locator('.offer-row').count(),1);
   if(w===1366)await page.screenshot({path:'/tmp/pdg-desktop-test.png'});
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('#pdg-ai-chat-panel').evaluate(d=>d.open),false);

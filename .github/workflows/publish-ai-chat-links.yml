@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/publish-ai-chat-links.yml', 'scripts/publish_ai_chat_links.py', 'ai-chat/index.html', 'assets/pdg-ai-launcher.webp', 'tests/pdg-ai-ui.test.cjs']
+    paths: ['.github/workflows/publish-ai-chat-links.yml', 'scripts/publish_ai_chat_links.py', 'ai-chat/index.html', 'assets/pdg-ai-launcher.webp', 'tests/pdg-ai-ui.test.cjs', 'pdg-ai-widget.js', 'pdg-ai-widget.css', 'scripts/pdg_ai_pages.json']
 permissions:
   contents: read
 concurrency:
@@ -19,6 +19,10 @@ jobs:
       - name: Mobile and desktop UI acceptance checks
         run: |
           python -m py_compile scripts/publish_ai_chat_links.py
+          node --check pdg-ai-widget.js
+          php -l roof-cad.php
+          php -l electrical-cad.php
+          php -l my-projects.php
           npm install --no-save --package-lock=false playwright@1.62.1
           export CHROME_PATH="$(command -v google-chrome || command -v chromium || true)"
           if [ -z "$CHROME_PATH" ]; then npx playwright install --with-deps chromium; fi
