@@ -8,6 +8,10 @@ from urllib.request import urlopen
 
 base = 'https://pdgsystems.bg/'
 pages = ('index.html', 'shop.html')
+ui_files = {
+    'assets/pdg-ai-launcher.webp': 'assets/pdg-ai-launcher.webp',
+    'ai-chat.html': 'ai-chat/index.html',
+}
 suffix = '.pdg-ai-' + os.environ['GITHUB_SHA'][:12]
 anchor_pattern = rb'<a id="pdg-ai-chat-link" href="/ai-chat\.html"[^>]*>[^<]+</a>'
 
@@ -21,6 +25,14 @@ def read(ftp, path):
     buffer = io.BytesIO()
     ftp.retrbinary('RETR '+path, buffer.write)
     return buffer.getvalue()
+
+def read_optional(ftp, path):
+    try:
+        return read(ftp, path)
+    except ftplib.error_perm as exc:
+        if not str(exc).startswith('550'):
+            raise
+        return None
 
 def upload(ftp, path, content):
     stage = path+suffix
@@ -47,9 +59,6 @@ def render(page, original):
     index = closing[0].start()
     return original[:index]+widget+b'\n'+original[index:]
 
-if b'PDG Systems' not in public('ai-chat.html'):
-    raise RuntimeError('The live chat page did not respond')
-
 with ftplib.FTP_TLS(context=ssl.create_default_context(),timeout=45) as ftp:
     ftp.connect('185.80.2.82',21)
     ftp.host = 'host-185-80-2-82.superhosting.bg'
@@ -57,19 +66,29 @@ with ftplib.FTP_TLS(context=ssl.create_default_context(),timeout=45) as ftp:
     ftp.prot_p()
     ftp.cwd('/')
     old = {page:read(ftp,page) for page in pages}
-    patched = {page:render(page,old[page]) for page in pages}
+    old.update({path:read_optional(ftp,path) for path in ui_files})
+    patched = {path:Path(source).read_bytes() for path,source in ui_files.items()}
+    patched.update({page:render(page,old[page]) for page in pages})
     replaced = []
     try:
-        for page in pages:
-            if patched[page]!=old[page]:
-                upload(ftp,page,patched[page])
-                replaced.append(page)
+        # Publish the icon and the chat document before exposing the new launcher.
+        for path,content in patched.items():
+            if content!=old[path]:
+                upload(ftp,path,content)
+                replaced.append(path)
+        for path in ui_files:
+            if public(path)!=patched[path]:
+                raise RuntimeError('Public chat UI verification failed: '+path)
         for route in ('','shop.html'):
             html = public(route)
-            if len(re.findall(widget_pattern, html))!=1:
-                raise RuntimeError('Chat link not visible on '+(route or '/'))
-        print('Verified chat link on both production pages')
+            widgets = re.findall(widget_pattern, html)
+            if len(widgets)!=1 or b'pdg-ai-launcher.webp' not in widgets[0] or b'pdg-unified-chat' not in widgets[0]:
+                raise RuntimeError('Unified chat widget not visible on '+(route or '/'))
+        print('PDG_AI_UI_VERIFIED: icon, chat document, single launcher on both production pages')
     except Exception:
-        for page in reversed(replaced):
-            upload(ftp,page,old[page])
+        for path in reversed(replaced):
+            if old[path] is None:
+                ftp.delete(path)
+            else:
+                upload(ftp,path,old[path])
         raise

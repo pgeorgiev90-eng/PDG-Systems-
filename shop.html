@@ -106,17 +106,48 @@
 </section><section id="product-search" hidden aria-label="Резултати от търсене"><p id="product-search-status" role="status" aria-live="polite"></p><div class="grid" id="product-search-grid"></div><button id="product-search-more" class="filter" type="button" hidden style="margin-top:20px">Покажи още</button></section><div class="shop-hero-below"><img class="shop-hero-image" src="assets/pdg-shop-house-hero.jpg" srcset="assets/pdg-shop-house-hero-640.jpg 640w, assets/pdg-shop-house-hero.jpg 1240w" sizes="(max-width:1480px) calc(100vw - 40px), 1440px" width="1240" height="620" alt="Къща с фотоволтаични панели, електрическо табло, инвертор и батерия" loading="lazy" decoding="async"></div><div class="banner"><div><span class="eyebrow">Фотоволтаични продукти</span><h2>Каталог с кодове и цени</h2><p>Прегледайте добавените артикули Enerack и SolaX. Показваме крайната цена с ДДС.</p></div><a class="btn" href="catalog.html">Отвори каталога →</a></div><div class="banner"><div><span class="eyebrow">Работите по проект?</span><h2>Започнете с CAD Cloud.</h2><p>Подгответе чертежа и обсъдете необходимите компоненти с PDG Systems.</p></div><a class="btn" href="/#cad">Разгледай CAD инструментите →</a></div><p class="note">Цените включват ДДС. Разходите и срокът за доставка се уточняват преди изпращане.</p></div></section></main><footer><div class="wrap">© <span id="year"></span> PDG Systems · CAD Cloud &nbsp; · &nbsp; <a href="/#contact">Контакти</a></div></footer>
 <script>const cards=[...document.querySelectorAll('#categories .category-tile')],buttons=[...document.querySelectorAll('[data-filter]')],search=document.getElementById('search'),empty=document.getElementById('empty');let filter='all';function update(){if(search.value.trim()){cards.forEach(c=>c.hidden=true);empty.hidden=true;return;}let n=0;const q=search.value.trim().toLocaleLowerCase('bg');cards.forEach(c=>{const show=(filter==='all'||c.dataset.type===filter)&&(!q||(c.dataset.search+' '+c.innerText).toLocaleLowerCase('bg').includes(q));c.hidden=!show;if(show)n++});empty.hidden=n>0}buttons.forEach(b=>b.addEventListener('click',()=>{filter=b.dataset.filter;buttons.forEach(x=>x.setAttribute('aria-pressed',String(x===b)));update()}));search.addEventListener('input',update);const requestedType=new URLSearchParams(location.search).get('type');buttons.find(button=>button.dataset.filter===requestedType)?.click();document.getElementById('year').textContent=new Date().getFullYear();</script><script src="product-share.js?v=1" defer></script><script src="shop-search.js?v=audit-1" defer></script><script src="store.js?v=audit-2" defer></script><script src="pdg-helper.js" defer></script><script src="site-navigation.js?v=20261105" defer></script><!-- pdg-ai-chat-widget:start -->
 <style>
-#pdg-ai-chat-panel{position:fixed;inset:auto 20px 132px auto;z-index:10000;margin:0;width:min(380px,calc(100vw - 28px));height:min(430px,calc(100dvh - 155px));padding:0;border:1px solid #b8d8cf;border-radius:16px;background:#fff;color:#142521;box-shadow:0 12px 38px #0004;overflow:hidden}
+#pdg-ai-chat-link{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));z-index:9998;width:68px;height:68px;display:grid;place-items:center;border-radius:50%;text-decoration:none;background:transparent;filter:drop-shadow(0 5px 13px #123c8d55);transition:transform .18s ease,filter .18s ease}
+#pdg-ai-chat-link img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
+#pdg-ai-chat-link:hover{transform:translateY(-2px);filter:drop-shadow(0 7px 15px #164af577)}
+#pdg-ai-chat-link:focus-visible,#pdg-ai-chat-panel :focus-visible{outline:3px solid #21baf5;outline-offset:3px}
+.pdg-unified-chat #pdg-help #pdg-launch{display:none!important}
+#pdg-ai-chat-panel,#pdg-ai-chat-panel *{box-sizing:border-box}
+#pdg-ai-chat-panel{position:fixed;inset:auto max(18px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) auto;z-index:10000;margin:0;padding:0;width:min(460px,calc(100vw - 36px));height:min(690px,calc(100vh - 36px));height:min(690px,calc(100dvh - 36px));max-width:none;max-height:none;overflow:hidden;border:1px solid #d5e0ef;border-radius:23px;background:#f4f7fc;color:#15304c;box-shadow:0 20px 65px #0e2d6355;font:15px/1.4 system-ui,sans-serif}
 #pdg-ai-chat-panel[open]{display:flex;flex-direction:column}
-#pdg-ai-chat-panel header{position:static;display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:#123d36;color:#fff;font:700 15px system-ui}
-#pdg-ai-chat-close{min-width:42px;min-height:34px;cursor:pointer;background:transparent;color:#fff;border:1px solid #74e6c3;border-radius:8px;font:700 20px system-ui}
-#pdg-ai-chat-panel iframe{display:block;flex:1;width:100%;min-height:0;border:0;background:#eef2f1}
-@media(max-width:480px){#pdg-ai-chat-panel{right:12px;bottom:128px}}
+#pdg-ai-chat-panel::backdrop{background:#10254135;backdrop-filter:blur(2px)}
+#pdg-ai-chat-panel .pdg-ai-head{position:static;display:flex;align-items:center;gap:10px;padding:12px 14px;background:linear-gradient(125deg,#14365e,#164bec);color:#fff;border:0;box-shadow:none;flex:none}
+#pdg-ai-chat-panel .pdg-ai-avatar{width:44px;height:44px;flex:none;border-radius:50%;object-fit:contain}
+#pdg-ai-chat-panel .pdg-ai-heading{display:flex;flex:1;min-width:0;flex-direction:column;line-height:1.2}
+#pdg-ai-chat-title{font-size:17px;font-weight:750;color:#fff}
+#pdg-ai-chat-panel .pdg-ai-sub{font-size:11px;color:#e3efff;margin-top:3px}
+#pdg-ai-chat-panel .pdg-ai-control{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;padding:8px 10px;border:1px solid #ffffff55;border-radius:12px;background:#ffffff17;color:#fff;font:650 12px system-ui;cursor:pointer}
+#pdg-ai-chat-close{font-size:23px!important;line-height:1}
+#pdg-ai-chat-frame{display:block;flex:1;width:100%;min-height:0;border:0;background:#f4f7fc}
+#pdg-ai-chat-panel [hidden]{display:none!important}
+#pdg-ai-guide{flex:1;min-height:0;overflow:auto;background:#102638}
+#pdg-ai-guide #pdg-help{position:static;inset:auto;width:100%;height:100%;z-index:auto}
+#pdg-ai-guide #pdg-panel{width:100%;height:100%;margin:0;border:0;border-radius:0;box-shadow:none}
+#pdg-ai-guide #pdg-panel #pdg-menu button{min-height:44px}
+#pdg-ai-guide #pdg-close,#pdg-ai-guide #pdg-lang{min-width:44px;min-height:44px}
+html.pdg-ai-open{overflow:hidden}
+@media(max-width:600px){
+ #pdg-ai-chat-link{right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));width:64px;height:64px}
+ #pdg-ai-chat-panel{inset:var(--pdg-vv-top,0px) 0 auto 0;width:100%;height:100vh;height:var(--pdg-vv-height,100dvh);border:0;border-radius:0}
+ #pdg-ai-chat-panel .pdg-ai-head{padding:10px max(12px,env(safe-area-inset-right)) 10px max(12px,env(safe-area-inset-left));padding-top:max(10px,env(safe-area-inset-top))}
+ #pdg-ai-chat-panel .pdg-ai-avatar{width:38px;height:38px}
+}
+@media(prefers-reduced-motion:reduce){#pdg-ai-chat-link{transition:none}}
 </style>
-<a id="pdg-ai-chat-link" href="/ai-chat.html?v=typing-20261119" aria-haspopup="dialog" aria-controls="pdg-ai-chat-panel" aria-expanded="false" style="position:fixed;right:20px;bottom:78px;z-index:9998;display:inline-flex;align-items:center;min-height:44px;padding:0 15px;border:1px solid #74e6c3;border-radius:24px;background:#123d36;color:#fff;font:700 14px/1.2 system-ui,sans-serif;text-decoration:none;box-shadow:0 6px 20px #0004">AI чат</a>
+<a id="pdg-ai-chat-link" href="/ai-chat.html?v=ui-20270101" aria-label="Отвори PDG AI чат" title="PDG AI асистент" aria-haspopup="dialog" aria-controls="pdg-ai-chat-panel" aria-expanded="false"><img src="/assets/pdg-ai-launcher.webp" width="68" height="68" alt=""></a>
 <dialog id="pdg-ai-chat-panel" aria-labelledby="pdg-ai-chat-title">
-  <header><span id="pdg-ai-chat-title">AI чат · PDG Systems</span><button id="pdg-ai-chat-close" type="button" aria-label="Затвори AI чата">×</button></header>
-  <iframe id="pdg-ai-chat-frame" title="Чат с помощника на PDG Systems"></iframe>
+  <div class="pdg-ai-head">
+    <img class="pdg-ai-avatar" src="/assets/pdg-ai-launcher.webp" width="44" height="44" alt="">
+    <div class="pdg-ai-heading"><strong id="pdg-ai-chat-title">PDG AI</strong><span class="pdg-ai-sub">Асистент на PDG Systems</span></div>
+    <button id="pdg-ai-chat-guide" class="pdg-ai-control" type="button" aria-controls="pdg-ai-guide" aria-expanded="false">Помощ</button>
+    <button id="pdg-ai-chat-close" class="pdg-ai-control" type="button" aria-label="Затвори AI чата">×</button>
+  </div>
+  <iframe id="pdg-ai-chat-frame" title="Разговор с PDG AI"></iframe>
+  <div id="pdg-ai-guide" hidden></div>
 </dialog>
 <script>
 (() => {
@@ -124,29 +155,76 @@
   const panel = document.getElementById('pdg-ai-chat-panel');
   const frame = document.getElementById('pdg-ai-chat-frame');
   const close = document.getElementById('pdg-ai-chat-close');
-  if (typeof panel.show !== 'function') return;
+  const guide = document.getElementById('pdg-ai-chat-guide');
+  const guideView = document.getElementById('pdg-ai-guide');
+  if (typeof panel.showModal !== 'function') return;
+  document.documentElement.classList.add('pdg-unified-chat');
+  const viewport = window.visualViewport;
+  function fitViewport() {
+    panel.style.setProperty('--pdg-vv-height', (viewport?.height || window.innerHeight) + 'px');
+    panel.style.setProperty('--pdg-vv-top', (viewport?.offsetTop || 0) + 'px');
+  }
+  function showChat(restoreFocus=true) {
+    const helperPanel=guideView.querySelector('#pdg-panel');
+    if(helperPanel)helperPanel.hidden=true;
+    guideView.hidden = true;
+    frame.hidden = false;
+    guide.textContent = 'Помощ';
+    guide.setAttribute('aria-expanded','false');
+    if(restoreFocus)guide.focus();
+  }
+  guide.addEventListener('click', () => {
+    if (!guideView.hidden) { showChat(); return; }
+    const helper = document.getElementById('pdg-help');
+    const helperPanel = helper?.querySelector('#pdg-panel');
+    if (!helper || !helperPanel) { location.href='/help-center.html'; return; }
+    if (!guideView.contains(helper)) {
+      guideView.append(helper);
+      helper.querySelector('#pdg-close')?.addEventListener('click', event => {
+        event.stopImmediatePropagation();
+        showChat();
+      }, true);
+    }
+    helperPanel.hidden = false;
+    guideView.hidden = false;
+    frame.hidden = true;
+    guide.textContent = 'Към чата';
+    guide.setAttribute('aria-expanded','true');
+    guide.focus();
+  });
   launch.addEventListener('click', event => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    if (panel.open) {
-      panel.close();
-      return;
-    }
+    if (panel.open) return;
     if (!frame.hasAttribute('src')) frame.src = launch.href;
-    panel.show();
-    launch.setAttribute('aria-expanded', 'true');
-    close.focus();
+    fitViewport();
+    panel.showModal();
+    document.documentElement.classList.add('pdg-ai-open');
+    launch.setAttribute('aria-expanded','true');
+    close.focus({preventScroll:true});
   });
   close.addEventListener('click', () => panel.close());
   panel.addEventListener('close', () => {
-    launch.setAttribute('aria-expanded', 'false');
-    launch.focus();
+    showChat(false);
+    document.documentElement.classList.remove('pdg-ai-open');
+    launch.setAttribute('aria-expanded','false');
+    launch.focus({preventScroll:true});
   });
-  function closeOnEscape(event) {
-    if (event.key === 'Escape' && panel.open) panel.close();
-  }
-  document.addEventListener('keydown', closeOnEscape);
-  frame.addEventListener('load', () => frame.contentDocument?.addEventListener('keydown', closeOnEscape));
+  panel.addEventListener('click', event => {
+    if (event.target !== panel) return;
+    const rect=panel.getBoundingClientRect();
+    if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)panel.close();
+  });
+  frame.addEventListener('load', () => {
+    try {
+      frame.contentDocument?.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && panel.open) { event.preventDefault(); panel.close(); }
+      });
+    } catch {}
+  });
+  viewport?.addEventListener('resize', fitViewport);
+  viewport?.addEventListener('scroll', fitViewport);
+  window.addEventListener('resize', fitViewport);
 })();
 </script>
 <!-- pdg-ai-chat-widget:end -->

@@ -2,7 +2,7 @@ name: Publish isolated AI chat pilot
 on:
   push:
     branches: [main, pdg-ai-chat-pilot]
-    paths: ['ai-chat/**', 'scripts/publish_ai_chat.py', '.github/workflows/publish-ai-chat.yml']
+    paths: ['ai-chat/relay.php', 'scripts/publish_ai_chat.py']
 permissions:
   contents: read
 concurrency:
