@@ -9,6 +9,9 @@ on:
       - 'tests/promotion_schema.sh'
       - 'tests/promotion_capture.php'
       - 'api/promotion-capture.php'
+      - 'api/promotion-draft.php'
+      - 'api/promotion-preview.php'
+      - 'tests/promotion_draft.php'
       - '.github/workflows/promotions-db-candidate.yml'
 permissions:
   contents: read
@@ -45,3 +48,10 @@ jobs:
         env:
           DB_CONTAINER: ${{ job.services.mariadb.id }}
         run: bash tests/promotion_campaigns.sh
+      - name: Draft and preview fixture
+        env:
+          DB_PORT: ${{ job.services.mariadb.ports[3306] }}
+        run: |
+          php -l api/promotion-draft.php
+          php -l api/promotion-preview.php
+          php tests/promotion_draft.php
