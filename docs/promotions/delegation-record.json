@@ -1,5 +1,5 @@
 {
-  "phase": "Isolated authenticated draft/list API, preview service, pending scheduling/stop transitions; not integrated/release-ready",
+  "phase": "Isolated authenticated draft/list API, preview, pending scheduling/stop and atomic activation/expiry services with tests; not production integrated",
   "issue": 50,
   "branch": "feature/qwen-promotions-20270102",
   "planned_total_units": 100,
@@ -189,6 +189,30 @@
       "units": 1,
       "accepted": true,
       "evidence": "42357311513bf462634fd284ebf6cb9e88c1801a tests/promotion_draft.php scheduling/stop/mixed state/outer transaction checks; CI wiring 6f29df7364a4f04fd76cd62fee4d0e4dfa7a0f6e; 53351368064 success"
+    },
+    {
+      "id": "1a60680b-31ae-4e28-a3d6-07996ec5d6b5",
+      "author": "qwen",
+      "kind": "implementation",
+      "units": 1,
+      "accepted": true,
+      "evidence": "3eec725f817a8d071d701582cfd821b8bce8b138 api/promotion-activation.php; quote c8d05a5e-ac88-4ebf-bd76-352e07d6a44e, item e98ae7fd-0fcf-433d-8db7-1b1bb1624f4b, guard correction 8d328921-d7de-49ca-ad1e-2526efb5fd86; GPT type validation and integration review; MariaDB CI 53353848612 success. Candidate only."
+    },
+    {
+      "id": "1766bae9-72d2-4dd8-bfe7-d813b408b30b",
+      "author": "qwen",
+      "kind": "implementation",
+      "units": 1,
+      "accepted": true,
+      "evidence": "8cbf844b36609b15b842684e3f71ec863eb9711e expiry; helper 8ffc8460-ac05-4846-896e-b2540a2c0cd4; GPT completed truncated final transaction tail/checks; MariaDB CI 53353848612 expiry success. No production timer or public integration."
+    },
+    {
+      "id": "gpt-activation-fixture-systems-20270102",
+      "author": "gpt",
+      "kind": "test",
+      "units": 1,
+      "accepted": true,
+      "evidence": "f076cf933e465577a09c00ef212008d5591f91ff tests/promotion_activation.php independent temporary MariaDB atomic rollback/lowest prior/expiry; CI wiring 210974270391757ea1e6492ff12443698577d851; 53353848612 all steps success"
     }
   ],
   "rejected_attempts": [
@@ -243,7 +267,11 @@
     {
       "id": "591ce30c-df78-481f-9839-070a05b4a575",
       "reason": "wrong fixture schema and truncated; GPT fixture counted as GPT test"
+    },
+    {
+      "id": "9306c61e-5f7d-4207-8f97-a9b161ae8fcc",
+      "reason": "truncated, swapped types"
     }
   ],
-  "remaining": "63 units; scheduling allocation 3/6 accepted (future draft transition, pending-only stop, fixture), live activation/expiry 3 pending; route wiring for schedule/stop, price capture integration, UI, all channel and mobile regressions pending. No production migration/verified price history/RAG."
+  "remaining": "60 units; scheduling core 6/6 accepted as isolated services and fixtures. Actual scheduler invocation, historic capture continuity, safe price resolver, integration with all channels, UI and mobile regressions pending. No production migration/verified price history/RAG."
 }
