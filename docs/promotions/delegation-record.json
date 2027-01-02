@@ -1,5 +1,5 @@
 {
-  "phase": "isolated math, prior-price, margin, DDL and atomic capture helpers; not integrated/release-ready",
+  "phase": "Isolated draft and preview services with transaction fixtures; not integrated/release-ready",
   "issue": 50,
   "branch": "feature/qwen-promotions-20270102",
   "planned_total_units": 100,
@@ -133,6 +133,30 @@
       "units": 1,
       "accepted": true,
       "evidence": "e242d82a1f9654421d34d2f0a61c250488b0940d tests/promotion_campaigns.sh; Qwen patch 9143f25e-5f12-48b1-9fa7-94751072c934; MariaDB CI 53347655685 success"
+    },
+    {
+      "id": "fac37079-b6f8-4b50-9654-a884f6a51f2e",
+      "author": "qwen",
+      "kind": "implementation",
+      "units": 2,
+      "accepted": true,
+      "evidence": "3f8d0f3d909f1a4c730e0ddebdd17fd2fccab026 api/promotion-draft.php; validation tasks 8ef475c3-c747-4e51-9891-c526951bb386 and 9d6b71f9-972d-4ad3-aff2-9375ba333b53; creation patches b06d09d0-e78c-4d64-b87d-ad47106d9da7, 6fda5c5a-dc96-4c2d-acd7-c885041e3340; MariaDB CI 53349285717 confirmed draft/rollback"
+    },
+    {
+      "id": "85834029-748b-4c61-8975-4bbfe70022f9",
+      "author": "qwen",
+      "kind": "implementation",
+      "units": 1,
+      "accepted": true,
+      "evidence": "22d737894e491cfa31e3691dfe93f113099c01e6 api/promotion-preview.php; helper 4ee1268f-3e41-41f8-a68b-4d91f87a7a35; GPT corrected catch return type to fail closed; intended for consistent transactional snapshot; MariaDB CI 53349285717"
+    },
+    {
+      "id": "gpt-draft-preview-fixture-systems-20270102",
+      "author": "gpt",
+      "kind": "test",
+      "units": 1,
+      "accepted": true,
+      "evidence": "1b4b1347629211dce464954e120fb9b9d5e1858b tests/promotion_draft.php; CI wiring 156aa4f342009c095008efa681349903a9e03c06; run 53349285717 Draft and preview fixture success. Qwen tests rejected (wrong schema/truncation), GPT independent fixture explicitly attributed."
     }
   ],
   "rejected_attempts": [
@@ -175,7 +199,19 @@
     {
       "id": "cb2b9aa2-acaf-4353-8400-c6e0ddf70fef",
       "reason": "truncated and incorrect expected shape"
+    },
+    {
+      "id": "61f01f56-0bc7-4909-a4c6-ca4f38fd6a91",
+      "reason": "wrong columns and contract, truncated"
+    },
+    {
+      "id": "1cd91586-a7bf-4d22-9123-2169bbc12426",
+      "reason": "coverage not checked, wrong array semantics, truncated"
+    },
+    {
+      "id": "591ce30c-df78-481f-9839-070a05b4a575",
+      "reason": "wrong fixture schema and truncated; GPT fixture counted as GPT test"
     }
   ],
-  "remaining": "71 units; C5/S5 date and campaign schema accepted; admin transactional operations, scheduler, public-price write-path integration, UI, all channel and mobile regressions pending. No production migration/verified price history/RAG."
+  "remaining": "67 units; S5 admin allocation: draft 2, preview 1, fixture 1 accepted; authenticated route 1 and scheduling 6 pending; capture integration, UI, all channel and mobile regressions pending. No production migration/verified price history/RAG."
 }
