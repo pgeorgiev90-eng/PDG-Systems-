@@ -1,5 +1,5 @@
 {
-  "phase": "standalone math, prior-price, margin eligibility and isolated DDL; not integrated/release-ready",
+  "phase": "isolated math, prior-price, margin, DDL and atomic capture helpers; not integrated/release-ready",
   "issue": 50,
   "branch": "feature/qwen-promotions-20270102",
   "planned_total_units": 100,
@@ -77,6 +77,30 @@
       "units": 1,
       "accepted": true,
       "evidence": "5eec724c2a7285e3946799a9ae65d27630af7bca tests/promotion_schema.sh; corrected lines by Qwen 7c4e2789-65af-4f52-a834-18e566e34c74; disposable MariaDB CI 53345516711 success; S4c schema fixture 1 of 3 units"
+    },
+    {
+      "id": "4f6b0d61-ea16-4a2e-9301-11979cb27a9b",
+      "author": "qwen",
+      "kind": "implementation",
+      "units": 1,
+      "accepted": true,
+      "evidence": "4c8117cd1625be617d727e44e425b84ea6ec6344 api/promotion-capture.php baseline; Qwen patch 6f1da7ad-6345-46c1-9c11-861d12964f71; MariaDB CI 53346617019 success"
+    },
+    {
+      "id": "56a6d9ab-9048-4d9e-ad3a-93e02aee561f",
+      "author": "qwen",
+      "kind": "implementation",
+      "units": 1,
+      "accepted": true,
+      "evidence": "a16043ea3dfbd94b69a193655de7e5ed21aefc3d api/promotion-capture.php transition; full code preceding cutoff, PHP lint and MariaDB CI 53346617019 success"
+    },
+    {
+      "id": "53026de4-5825-4ba8-a3d7-8f9ba53555fc",
+      "author": "qwen",
+      "kind": "test",
+      "units": 1,
+      "accepted": true,
+      "evidence": "69033562af418c94a9224a4053a09aff4ebd3cb1 tests/promotion_capture.php; Qwen patch a019d60a-ab4b-43c0-bbbc-460caaded4ef and c80ac4c2-71a0-4d7c-af2a-a5d632949b02; CI 53346617019 success"
     }
   ],
   "rejected_attempts": [
@@ -107,7 +131,15 @@
     {
       "id": "569f34cb-2407-434a-bd74-4215241af7f2",
       "reason": "wrong SQL table/column names"
+    },
+    {
+      "id": "60329b86-38c7-4aa7-92ca-4359fc575f7d",
+      "reason": "incorrect columns and transaction ownership"
+    },
+    {
+      "id": "52971c30-2e29-4716-a920-cf03d16f919d",
+      "reason": "truncated and incorrect fixture schema"
     }
   ],
-  "remaining": "79 planned units; S4a schema + S4c schema fixture accepted; capture 5 units and capture tests 2 units still outstanding. Migration not applied to production. No RAG confirmation. See issue #50."
+  "remaining": "76 units; S4b atomic helpers 2 of 5 & S4c atomic fixture 1 of 2 remaining accepted. Real public-price write-path integration 3 units and integration tests 1 unit pending. Date candidate not accepted yet. No production migration/verified price history/RAG."
 }
