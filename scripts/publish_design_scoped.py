@@ -41,10 +41,12 @@ IMAGES = (
 )
 # Previously reviewed audit dependencies already on main; old navigation hashes
 # are from the Jan 1 production backup. No business/API changes are included.
-AUDIT_ASSETS = ("site-navigation.css","site-navigation.js","cad-demo.js","cad-demo.html")
+AUDIT_ASSETS = ("site-navigation.css","site-navigation.js","cad-demo.js","cad-demo.html","catalog-filters.css","catalog-app.js")
 REVIEWED_OLD_AUDIT_SHA256 = {
     "site-navigation.css":"be277fa89c948a1479cfd8d9ff749ae50cc7c47ea4f8d6e5c71f8b1561b3d4bc",
     "site-navigation.js":"e6189680e17bef578c56c68dff97d64178a38d3afd3025539c5fe08da001118e",
+    "catalog-filters.css":"56c84036d899e7677dd1ea7faf6ffd038dbae65be9884f9bdc9d36fa0eb0dcfd",
+    "catalog-app.js":"148fdc6ab49b5ed9bd007569d4b6f0aa17e75e34359535ee8916ebc30d8b23e2",
 }
 REVIEWED_CI_ONLY = (
     ".github/workflows/pdg-design-regression.yml", "tests/admin_crm_ui_test.cjs",
@@ -126,8 +128,8 @@ def public_health(get):
     return int(item["id"])
 
 def verify_audit_dependencies(get, source):
-    # Four audited pages use the existing shared navigation and demo links.
-    for path in ("site-navigation.css", "site-navigation.js", "cad-demo.js"):
+    # Previously approved audit dependencies referenced by the exact published HTML.
+    for path in ("site-navigation.css", "site-navigation.js", "cad-demo.js", "catalog-filters.css", "catalog-app.js"):
         code, body, _ = get(path)
         if code != 200 or normalized(body) != normalized(source(BASE,path)):
             raise RuntimeError("Existing audit dependency not at reviewed revision: " + path)
@@ -188,7 +190,7 @@ def release(remote, get, source, operation, backup):
         elif path in AUDIT_ASSETS:
             if prior is not None and normalized(prior) != normalized(new[path]) and digest(prior) != REVIEWED_OLD_AUDIT_SHA256.get(path, "not-reviewed"):
                 drift.append(path)
-            if prior is None and path.startswith("site-navigation"):
+            if prior is None and path.startswith(("site-navigation","catalog-")):
                 drift.append(path)
         elif prior is not None and prior != new[path]:
             drift.append(path)

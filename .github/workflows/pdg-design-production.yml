@@ -24,8 +24,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
-          git fetch origin refs/heads/redesign/pdg-design-system-2027-01-02
-          test "$(git rev-parse FETCH_HEAD)" = d501ac49414225859221eab68064ffa6f7070568
+          if ! git merge-base --is-ancestor d501ac49414225859221eab68064ffa6f7070568 "$GITHUB_SHA"; then
+            git fetch origin refs/heads/redesign/pdg-design-system-2027-01-02
+            test "$(git rev-parse FETCH_HEAD)" = d501ac49414225859221eab68064ffa6f7070568
+          fi
           for id in 53282902006 53282902014 53282902019 53282902017 53282902024 53282902089; do
             result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" --jq '[.head_sha,.status,.conclusion]|join(" ")')
             test "$result" = "d501ac49414225859221eab68064ffa6f7070568 completed success"

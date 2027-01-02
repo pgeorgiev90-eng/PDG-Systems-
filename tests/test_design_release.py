@@ -22,7 +22,7 @@ class ReleaseTests(unittest.TestCase):
         m.CSS=(self.css,self.css.replace('-admin-','-public-'))
         m.PAGES=('index.html','admin-dashboard.html')
         m.IMAGES=('asset.webp',)
-        m.AUDIT_ASSETS=('site-navigation.css','site-navigation.js','cad-demo.js','cad-demo.html')
+        m.AUDIT_ASSETS=('site-navigation.css','site-navigation.js','cad-demo.js','cad-demo.html','catalog-filters.css','catalog-app.js')
         self.old={p:b'<html>old</html>' for p in m.PAGES}
         self.old['asset.webp']=b'img'
         self.old.update({p:b'current-audit' for p in m.AUDIT_ASSETS})
