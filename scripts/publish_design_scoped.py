@@ -44,6 +44,10 @@ REVIEWED_CI_ONLY = (
     "tests/design_browser.cjs", "tests/design_contract.py",
 )
 
+# Exact live bytes reviewed against BASE: only older audited navigation, footer,
+# CAD demo links (+ favicon ordering on four pages). No newer business logic.
+REVIEWED_LIVE_SHA256 = {'ai-asistent.html': '377489652b078235e7bc028c0fbdbc111a70ead347e22406a937b59aa792ae2c', 'deye-support.html': '0eb082f2aba5b659439ea26d1f58f39292f103e952b0a3c0145b8d134f4b6b14', 'electric-cad.html': 'e34d7925af78a4b449586d25f9382cc33d151ebd451612934a2239493d0f1d03', 'pdg-ems/index.html': '66f9d4ef04f93acd221b000c72c364d77c375ff8b0875c59f5897fba7647ba93', 'solar-cad.html': '2932393296b3316b24eace3561618a46c7075c1ba71b39deca8a5219ecf5bc3f', 'zavarsheni-obekti.html': '2aabbbe6c8c2e8d2c263c4e35ba1ec94d693289b87e15af0748aa933a6f97533'}
+
 def digest(body):
     return hashlib.sha256(body).hexdigest() if body is not None else None
 
@@ -114,6 +118,18 @@ def public_health(get):
     print("PDG_CATALOG_READONLY_VERIFIED", len(payload["products"]), flush=True)
     return int(item["id"])
 
+def verify_audit_dependencies(get, source):
+    # Four audited pages use the existing shared navigation and demo links.
+    for path in ("site-navigation.css", "site-navigation.js", "cad-demo.js"):
+        code, body, _ = get(path)
+        if code != 200 or normalized(body) != normalized(source(BASE,path)):
+            raise RuntimeError("Existing audit dependency not at reviewed revision: " + path)
+    for mode in ("solar","electric"):
+        code, body, _ = get("cad-demo.html?mode="+mode)
+        if code != 200 or normalized(body) != normalized(source(BASE,"cad-demo.html")):
+            raise RuntimeError("Existing CAD demo dependency not at reviewed revision: " + mode)
+    print("PDG_AUDIT_DEPENDENCIES_VERIFIED",flush=True)
+
 def page_path(path, product_id):
     return {"index.html":"", "pdg-ems/index.html":"pdg-ems/",
             "product.html":"product.html?id="+str(product_id)}.get(path,path)
@@ -158,7 +174,7 @@ def release(remote, get, source, operation, backup):
         report[path] = {"live":digest(prior),
                         "base":digest(old_source.get(path)), "target":digest(new[path])}
         if path in PAGES:
-            if prior != new[path] and normalized(prior) != normalized(old_source[path]):
+            if prior != new[path] and normalized(prior) != normalized(old_source[path]) and digest(prior) != REVIEWED_LIVE_SHA256.get(path, "not-reviewed"):
                 drift.append(path)
         elif prior is not None and prior != new[path]:
             drift.append(path)
@@ -169,6 +185,7 @@ def release(remote, get, source, operation, backup):
             print("PDG_DRIFT",path,json.dumps(report[path]),flush=True)
         raise RuntimeError("Production drift: no file writes performed; review exact backed up bytes")
     product_id = public_health(get)
+    verify_audit_dependencies(get, source)
     anonymous_baseline = {}
     for path in PAGES:
         code, _, _ = get(page_path(path,product_id))

@@ -25,14 +25,15 @@ class ReleaseTests(unittest.TestCase):
         self.old={p:b'<html>old</html>' for p in m.PAGES}
         self.old['asset.webp']=b'img'
         self.new={**{p:(b'<link href="/'+m.CSS[1].encode()+b'">') for p in m.PAGES},**{p:value for p in m.CSS},'asset.webp':b'img'}
-        self.old_health,self.old_verify=m.public_health,m.verify_pages
+        self.old_health,self.old_verify,self.old_deps=m.public_health,m.verify_pages,m.verify_audit_dependencies
         m.public_health=lambda get:7
         m.verify_pages=lambda *a:None
+        m.verify_audit_dependencies=lambda *a:None
         self.remote=Remote(self.old)
         self.temp=tempfile.TemporaryDirectory()
     def tearDown(self):
         m.CSS,m.PAGES,m.IMAGES=self.original
-        m.public_health,m.verify_pages=self.old_health,self.old_verify
+        m.public_health,m.verify_pages,m.verify_audit_dependencies=self.old_health,self.old_verify,self.old_deps
         self.temp.cleanup()
     def source(self,ref,path):
         return self.new[path] if ref==m.TARGET else self.old[path]
@@ -51,6 +52,18 @@ class ReleaseTests(unittest.TestCase):
         self.remote.records['index.html']=b'unreviewed'
         with self.assertRaises(RuntimeError): self.run_release('apply')
         self.assertEqual(self.remote.events,[])
+    def test_reviewed_exact_drift_only(self):
+        old=m.REVIEWED_LIVE_SHA256.copy()
+        try:
+            self.remote.records['index.html']=b'reviewed old HTML'
+            m.REVIEWED_LIVE_SHA256['index.html']=m.digest(b'reviewed old HTML')
+            self.run_release('preflight')
+            self.assertEqual(self.remote.events,[])
+            self.remote.records['index.html']=b'reviewed old HTML changed'
+            with self.assertRaises(RuntimeError): self.run_release('preflight')
+            self.assertEqual(self.remote.events,[])
+        finally:
+            m.REVIEWED_LIVE_SHA256=old
     def test_http_failure_rolls_back_every_published_file(self):
         def fail(*args): raise RuntimeError('postflight failed')
         m.verify_pages=fail
