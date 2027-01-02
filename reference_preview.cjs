@@ -46,6 +46,16 @@ const mime={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8',
       return !one.equals(two);
     }
     const checks={};
+    checks.thumbnailsLoaded=await page.evaluate(async clima=>{
+      const cards=[...document.querySelectorAll(clima?'.home-solutions>a':'.quick-tools>a')];
+      const loaded=await Promise.all(cards.map(async card=>{
+        const bg=getComputedStyle(card,clima?'::before':'::after').backgroundImage;
+        const match=bg.match(/url\(["']?(.*?)["']?\)/);
+        if(!match||!match[1].includes('pdg-thumb-'))return false;
+        const v=new Image();v.src=match[1];
+        try{await v.decode();return v.naturalWidth===200&&v.naturalHeight===140}catch{return false}
+      }));return loaded.length===3&&loaded.every(Boolean);
+    },clima);
     checks.animatedSource=(await img.getAttribute('src')).endsWith('pdg-energy-flow.svg');
     checks.animationMoves=await frames();
     await button.focus();await page.keyboard.press('Space');
@@ -79,6 +89,36 @@ const mime={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8',
       });
     });
     checks.labelBounds=labels.length===0;
+    Object.assign(checks,await vectorPage.evaluate(clima=>{
+      const result={noSunArrows:!document.querySelector('[marker-end="url(#arrow-solar)"]')};
+      if(!clima){
+        result.noVisibleSystemText=document.querySelectorAll('text').length===0;
+        const a=document.querySelector('#systems-inverter rect').getBoundingClientRect(),b=document.querySelector('#systems-battery rect').getBoundingClientRect();
+        result.deviceAlignment=Math.abs(a.y-b.y)<.01&&Math.abs(a.bottom-b.bottom)<.01&&Math.abs(a.width-b.width)<.01&&Math.abs(a.height-b.height)<.01&&b.x>a.right;
+      }else{
+        const coil=document.querySelector('#floor-meander>path:nth-child(2)'),
+          hot=[...document.querySelectorAll('#heatpump-supply>g>path:nth-child(2)')],
+          cool=[...document.querySelectorAll('#heatpump-return>g>path:nth-child(2)')];
+        const d=coil.getAttribute('d'),p=(path,t)=>path.getPointAtLength(path.getTotalLength()*t),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+        result.continuousMeander=(d.match(/ M /g)||[]).length===0&&(d.match(/ L /g)||[]).length===8&&(d.match(/ C /g)||[]).length===7;
+        result.connectedCircuit=hot.length===2&&cool.length===2&&dist(p(hot[1],1),p(coil,0))<.1&&dist(p(coil,1),p(cool[0],0))<.1;
+        const sample=path=>{const n=Math.max(3,Math.ceil(path.getTotalLength()/2)+1);return Array.from({length:n},(_,i)=>p(path,i/(n-1)))};
+        // Strict interior segment intersection excludes intentional joins at endpoints.
+        const intersect=(a,b,c,d)=>{
+          const x=(p,q,r)=>(q.x-p.x)*(r.y-p.y)-(q.y-p.y)*(r.x-p.x);
+          return x(a,b,c)*x(a,b,d)<-1e-5&&x(c,d,a)*x(c,d,b)<-1e-5;
+        };
+        const pts=[coil,...hot,...cool].map(sample);
+        let crossing=false;
+        for(let i=0;i<pts.length;i++)for(let j=i;j<pts.length;j++)
+          for(let a=1;a<pts[i].length;a++)for(let b=1;b<pts[j].length;b++){
+            if(i===j&&Math.abs(a-b)<=1)continue;
+            if(intersect(pts[i][a-1],pts[i][a],pts[j][b-1],pts[j][b]))crossing=true;
+          }
+        result.noPipeCrossings=!crossing;
+      }
+      return result;
+    },clima));
     console.log('ENERGY_LABEL_BOUNDS',JSON.stringify(labels));
     await vectorPage.close();
     console.log('ENERGY_MOTION_CHECKS',JSON.stringify(checks));
