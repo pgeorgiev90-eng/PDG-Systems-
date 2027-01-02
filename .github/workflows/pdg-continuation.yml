@@ -2,7 +2,7 @@ name: PDG Systems approved continuation test and release
 on:
   push:
     branches: ['release/continuation-20270102',main]
-    paths: ['docs/pdg-continuation-release.json','.github/workflows/pdg-continuation.yml']
+    paths: ['docs/pdg-continuation-release.json','.github/workflows/pdg-continuation.yml','pdg-continuation-v1.css']
 permissions:
   contents: read
 jobs:

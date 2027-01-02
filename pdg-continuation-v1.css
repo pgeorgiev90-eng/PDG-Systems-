@@ -65,3 +65,8 @@
 .pdg-home main .design-hero img{display:block;max-width:100%;height:auto;object-fit:contain;border-radius:13px}
 .pdg-home main .service-copy>section{padding:clamp(18px,3vw,30px);margin:18px 0;border:1px solid #dce5ed;border-radius:13px;background:#fff}
 .pdg-home main .service-copy h2{color:#172b45;letter-spacing:-.025em}
+/* Explicit minimums prevent the featured card's aspect ratio from widening phones. */
+.pdg-cont-project-grid{grid-template-columns:minmax(0,1.16fr) minmax(0,1fr)}
+.pdg-cont-feature{min-width:0;width:100%;max-width:100%}
+@media(max-width:850px){.pdg-cont-project-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:680px){.pdg-cont-feature{min-height:0;height:clamp(190px,55vw,260px);aspect-ratio:auto}}
