@@ -2,12 +2,12 @@ name: PDG Systems approved continuation test and release
 on:
   push:
     branches: ['release/continuation-20270102',main]
-    paths: ['docs/pdg-continuation-release.json']
+    paths: ['docs/pdg-continuation-release.json','.github/workflows/pdg-continuation.yml']
 permissions:
   contents: read
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
@@ -34,7 +34,7 @@ jobs:
   publish:
     if: github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[pdg-continuation]')
     needs: verify
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     environment: production
     concurrency:
       group: pdg-production-deploy
