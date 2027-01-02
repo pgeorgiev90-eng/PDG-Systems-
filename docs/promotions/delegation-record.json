@@ -101,6 +101,22 @@
       "units": 1,
       "accepted": true,
       "evidence": "69033562af418c94a9224a4053a09aff4ebd3cb1 tests/promotion_capture.php; Qwen patch a019d60a-ab4b-43c0-bbbc-460caaded4ef and c80ac4c2-71a0-4d7c-af2a-a5d632949b02; CI 53346617019 success"
+    },
+    {
+      "id": "84af54cc-1cdc-4dd5-b82e-3da12405bdcb",
+      "author": "qwen",
+      "kind": "implementation",
+      "units": 1,
+      "accepted": true,
+      "evidence": "3007404fd9eddf93d745e609c71a5781d6c6b81f api/promotion-dates.php; PHP CI 53347214928 success"
+    },
+    {
+      "id": "d0d5c7be-302b-44b5-ab9b-def495609b24",
+      "author": "qwen",
+      "kind": "test",
+      "units": 1,
+      "accepted": true,
+      "evidence": "3d9c407150d82ceb2b96ea3d20a1323c4f130faf tests/promotion_dates.php; CI 53347214928 success"
     }
   ],
   "rejected_attempts": [
@@ -139,7 +155,11 @@
     {
       "id": "52971c30-2e29-4716-a920-cf03d16f919d",
       "reason": "truncated and incorrect fixture schema"
+    },
+    {
+      "id": "cb2b9aa2-acaf-4353-8400-c6e0ddf70fef",
+      "reason": "truncated and incorrect expected shape"
     }
   ],
-  "remaining": "76 units; S4b atomic helpers 2 of 5 & S4c atomic fixture 1 of 2 remaining accepted. Real public-price write-path integration 3 units and integration tests 1 unit pending. Date candidate not accepted yet. No production migration/verified price history/RAG."
+  "remaining": "74 units; date validation+tests accepted; campaign schema next; public-price write-path integration and integration tests remain pending. No production migration/verified price history/RAG."
 }
