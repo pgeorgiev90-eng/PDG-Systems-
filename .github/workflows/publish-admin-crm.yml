@@ -68,7 +68,7 @@ jobs:
           NODE_PATH=/tmp/admin-browser/node_modules node tests/admin_crm_ui_test.cjs
           NODE_PATH=/tmp/admin-browser/node_modules node tests/admin_products_ui_test.cjs
       - name: Publish administrator files only
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && !contains(github.event.head_commit.message, '[pdg-continuation]')
         env:
           FTP_HOST: ${{ secrets.FTP_HOST }}
           FTP_USER: ${{ secrets.FTP_USER }}
