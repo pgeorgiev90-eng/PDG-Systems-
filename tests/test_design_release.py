@@ -16,15 +16,17 @@ class Remote:
 
 class ReleaseTests(unittest.TestCase):
     def setUp(self):
-        self.original=(m.CSS,m.PAGES,m.IMAGES)
+        self.original=(m.CSS,m.PAGES,m.IMAGES,m.AUDIT_ASSETS)
         value=b'css-content'; import hashlib
         self.css='pdg-design-admin-'+hashlib.sha256(value).hexdigest()[:12]+'.css'
         m.CSS=(self.css,self.css.replace('-admin-','-public-'))
         m.PAGES=('index.html','admin-dashboard.html')
         m.IMAGES=('asset.webp',)
+        m.AUDIT_ASSETS=('site-navigation.css','site-navigation.js','cad-demo.js','cad-demo.html')
         self.old={p:b'<html>old</html>' for p in m.PAGES}
         self.old['asset.webp']=b'img'
-        self.new={**{p:(b'<link href="/'+m.CSS[1].encode()+b'">') for p in m.PAGES},**{p:value for p in m.CSS},'asset.webp':b'img'}
+        self.old.update({p:b'current-audit' for p in m.AUDIT_ASSETS})
+        self.new={**{p:(b'<link href="/'+m.CSS[1].encode()+b'">') for p in m.PAGES},**{p:value for p in m.CSS},'asset.webp':b'img',**{p:b'current-audit' for p in m.AUDIT_ASSETS}}
         self.old_health,self.old_verify,self.old_deps=m.public_health,m.verify_pages,m.verify_audit_dependencies
         m.public_health=lambda get:7
         m.verify_pages=lambda *a:None
@@ -32,7 +34,7 @@ class ReleaseTests(unittest.TestCase):
         self.remote=Remote(self.old)
         self.temp=tempfile.TemporaryDirectory()
     def tearDown(self):
-        m.CSS,m.PAGES,m.IMAGES=self.original
+        m.CSS,m.PAGES,m.IMAGES,m.AUDIT_ASSETS=self.original
         m.public_health,m.verify_pages,m.verify_audit_dependencies=self.old_health,self.old_verify,self.old_deps
         self.temp.cleanup()
     def source(self,ref,path):
@@ -64,6 +66,22 @@ class ReleaseTests(unittest.TestCase):
             self.assertEqual(self.remote.events,[])
         finally:
             m.REVIEWED_LIVE_SHA256=old
+    def test_old_audit_assets_first_and_rollback(self):
+        old=m.REVIEWED_OLD_AUDIT_SHA256.copy()
+        try:
+            self.remote.records['site-navigation.css']=b'reviewed old nav'
+            del self.remote.records['cad-demo.html']
+            baseline=self.remote.records.copy()
+            m.REVIEWED_OLD_AUDIT_SHA256['site-navigation.css']=m.digest(b'reviewed old nav')
+            def fail(*args): raise RuntimeError('postflight failed')
+            m.verify_pages=fail
+            with self.assertRaises(RuntimeError): self.run_release('apply')
+            published=[p for action,p in self.remote.events if action=='publish']
+            self.assertLess(published.index('site-navigation.css'),published.index('index.html'))
+            self.assertLess(published.index('cad-demo.html'),published.index('index.html'))
+            self.assertEqual(self.remote.records,baseline)
+        finally:
+            m.REVIEWED_OLD_AUDIT_SHA256=old
     def test_http_failure_rolls_back_every_published_file(self):
         def fail(*args): raise RuntimeError('postflight failed')
         m.verify_pages=fail

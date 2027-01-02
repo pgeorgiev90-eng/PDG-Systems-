@@ -39,6 +39,13 @@ IMAGES = (
     "assets/electric-cad-homepage.webp",
     "assets/unicredit-financing.svg",
 )
+# Previously reviewed audit dependencies already on main; old navigation hashes
+# are from the Jan 1 production backup. No business/API changes are included.
+AUDIT_ASSETS = ("site-navigation.css","site-navigation.js","cad-demo.js","cad-demo.html")
+REVIEWED_OLD_AUDIT_SHA256 = {
+    "site-navigation.css":"be277fa89c948a1479cfd8d9ff749ae50cc7c47ea4f8d6e5c71f8b1561b3d4bc",
+    "site-navigation.js":"e6189680e17bef578c56c68dff97d64178a38d3afd3025539c5fe08da001118e",
+}
 REVIEWED_CI_ONLY = (
     ".github/workflows/pdg-design-regression.yml", "tests/admin_crm_ui_test.cjs",
     "tests/design_browser.cjs", "tests/design_contract.py",
@@ -156,16 +163,18 @@ def verify_pages(get, new, product_id, anonymous_baseline):
     print("PDG_READONLY_LIVE_SMOKE_PASS", flush=True)
 
 def release(remote, get, source, operation, backup):
-    new = {p: source(TARGET,p) for p in CSS+PAGES+IMAGES}
-    old_source = {p: source(BASE,p) for p in PAGES+IMAGES}
+    new = {p: source(TARGET,p) for p in CSS+PAGES+IMAGES+AUDIT_ASSETS}
+    old_source = {p: source(BASE,p) for p in PAGES+IMAGES+AUDIT_ASSETS}
+    if any(new[p] != old_source[p] for p in AUDIT_ASSETS):
+        raise RuntimeError("Unexpected change to existing audit dependencies")
     for path in CSS:
         if not digest(new[path]).startswith(path.rsplit("-",1)[1].split(".")[0]):
             raise RuntimeError("Content-address mismatch: " + path)
-    old = {p: remote.read(p) for p in CSS+PAGES+IMAGES}
+    old = {p: remote.read(p) for p in CSS+PAGES+IMAGES+AUDIT_ASSETS}
     backup.mkdir(parents=True,exist_ok=True)
     report = {}
     drift = []
-    for path in CSS+PAGES+IMAGES:
+    for path in CSS+PAGES+IMAGES+AUDIT_ASSETS:
         prior = old[path]
         if prior is not None:
             dest = backup / path
@@ -176,6 +185,11 @@ def release(remote, get, source, operation, backup):
         if path in PAGES:
             if prior != new[path] and normalized(prior) != normalized(old_source[path]) and digest(prior) != REVIEWED_LIVE_SHA256.get(path, "not-reviewed"):
                 drift.append(path)
+        elif path in AUDIT_ASSETS:
+            if prior is not None and normalized(prior) != normalized(new[path]) and digest(prior) != REVIEWED_OLD_AUDIT_SHA256.get(path, "not-reviewed"):
+                drift.append(path)
+            if prior is None and path.startswith("site-navigation"):
+                drift.append(path)
         elif prior is not None and prior != new[path]:
             drift.append(path)
     (backup/"manifest.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
@@ -185,7 +199,6 @@ def release(remote, get, source, operation, backup):
             print("PDG_DRIFT",path,json.dumps(report[path]),flush=True)
         raise RuntimeError("Production drift: no file writes performed; review exact backed up bytes")
     product_id = public_health(get)
-    verify_audit_dependencies(get, source)
     anonymous_baseline = {}
     for path in PAGES:
         code, _, _ = get(page_path(path,product_id))
@@ -202,7 +215,7 @@ def release(remote, get, source, operation, backup):
     staged = []
     published = []
     suffix = ".pdg-design-" + TARGET[:12]
-    changes = [p for p in CSS+IMAGES+PAGES if old[p] != new[p]]
+    changes = [p for p in CSS+IMAGES+AUDIT_ASSETS+PAGES if old[p] != new[p]]
     try:
         # Stage all changed bytes first, without touching public filenames.
         for path in changes:
@@ -212,20 +225,21 @@ def release(remote, get, source, operation, backup):
             staged.append(tmp)
             remote.stage(tmp,new[path])
         # Confirm no other publisher has changed any target during staging.
-        for path in CSS+IMAGES+PAGES:
+        for path in CSS+IMAGES+AUDIT_ASSETS+PAGES:
             if remote.read(path) != old[path]:
                 raise RuntimeError("Remote changed after backup: " + path)
-        for path in CSS+IMAGES:
+        for path in CSS+IMAGES+AUDIT_ASSETS:
             if path in changes:
                 remote.replace(path+suffix,path)
                 published.append(path)
-            expect_asset(get,path,new[path],path in CSS)
+            expect_asset(get,path,new[path],path.endswith(".css"))
+        verify_audit_dependencies(get, source)
         print("PDG_ASSET_FIRST_BARRIER_PASS",flush=True)
         for path in PAGES:
             if path in changes:
                 remote.replace(path+suffix,path)
                 published.append(path)
-        for path in CSS+IMAGES+PAGES:
+        for path in CSS+IMAGES+AUDIT_ASSETS+PAGES:
             if remote.read(path) != new[path]:
                 raise RuntimeError("Final FTPS readback differs: " + path)
         verify_pages(get,new,public_health(get),anonymous_baseline)
