@@ -1,0 +1,59 @@
+name: PDG Systems storefront template visual regression
+on:
+  push:
+    branches: ['release/storefront-refined-20270102',main]
+    paths: ['docs/pdg-storefront-refined.json']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - name: Functional contracts
+        run: |
+          python3 tests/design_contract.py 6f3c6a047ff52c22c597464657b219a4fd87f666
+          git worktree add --detach /tmp/pdg-base 6f3c6a047ff52c22c597464657b219a4fd87f666
+      - name: Product-first interactive browser regression
+        run: |
+          npm install --prefix /tmp/pdg-pw --no-audit --no-fund playwright@1.57.0 jsdom@26
+          /tmp/pdg-pw/node_modules/.bin/playwright install --with-deps chromium
+          export NODE_PATH=/tmp/pdg-pw/node_modules
+          node tests/storefront_design.cjs . /tmp/pdg-store-shots
+          node tests/audit_pagination_ui_test.cjs
+          node tests/design_browser.cjs . /tmp/pdg-base systems /tmp/pdg-regression-shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: storefront-visual-proof
+          path: |
+            /tmp/pdg-store-shots
+            /tmp/pdg-regression-shots
+          if-no-files-found: warn
+  publish:
+    if: github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[pdg-continuation]')
+    needs: verify
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: pdg-production-deploy
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - name: Exact version gate
+        run: test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+      - name: Scoped storefront publication with preflight and rollback
+        env:
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: python3 scripts/publish_storefront_refined.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: storefront-production-backup
+          path: production-backup/storefront-refined
+          if-no-files-found: warn
