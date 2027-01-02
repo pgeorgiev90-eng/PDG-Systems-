@@ -5,6 +5,8 @@ on:
     paths:
       - 'api/migrations/promotions.sql'
       - 'tests/promotion_schema.sh'
+      - 'tests/promotion_capture.php'
+      - 'api/promotion-capture.php'
       - '.github/workflows/promotions-db-candidate.yml'
 permissions:
   contents: read
@@ -17,6 +19,9 @@ jobs:
         env:
           MARIADB_ROOT_PASSWORD: fixture
           MARIADB_DATABASE: promotions_test
+          MARIADB_ROOT_HOST: '%'
+        ports:
+          - 3306/tcp
         options: >-
           --health-cmd="healthcheck.sh --connect --innodb_initialized"
           --health-interval=10s
@@ -28,3 +33,9 @@ jobs:
         env:
           DB_CONTAINER: ${{ job.services.mariadb.id }}
         run: bash tests/promotion_schema.sh
+      - name: PHP transaction fixture
+        env:
+          DB_PORT: ${{ job.services.mariadb.ports[3306] }}
+        run: |
+          php -l api/promotion-capture.php
+          php tests/promotion_capture.php
