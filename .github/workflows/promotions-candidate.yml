@@ -17,3 +17,5 @@ jobs:
           php -l api/promotion-eligibility.php
           php tests/promotion_history.php
           php tests/promotion_eligibility.php
+          php -l api/promotion-dates.php
+          php tests/promotion_dates.php
