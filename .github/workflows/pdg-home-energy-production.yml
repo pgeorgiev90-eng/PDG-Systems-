@@ -1,0 +1,50 @@
+name: PDG Systems approved energy home production
+on:
+  push:
+    branches: [main]
+    paths: ['docs/pdg-home-energy-release.json']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: pdg-production-deploy
+  cancel-in-progress: false
+jobs:
+  publish-home:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Confirm exact approved preview and six passing regression jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          git fetch origin 373629b7c25ea8d3bebbe1a36292a3019dc0b2a6
+          result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/53291501299" --jq '[.head_sha,.status,.conclusion]|join(" ")')
+          test "$result" = "373629b7c25ea8d3bebbe1a36292a3019dc0b2a6 completed success"
+          result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/53292379551" --jq '[.head_sha,.status,.conclusion]|join(" ")')
+          test "$result" = "557dab5a447ee2e130634f5d8d8a9e2e3f4ff339 completed success"
+          python3 -m unittest discover -s tests -p test_home_energy_release.py
+          python3 - <<'PY'
+          import json,subprocess
+          assert json.load(open('docs/pdg-home-energy-release.json'))=={'target':'373629b7c25ea8d3bebbe1a36292a3019dc0b2a6','operation':'apply'}
+          expected={'index.html','pdg-reference-v2.css','pdg-energy-motion.js','assets/pdg-energy-flow.svg','assets/pdg-energy-flow-still.svg','assets/pdg-thumb-solar-cad.svg','assets/pdg-thumb-electric-cad.svg','assets/pdg-thumb-shop.svg','.github/workflows/pdg-home-energy-production.yml','scripts/publish_home_energy.py','tests/test_home_energy_release.py','docs/pdg-home-energy-release.json'}
+          assert set(subprocess.check_output(['git','diff','--name-only','99efe6d5ff32b605a4223cfc4c22fc78da8dc14e','HEAD'],text=True).splitlines())==expected
+          PY
+      - name: Back up, verify live baseline, publish assets before homepage, verify and roll back on failure
+        env:
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: python3 scripts/publish_home_energy.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pdg-energy-home-backup-${{ github.run_id }}
+          path: production-backup/energy-home/
+          if-no-files-found: warn
+          retention-days: 30
