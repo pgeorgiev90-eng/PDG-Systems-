@@ -1,5 +1,5 @@
 {
-  "phase": "Isolated authenticated feature-gated draft/list API and prior-price preview service; not integrated/release-ready",
+  "phase": "Isolated authenticated draft/list API, preview service, pending scheduling/stop transitions; not integrated/release-ready",
   "issue": 50,
   "branch": "feature/qwen-promotions-20270102",
   "planned_total_units": 100,
@@ -165,6 +165,30 @@
       "units": 1,
       "accepted": true,
       "evidence": "d8372d02959b0e320a8ee064be5d3ceefe1a3cce API; Qwen correction a8070f2d-b7c2-4d27-9dcf-f24ba00d93de; GPT independent loopback fixture 1ebe62b1753fd907cf4ac77ca731ee4b92bf8864, CI 53350771357 Admin API loopback fixture success. Auth, role, CSRF, default-off, draft create/list verified."
+    },
+    {
+      "id": "59ee7b29-7768-4ea7-9ce5-c868380b2392",
+      "author": "qwen",
+      "kind": "implementation",
+      "units": 1,
+      "accepted": true,
+      "evidence": "db86a93607d1f05fdb800d42357b7869bba13463 api/promotion-schedule.php; Qwen correction 9ecfa2bd-5b1b-4ab1-bd62-f0c8b9845d64; GPT integrated row-lock review; MariaDB CI 53351368064 success"
+    },
+    {
+      "id": "d493b1ad-efff-4a84-843f-16ebdd0c19fd",
+      "author": "qwen",
+      "kind": "implementation",
+      "units": 1,
+      "accepted": true,
+      "evidence": "db86a93607d1f05fdb800d42357b7869bba13463 pending-only stop; Qwen corrected all-pending predicate 9ecfa2bd-5b1b-4ab1-bd62-f0c8b9845d64; MariaDB CI 53351368064 success"
+    },
+    {
+      "id": "gpt-schedule-fixture-systems-20270102",
+      "author": "gpt",
+      "kind": "test",
+      "units": 1,
+      "accepted": true,
+      "evidence": "42357311513bf462634fd284ebf6cb9e88c1801a tests/promotion_draft.php scheduling/stop/mixed state/outer transaction checks; CI wiring 6f29df7364a4f04fd76cd62fee4d0e4dfa7a0f6e; 53351368064 success"
     }
   ],
   "rejected_attempts": [
@@ -221,5 +245,5 @@
       "reason": "wrong fixture schema and truncated; GPT fixture counted as GPT test"
     }
   ],
-  "remaining": "66 units; draft/list API accepted; scheduling 6 pending, plus public price capture integration, UI, all channel and mobile regressions. No production migration/verified price history/RAG."
+  "remaining": "63 units; scheduling allocation 3/6 accepted (future draft transition, pending-only stop, fixture), live activation/expiry 3 pending; route wiring for schedule/stop, price capture integration, UI, all channel and mobile regressions pending. No production migration/verified price history/RAG."
 }
