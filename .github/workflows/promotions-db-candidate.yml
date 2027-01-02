@@ -4,6 +4,8 @@ on:
     branches: [feature/qwen-promotions-20270102]
     paths:
       - 'api/migrations/promotions.sql'
+      - 'api/migrations/promotions-campaigns.sql'
+      - 'tests/promotion_campaigns.sh'
       - 'tests/promotion_schema.sh'
       - 'tests/promotion_capture.php'
       - 'api/promotion-capture.php'
@@ -39,3 +41,7 @@ jobs:
         run: |
           php -l api/promotion-capture.php
           php tests/promotion_capture.php
+      - name: Campaign constraints fixture
+        env:
+          DB_CONTAINER: ${{ job.services.mariadb.id }}
+        run: bash tests/promotion_campaigns.sh
