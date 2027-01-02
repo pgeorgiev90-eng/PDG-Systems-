@@ -1,0 +1,55 @@
+name: PDG scoped design production release
+on:
+  push:
+    branches: [main]
+    paths: ['docs/pdg-design-release.json']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: pdg-production-deploy
+  cancel-in-progress: false
+jobs:
+  scoped-release:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Pin reviewed source and release operation
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          git fetch origin refs/heads/redesign/pdg-design-system-2027-01-02
+          test "$(git rev-parse FETCH_HEAD)" = d501ac49414225859221eab68064ffa6f7070568
+          for id in 53282902006 53282902014 53282902019 53282902017 53282902024 53282902089; do
+            result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id" --jq '[.head_sha,.status,.conclusion]|join(" ")')
+            test "$result" = "d501ac49414225859221eab68064ffa6f7070568 completed success"
+          done
+          python3 -m unittest discover -s tests -p test_design_release.py
+          python3 - <<'PY'
+          import json,os
+          p=json.load(open('docs/pdg-design-release.json'))
+          assert p['target']=='d501ac49414225859221eab68064ffa6f7070568'
+          assert p['operation'] in ['preflight','apply']
+          assert set(p)=={'target','operation'}
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f: f.write('operation='+p['operation']+'\n')
+          PY
+      - name: Back up and verify approved static release
+        env:
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          OPERATION: ${{ steps.release.outputs.operation }}
+        run: python3 scripts/publish_design_scoped.py --operation "$OPERATION"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pdg-design-static-backup-${{ github.run_id }}
+          path: production-backup/design/
+          if-no-files-found: warn
+          retention-days: 30

@@ -1,0 +1,262 @@
+"""Approved presentation-only FTPS release. Preflight, asset-first, exact backup and rollback."""
+import argparse
+import ftplib
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import re
+import ssl
+import subprocess
+from urllib.error import HTTPError
+from urllib.parse import urlparse
+from urllib.request import Request, urlopen
+
+BASE = "42d15d26bc1c0730471833e83a370e8d6fca0381"
+TARGET = "d501ac49414225859221eab68064ffa6f7070568"
+BRANCH = "refs/heads/redesign/pdg-design-system-2027-01-02"
+ORIGIN = "https://pdgsystems.bg/"
+CSS = (
+    "pdg-design-admin-38be1a73fafc.css",
+    "pdg-design-public-d14343faacd6.css",
+)
+PAGES = (
+    "admin-dashboard.html", "admin-electric.html", "admin-growth.html",
+    "admin-orders.html", "admin-price-history.html", "ai-asistent.html",
+    "auth.html", "cart.html", "catalog.html", "deye-support.html",
+    "electric-cad.html", "electrical-panels.html", "gotovi-reshenia.html",
+    "help-center.html", "index.html", "pdg-ems/index.html",
+    "photovoltaic-systems.html", "pokupka-na-izplashtane.html", "product.html",
+    "shop.html", "shopping-tools.html", "solar-cad.html", "solax-support.html",
+    "zavarsheni-obekti.html",
+)
+IMAGES = (
+    "assets/projects/flat-roof-overview.webp",
+    "assets/electrical-panel-approved.webp",
+    "assets/pdg-shop-house-hero.jpg",
+    "assets/solar-cad-homepage.webp",
+    "assets/electric-cad-homepage.webp",
+    "assets/unicredit-financing.svg",
+)
+REVIEWED_CI_ONLY = (
+    ".github/workflows/pdg-design-regression.yml", "tests/admin_crm_ui_test.cjs",
+    "tests/design_browser.cjs", "tests/design_contract.py",
+)
+
+def digest(body):
+    return hashlib.sha256(body).hexdigest() if body is not None else None
+
+def git_source(ref, path):
+    return subprocess.check_output(["git", "show", f"{ref}:{path}"])
+
+def normalized(body):
+    # Only byte encoding / line ending equivalence, never remove real content.
+    return body.removeprefix(b"\xef\xbb\xbf").replace(b"\r\n", b"\n").rstrip(b"\n") if body is not None else None
+
+def missing(exc):
+    return str(exc).startswith("550")
+
+class FTP:
+    def __init__(self, ftp):
+        self.ftp = ftp
+    def read(self, path):
+        out = io.BytesIO()
+        try:
+            self.ftp.retrbinary("RETR " + path, out.write)
+        except ftplib.error_perm as exc:
+            if missing(exc):
+                return None
+            raise
+        return out.getvalue()
+    def stage(self, path, body):
+        self.ftp.storbinary("STOR " + path, io.BytesIO(body))
+        if self.read(path) != body:
+            raise RuntimeError("Stage hash mismatch: " + path)
+    def replace(self, stage, path):
+        self.ftp.rename(stage, path)
+    def delete(self, path):
+        self.ftp.delete(path)
+
+def http_get(path):
+    suffix = "&" if "?" in path else "?"
+    request = Request(ORIGIN + path + suffix + "pdg_design_verify=" + TARGET[:12],
+                      headers={"Cache-Control": "no-cache", "User-Agent": "PDG-Design-Release-Check/1"})
+    try:
+        with urlopen(request, timeout=40) as r:
+            if urlparse(r.geturl()).hostname not in ("pdgsystems.bg", "www.pdgsystems.bg"):
+                raise RuntimeError("Unexpected external redirect: " + path)
+            body = r.read(30_000_001)
+            if len(body) > 30_000_000:
+                raise RuntimeError("Response too large: " + path)
+            return r.status, body, r.headers.get("Content-Type","")
+    except HTTPError as exc:
+        return exc.code, b"", exc.headers.get("Content-Type","")
+
+def expect_asset(get, path, expected, css=False):
+    code, body, ctype = get(path)
+    if code != 200 or body != expected:
+        raise RuntimeError(f"Public asset mismatch {path}: HTTP {code}, expected {digest(expected)}, got {digest(body)}")
+    if css and "text/css" not in ctype.lower():
+        raise RuntimeError("Incorrect CSS MIME type: " + path)
+    print("PDG_ASSET_PUBLIC_VERIFIED", path, digest(body), flush=True)
+
+def public_health(get):
+    status, data, _ = get("api/products.php")
+    if status != 200:
+        raise RuntimeError("Catalog API baseline/live HTTP " + str(status))
+    payload = json.loads(data)
+    if not isinstance(payload.get("products"), list) or not payload["products"]:
+        raise RuntimeError("Catalog API returned no products")
+    item = next((p for p in payload["products"] if str(p.get("id","")).isdigit() and float(p.get("price") or 0) > 0), None)
+    if item is None:
+        raise RuntimeError("No priced product in catalog")
+    print("PDG_CATALOG_READONLY_VERIFIED", len(payload["products"]), flush=True)
+    return int(item["id"])
+
+def page_path(path, product_id):
+    return {"index.html":"", "pdg-ems/index.html":"pdg-ems/",
+            "product.html":"product.html?id="+str(product_id)}.get(path,path)
+
+def verify_pages(get, new, product_id, anonymous_baseline):
+    for path in PAGES:
+        route = page_path(path, product_id)
+        code, body, _ = get(route)
+        if path.startswith("admin-") and anonymous_baseline.get(path) in (401,403) and code == anonymous_baseline[path]:
+            print("PDG_ADMIN_ACCESS_STILL_RESTRICTED", path, code, flush=True)
+            continue
+        required = [x.encode() for x in CSS if x.encode() in new[path]]
+        if code != 200 or not required or not all(p in body for p in required):
+            raise RuntimeError(f"Live design marker missing: {path} (HTTP {code})")
+        print("PDG_PAGE_PUBLIC_VERIFIED", path, flush=True)
+    for route in ("catalog.html?page=2","catalog.html?page=10","catalog.html?page=14"):
+        code, body, _ = get(route)
+        if code != 200 or CSS[1].encode() not in body:
+            raise RuntimeError("Live catalog pagination unavailable: " + route)
+    # No login attempt and no POST to production.
+    code, _, _ = get("api/admin-overview.php")
+    if anonymous_baseline.get("admin-api") in (401,403) and code != anonymous_baseline["admin-api"]:
+        raise RuntimeError(f"Anonymous admin API access changed: HTTP {code}")
+    print("PDG_READONLY_LIVE_SMOKE_PASS", flush=True)
+
+def release(remote, get, source, operation, backup):
+    new = {p: source(TARGET,p) for p in CSS+PAGES+IMAGES}
+    old_source = {p: source(BASE,p) for p in PAGES+IMAGES}
+    for path in CSS:
+        if not digest(new[path]).startswith(path.rsplit("-",1)[1].split(".")[0]):
+            raise RuntimeError("Content-address mismatch: " + path)
+    old = {p: remote.read(p) for p in CSS+PAGES+IMAGES}
+    backup.mkdir(parents=True,exist_ok=True)
+    report = {}
+    drift = []
+    for path in CSS+PAGES+IMAGES:
+        prior = old[path]
+        if prior is not None:
+            dest = backup / path
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_bytes(prior)
+        report[path] = {"live":digest(prior),
+                        "base":digest(old_source.get(path)), "target":digest(new[path])}
+        if path in PAGES:
+            if prior != new[path] and normalized(prior) != normalized(old_source[path]):
+                drift.append(path)
+        elif prior is not None and prior != new[path]:
+            drift.append(path)
+    (backup/"manifest.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
+    print("PDG_BACKUP_VERIFIED", len([x for x in old.values() if x is not None]), "existing static files", flush=True)
+    if drift:
+        for path in drift:
+            print("PDG_DRIFT",path,json.dumps(report[path]),flush=True)
+        raise RuntimeError("Production drift: no file writes performed; review exact backed up bytes")
+    product_id = public_health(get)
+    anonymous_baseline = {}
+    for path in PAGES:
+        code, _, _ = get(page_path(path,product_id))
+        if code != 200 and not(path.startswith("admin-") and code in (401,403)):
+            raise RuntimeError(f"Preflight page {path}: HTTP {code}")
+        anonymous_baseline[path] = code
+    anonymous_baseline["admin-api"] = get("api/admin-overview.php")[0]
+    print("PDG_PREFLIGHT_PASS", "24 pages, public catalog, exact FTP sources", flush=True)
+    if operation == "preflight":
+        print("PDG_PREFLIGHT_READ_ONLY_COMPLETE", flush=True)
+        return
+    if operation != "apply":
+        raise RuntimeError("Unsupported operation")
+    staged = []
+    published = []
+    suffix = ".pdg-design-" + TARGET[:12]
+    changes = [p for p in CSS+IMAGES+PAGES if old[p] != new[p]]
+    try:
+        # Stage all changed bytes first, without touching public filenames.
+        for path in changes:
+            tmp = path + suffix
+            if remote.read(tmp) is not None:
+                raise RuntimeError("Unexpected pre-existing staging path: " + path)
+            staged.append(tmp)
+            remote.stage(tmp,new[path])
+        # Confirm no other publisher has changed any target during staging.
+        for path in CSS+IMAGES+PAGES:
+            if remote.read(path) != old[path]:
+                raise RuntimeError("Remote changed after backup: " + path)
+        for path in CSS+IMAGES:
+            if path in changes:
+                remote.replace(path+suffix,path)
+                published.append(path)
+            expect_asset(get,path,new[path],path in CSS)
+        print("PDG_ASSET_FIRST_BARRIER_PASS",flush=True)
+        for path in PAGES:
+            if path in changes:
+                remote.replace(path+suffix,path)
+                published.append(path)
+        for path in CSS+IMAGES+PAGES:
+            if remote.read(path) != new[path]:
+                raise RuntimeError("Final FTPS readback differs: " + path)
+        verify_pages(get,new,public_health(get),anonymous_baseline)
+        print("PDG_DESIGN_PRODUCTION_RELEASE_COMPLETE", TARGET, "changed",len(changes),flush=True)
+    except Exception:
+        errors = []
+        # Restore HTML first; only then remove newly introduced assets.
+        for path in reversed(published):
+            try:
+                if remote.read(path) != new[path]:
+                    raise RuntimeError("Destination changed concurrently; manual recovery required")
+                if old[path] is None:
+                    remote.delete(path)
+                else:
+                    tmp = path+suffix+".restore"
+                    staged.append(tmp)
+                    remote.stage(tmp,old[path])
+                    remote.replace(tmp,path)
+                if remote.read(path) != old[path]:
+                    raise RuntimeError("Rollback readback mismatch")
+            except Exception as exc:
+                errors.append(path+":"+str(exc))
+        if errors:
+            print("PDG_ROLLBACK_INCOMPLETE",json.dumps(errors),flush=True)
+        else:
+            print("PDG_ROLLBACK_COMPLETE",len(published),flush=True)
+        raise
+    finally:
+        for tmp in staged:
+            try:
+                if remote.read(tmp) is not None:
+                    remote.delete(tmp)
+            except Exception:
+                print("PDG_STAGING_CLEANUP_WARNING",tmp,flush=True)
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--operation",choices=["preflight","apply"],required=True)
+    args = parser.parse_args()
+    changes = set(subprocess.check_output(["git","diff","--name-only",BASE,TARGET],text=True).splitlines())
+    if changes != set(CSS+PAGES+REVIEWED_CI_ONLY):
+        raise RuntimeError("Exact reviewed design diff changed")
+    with ftplib.FTP_TLS(context=ssl.create_default_context(),timeout=60) as ftp:
+        ftp.connect(os.environ["FTP_HOST"],21)
+        ftp.login(os.environ["FTP_USER"],os.environ["FTP_PASSWORD"])
+        ftp.prot_p()
+        ftp.cwd("/")
+        release(FTP(ftp),http_get,git_source,args.operation,Path("production-backup/design"))
+
+if __name__ == "__main__":
+    main()
