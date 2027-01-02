@@ -12,6 +12,8 @@ on:
       - 'api/promotion-draft.php'
       - 'api/promotion-preview.php'
       - 'tests/promotion_draft.php'
+      - 'api/admin-promotions-v2.php'
+      - 'tests/promotion_admin_api.sh'
       - '.github/workflows/promotions-db-candidate.yml'
 permissions:
   contents: read
@@ -55,3 +57,9 @@ jobs:
           php -l api/promotion-draft.php
           php -l api/promotion-preview.php
           php tests/promotion_draft.php
+      - name: Admin API loopback fixture
+        env:
+          DB_PORT: ${{ job.services.mariadb.ports[3306] }}
+        run: |
+          php -l api/admin-promotions-v2.php
+          bash tests/promotion_admin_api.sh
