@@ -1,0 +1,62 @@
+name: PDG visual redesign acceptance (no deploy)
+on:
+  pull_request:
+    paths:
+      - '**.html'
+      - 'pdg-design-*.css'
+      - 'tests/design_*'
+      - '.github/workflows/pdg-design-regression.yml'
+permissions:
+  contents: read
+jobs:
+  visual-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Compare original DOM contracts and content-addressed CSS
+        env:
+          PDG_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          python3 tests/design_contract.py "$PDG_BASE_SHA"
+          git worktree add --detach /tmp/pdg-design-base "$PDG_BASE_SHA"
+      - name: Install Chromium and Firefox-compatible Playwright framework
+        run: |
+          npm install --prefix /tmp/pdg-design-browser --no-audit --no-fund playwright@1.56.1
+          /tmp/pdg-design-browser/node_modules/.bin/playwright install --with-deps chromium
+      - name: Compare 24 pages at 6 viewport widths in isolated browser
+        env:
+          NODE_PATH: /tmp/pdg-design-browser/node_modules
+        run: node tests/design_browser.cjs . /tmp/pdg-design-base systems /tmp/pdg-design-shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pdg-systems-design-preview
+          path: /tmp/pdg-design-shots
+          if-no-files-found: warn
+  inbox-fixture:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_DATABASE: pdg_test
+          MYSQL_ROOT_PASSWORD: test-root-password
+          MYSQL_ROOT_HOST: '%'
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -ptest-root-password"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Isolated inbox and contact-form integration
+        run: |
+          php tests/bootstrap-account-ci.php
+          php -r '$db=new PDO("mysql:host=127.0.0.1;dbname=pdg_test","root","test-root-password");$db->exec(file_get_contents("database/electric-cad-schema.sql"));'
+          php -d auto_prepend_file=/tmp/pdg-test-https.php -d "sendmail_path=/bin/sh $GITHUB_WORKSPACE/tests/capture-mail-ci.sh" -S 127.0.0.1:8199 -t . > /tmp/pdg-inbox-server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" || true; cat /tmp/pdg-inbox-server.log' EXIT
+          for i in $(seq 1 20); do if curl -fsS -o /dev/null http://127.0.0.1:8199/api/account-draft.php?action=session; then break; fi; sleep 1; done
+          python3 tests/inbox_metrics.py

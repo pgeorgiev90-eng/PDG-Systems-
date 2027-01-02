@@ -1,0 +1,36 @@
+/* PDG Control Center — light operational workspace. No DOM state or access rules changed. */
+:root{color-scheme:light;--crm-bg:#f2f5f8;--crm-side:#fff;--crm-card:#fff;--crm-border:#dce4ec;--crm-text:#172b45;--crm-muted:#516478;--crm-mint:#285baf}
+.crm-admin .pdg-admin-nav{box-shadow:2px 0 14px #172b4506}
+.crm-admin .pdg-admin-nav .crm-nav-heading,.crm-brand small,.crm-account{color:#52667a!important}
+.crm-admin .pdg-admin-nav a:not(.crm-brand){border-radius:8px;font-weight:550}
+.crm-admin .pdg-admin-nav a.active{background:#285baf!important;color:white!important}
+.crm-admin .pdg-admin-nav a.active .crm-icon{color:white}
+.crm-admin .pdg-admin-nav a:hover:not(.active){background:#e8effa!important;color:#234c8d!important}
+.crm-badge{background:#e4edfc;color:#244e99}
+.crm-admin h1{letter-spacing:-.035em;font-weight:760}
+.crm-admin .crm-metric,.crm-admin .crm-card,.crm-admin .panel,.crm-admin .chart,.crm-admin .metric,.crm-admin .tools-panel{border:1px solid var(--crm-border)!important;border-radius:14px;box-shadow:0 3px 14px #283e5908}
+.crm-admin .crm-metric{gap:14px;min-height:112px}
+.crm-admin .crm-metric .crm-icon{padding:7px;box-sizing:content-box;border-radius:10px;background:#eaf1fd}
+.crm-admin .crm-metric b{font-variant-numeric:tabular-nums;letter-spacing:-.045em}
+.crm-admin .crm-metric:hover{border-color:#94afd4!important}
+.crm-admin .crm-card>h2{border-color:#e6ebf1}
+.crm-admin button,.crm-admin .btn,.crm-admin .crm-outline{background:#fff!important;border-color:#cdd8e5!important;color:#233c59!important;border-radius:8px}
+.crm-admin .crm-primary,.crm-admin button[aria-pressed=true],.crm-admin .btn.primary{background:#285baf!important;color:white!important;border-color:#285baf!important}
+.crm-admin button:disabled{opacity:.55}
+.crm-admin :is(input,select,textarea){background:#fff!important;color:#172b45!important;border:1px solid #bbcad9!important;border-radius:8px;accent-color:#285baf}
+.crm-admin :is(input,textarea)::placeholder{color:#60748a}
+.crm-admin th{color:#415a75;background:#eef3f8;font-weight:650}
+.crm-admin td,.crm-admin th{border-bottom-color:#e1e8ef!important}
+.crm-admin .crm-status{background:#def4e8;color:#185d3e}
+.crm-admin .crm-status.processing{background:#fff0d4;color:#79510e}
+.crm-admin .crm-status.cancelled{background:#ffe5e8;color:#932d42}
+.crm-admin #pdg-inbox-list button,.crm-admin #pdg-inbox-detail{background:#f7f9fc;color:#172b45;border-color:#dce4ec}
+.crm-admin .bar-track{background:#e5edf5}
+.crm-admin .crm-chart line{stroke:#dbe4ed}
+.crm-admin .crm-mobile-nav{background:#fff!important;border-color:#dce4ec!important}
+.crm-admin .crm-mobile-nav a{color:#415b78!important}
+.crm-admin .crm-mobile-nav a.active{color:#285baf!important}
+.crm-admin .crm-top{gap:16px}
+.crm-admin .crm-account{flex-wrap:wrap}
+.crm-admin :is(a,button,input,select,textarea):focus-visible{outline:3px solid #285baf;outline-offset:3px}
+@media(max-width:760px){.crm-admin .crm-metric{min-height:95px;gap:9px}.crm-admin .crm-metric .crm-icon{width:20px;height:20px;padding:5px}.crm-admin .crm-metric b{font-size:26px}.crm-admin .crm-top{flex-wrap:wrap}}

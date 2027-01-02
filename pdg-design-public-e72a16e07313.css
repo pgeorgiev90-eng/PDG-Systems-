@@ -1,0 +1,67 @@
+/* PDG Systems — presentation layer only. Existing interaction and visibility rules remain authoritative. */
+body.pdg-home, body.pdg-store, body.ems-page {
+  --pdg-design-ink:#172b45; --pdg-design-muted:#475b70; --pdg-design-line:#dce4ec;
+  --pdg-design-surface:#fff; --pdg-design-bg:#f5f8fb; --pdg-design-action:#f5a623;
+  font-family: system-ui,-apple-system,"Segoe UI",sans-serif;
+  background-color:var(--pdg-design-bg); color:var(--pdg-design-ink);
+}
+:is(.pdg-home,.pdg-store,.ems-page) :is(header.top,header.site-header) {
+  background:#fff; border-bottom:1px solid var(--pdg-design-line); box-shadow:0 2px 12px #20364e08;
+}
+:is(.pdg-home,.pdg-store,.ems-page) :is(h1,h2,h3){letter-spacing:-.025em}
+:is(.pdg-home,.pdg-store,.ems-page) :is(a,button,input,select,textarea):focus-visible {
+  outline:3px solid #2362af; outline-offset:3px;
+}
+.pdg-home .pdg-business-intro {
+  position:relative; isolation:isolate; display:grid;
+  grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);
+  grid-template-areas:"copy visual" "contact visual";
+  padding-block:clamp(26px,5vw,76px) clamp(24px,4vw,48px);
+  column-gap:clamp(24px,5vw,80px); row-gap:20px; align-items:center;
+}
+.pdg-home .pdg-business-intro>div:first-child{grid-area:copy;min-width:0;align-self:end}
+.pdg-home .pdg-business-intro h1{font-size:clamp(32px,3.8vw,60px);line-height:1.07;max-width:16ch;margin:0 0 20px;color:#162a43;letter-spacing:-.045em}
+.pdg-home .pdg-business-intro p{font-size:clamp(16px,1.3vw,19px);max-width:45ch;line-height:1.65;color:#40546c;margin:0 0 22px}
+.pdg-home .pdg-business-actions .btn{min-height:44px;border-radius:9px;padding:13px 20px;font-weight:700}
+.pdg-home .pdg-business-actions .btn.primary{background:#f5a623!important;border-color:#e09617!important;color:#17283d!important;box-shadow:0 5px 14px #f0a52628}
+.pdg-home .pdg-business-actions .btn.primary:hover{background:#ffbc49!important}
+.pdg-home .pdg-business-contact{grid-area:contact;display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;align-self:start;background:transparent;border:0;border-top:1px solid #dce4ec;border-radius:0;padding:16px 0 0}
+.pdg-home .pdg-business-contact a{color:#244e7d;font-size:14px}
+.pdg-design-hero-media{grid-area:visual;position:relative;min-width:0;margin:0;padding:clamp(12px,2vw,24px);border:1px solid #dce6ef;border-radius:20px;background-color:#eaf1f7;background-image:linear-gradient(#cbd9e855 1px,transparent 1px),linear-gradient(90deg,#cbd9e855 1px,transparent 1px);background-size:35px 35px}
+.pdg-design-hero-main{display:block;width:100%;height:auto;aspect-ratio:1.2;object-fit:cover;border-radius:12px;box-shadow:0 12px 32px #263e5227}
+.pdg-design-hero-inset{position:absolute;left:8px;bottom:40px;width:29%;aspect-ratio:4/5;object-fit:cover;border:5px solid white;border-radius:12px;box-shadow:0 8px 26px #263e5233}
+.pdg-design-hero-media figcaption{font-size:13px;font-weight:700;margin:14px 0 0;color:#304c69;text-align:right}
+.pdg-home .quick-tools{gap:16px;margin-block:0 30px}
+.pdg-home .quick-tools>a{position:relative;overflow:hidden;border:1px solid #dce4ec!important;border-radius:14px!important;background:#fff!important;box-shadow:0 5px 20px #263e5209!important;min-height:112px;padding:18px 16px!important;align-items:center}
+.pdg-home .quick-tools>a:hover{border-color:#9eb6cd!important;box-shadow:0 9px 24px #263e5214!important}
+.pdg-home .quick-tools>a::after{content:"";flex:0 0 29%;align-self:stretch;min-height:68px;border-radius:8px;background:#edf3f7 center/cover no-repeat;pointer-events:none}
+.pdg-home .quick-tools>a[href="shop.html"]::after{background-image:url("/assets/pdg-shop-house-hero.jpg")}
+.pdg-home .quick-tools>a[href="roof-cad.php"]::after{background-image:url("/assets/solar-cad-homepage.webp")}
+.pdg-home .quick-tools>a[href="electrical-cad.php"]::after{background-image:url("/assets/electric-cad-homepage.webp")}
+.pdg-home .quick-tools>a strong{color:#213953}.pdg-home .quick-tools>a small{color:#455c71}
+.pdg-home :is(.section,.band) h2{color:#1e3650}
+.pdg-home :is(.service-card,.tools-panel,.project-card,.card),.pdg-store :is(.card,.panel,.image-panel,.cart-row) {
+  border-radius:14px; border-color:#dce4ec; box-shadow:0 4px 18px #21395308;
+}
+.pdg-store{--bg:#f5f8fb;--line:#dce4ec;--muted:#475b70;--mint:#285b98}
+.pdg-store :is(h1,h2,h3){color:#172b45}
+.pdg-store header{border-bottom-color:#dce4ec}
+.pdg-store :is(.hero,.shop-hero){border-radius:16px}
+.pdg-store :is(.card,.panel,.image-panel,.cart-row){background:#fff}
+.pdg-store :is(.card[role=link],.card.clickable):hover{border-color:#a6b8cf;box-shadow:0 8px 24px #21395312}
+@media(max-width:900px){.pdg-home .pdg-business-intro{grid-template-columns:1fr 1fr;gap:18px}.pdg-home .quick-tools>a::after{flex-basis:22%}}
+@media(max-width:680px){
+  .pdg-home .pdg-business-intro{grid-template-columns:minmax(0,1fr);grid-template-areas:"copy" "visual" "contact";gap:18px;padding-block:22px}
+  .pdg-home .pdg-business-intro h1{max-width:none;font-size:clamp(30px,8vw,43px)}
+  .pdg-design-hero-main{aspect-ratio:1.55}.pdg-design-hero-inset{width:24%;bottom:34px}
+  .pdg-home .pdg-business-actions>a{flex:1 1 130px;text-align:center}
+  .pdg-home .quick-tools>a::after{flex-basis:25%;min-height:55px}
+  .pdg-home .quick-tools>a{min-height:80px}
+}
+
+/* Companion marketing pages: preserve their navigation, content and forms. */
+body.pdg-design-landing{background-color:#f5f8fb;color:#172b45;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+.pdg-design-landing > header{background-color:#fff;border-bottom:1px solid #dce4ec}
+.pdg-design-landing :is(h1,h2,h3){letter-spacing:-.025em;color:#172b45}
+.pdg-design-landing :is(.hero,.card,.box,.assistant-page section,.project-card){border-radius:14px;border-color:#dce4ec}
+.pdg-design-landing :is(a,button,input,select,textarea):focus-visible{outline:3px solid #2362af;outline-offset:3px}
