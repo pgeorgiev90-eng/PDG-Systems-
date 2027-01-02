@@ -37,10 +37,11 @@ const mime={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8',
       const isVisible=e=>e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden'&&getComputedStyle(e).display!=='none';
       const hiddenLeaks=[...document.querySelectorAll('[hidden]')].filter(isVisible).map(e=>e.id||e.className||e.tagName);
       const controls=[...document.querySelectorAll('a[href],button,input:not([type=hidden]),select,textarea')].filter(isVisible).map(e=>[e.id,e.tagName,e.getAttribute('href'),e.getAttribute('name'),(e.textContent||'').trim().slice(0,40)]).filter(x=>x[0]||x[2]||x[3]||x[4]);
+      const offenders=[...document.querySelectorAll('body *')].filter(e=>isVisible(e)&&!e.closest('[hidden],.scroll,.table-scroll,.featured-track,dialog:not([open])')&&e.getBoundingClientRect().right>root.clientWidth+2).slice(0,12).map(e=>[e.tagName,e.id,String(e.className),Math.round(e.getBoundingClientRect().right)]);
       const hero=document.querySelector('.pdg-design-hero-main,.clima-design-media img');
       const theme=document.querySelector('link[href*="pdg-design-"]');
       const h1=document.querySelector('h1');
-      return {scroll:root.scrollWidth,client:root.clientWidth,hiddenLeaks,controls,hero:hero?{complete:hero.complete&&hero.naturalWidth>0,visible:isVisible(hero),width:hero.getBoundingClientRect().width}:null,theme:theme?!!theme.sheet:null,h1:h1?getComputedStyle(h1).color:null,background:getComputedStyle(document.body).backgroundColor};
+      return {scroll:root.scrollWidth,client:root.clientWidth,offenders,hiddenLeaks,controls,hero:hero?{complete:hero.complete&&hero.naturalWidth>0,visible:isVisible(hero),width:hero.getBoundingClientRect().width}:null,theme:theme?!!theme.sheet:null,h1:h1?getComputedStyle(h1).color:null,background:getComputedStyle(document.body).backgroundColor};
    });
  };
  try{
@@ -49,7 +50,7 @@ const mime={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8',
        const old=await measure(p,w,base),now=await measure(p,w,root);
        const issue=[];
        if(now.theme!==true)issue.push('new stylesheet not loaded');
-       if(now.scroll>now.client+1 && now.scroll>old.scroll+1)issue.push('horizontal overflow '+old.scroll+' -> '+now.scroll);
+       if(now.scroll>now.client+1 && now.scroll>old.scroll+1)issue.push('horizontal overflow '+old.scroll+' -> '+now.scroll+' offenders '+JSON.stringify(now.offenders));
        if(now.hiddenLeaks.some(x=>!old.hiddenLeaks.includes(x)))issue.push('new hidden leakage');
        const newKeys=new Set(now.controls.map(x=>JSON.stringify(x.slice(0,4))));
        // Text of seasonal CTA may change intentionally. IDs, href, names and element types must remain.

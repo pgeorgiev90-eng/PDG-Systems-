@@ -2,13 +2,12 @@
 body.pdg-home, body.pdg-store, body.ems-page {
   --pdg-design-ink:#172b45; --pdg-design-muted:#475b70; --pdg-design-line:#dce4ec;
   --pdg-design-surface:#fff; --pdg-design-bg:#f5f8fb; --pdg-design-action:#f5a623;
-  font-family: system-ui,-apple-system,"Segoe UI",sans-serif;
   background-color:var(--pdg-design-bg); color:var(--pdg-design-ink);
 }
 :is(.pdg-home,.pdg-store,.ems-page) :is(header.top,header.site-header) {
   background:#fff; border-bottom:1px solid var(--pdg-design-line); box-shadow:0 2px 12px #20364e08;
 }
-:is(.pdg-home,.pdg-store,.ems-page) :is(h1,h2,h3){letter-spacing:-.025em}
+.pdg-home .pdg-business-intro :is(h1,h2,h3){letter-spacing:-.025em}
 :is(.pdg-home,.pdg-store,.ems-page) :is(a,button,input,select,textarea):focus-visible {
   outline:3px solid #2362af; outline-offset:3px;
 }
@@ -65,3 +64,9 @@ body.pdg-design-landing{background-color:#f5f8fb;color:#172b45;font-family:syste
 .pdg-design-landing :is(h1,h2,h3){letter-spacing:-.025em;color:#172b45}
 .pdg-design-landing :is(.hero,.card,.box,.assistant-page section,.project-card){border-radius:14px;border-color:#dce4ec}
 .pdg-design-landing :is(a,button,input,select,textarea):focus-visible{outline:3px solid #2362af;outline-offset:3px}
+
+/* Keep mobile storefront grids contained without clipping controls or masking page overflow. */
+@media(max-width:390px){
+  .pdg-store-shop :is(main,.wrap,.shop-category-group,.shop-hero-copy,.shop-hero-below){min-width:0;max-width:100%}
+  .pdg-store-shop :is(.shop-hero-copy,.shop-category-group) :is(h1,h2,h3,p,a){overflow-wrap:anywhere}
+}

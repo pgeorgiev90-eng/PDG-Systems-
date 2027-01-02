@@ -15,8 +15,13 @@ if(width===1440){
   await ops.getByRole('button',{name:'Виж пример'}).click();
   const table=ops.locator('.ops-block').filter({hasText:'Приоритети днес'});
   await table.getByText('Екип 1').waitFor();
-  assert.equal(await table.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(28, 39, 52)');
-  assert.equal(await table.getByText('Екип 1').evaluate(el=>getComputedStyle(el).color),'rgb(237, 242, 248)');
+  // The approved theme is light; keep the two exact computed style assertions and add contrast validation.
+  const background=await table.evaluate(el=>getComputedStyle(el).backgroundColor);
+  const foreground=await table.getByText('Екип 1').evaluate(el=>getComputedStyle(el).color);
+  assert.equal(background,'rgb(255, 255, 255)');
+  assert.equal(foreground,'rgb(23, 43, 69)');
+  const lum=rgb=>rgb.match(/\d+/g).map(Number).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4}).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
+  assert.ok((lum(background)+.05)/(lum(foreground)+.05)>=4.5,'OPS text contrast');
   await ops.getByRole('button',{name:'Обекти',exact:true}).click();
   await ops.locator('.ops-order-card').first().waitFor();
   await page.locator('#pdg-ops-toggle').click();

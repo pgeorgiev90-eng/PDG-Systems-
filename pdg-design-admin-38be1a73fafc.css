@@ -34,3 +34,19 @@
 .crm-admin .crm-account{flex-wrap:wrap}
 .crm-admin :is(a,button,input,select,textarea):focus-visible{outline:3px solid #285baf;outline-offset:3px}
 @media(max-width:760px){.crm-admin .crm-metric{min-height:95px;gap:9px}.crm-admin .crm-metric .crm-icon{width:20px;height:20px;padding:5px}.crm-admin .crm-metric b{font-size:26px}.crm-admin .crm-top{flex-wrap:wrap}}
+
+/* Embedded OPS workbench also contains inline dark surfaces. Theme every state explicitly. */
+.crm-admin #pdg-ops-panel{background:#f2f5f8;color:#172b45}
+.crm-admin #pdg-ops-panel :is(.ops-block,.ops-controls details,.ops-metric,.ops-lane){background:#fff;border-color:#dce4ec;color:#172b45}
+.crm-admin #pdg-ops-panel :is(.ops-empty,.ops-metric span,#pdg-ops-status,.ops-order-card small,.ops-order-card span){color:#516478}
+.crm-admin #pdg-ops-panel :is(.ops-tag,.ops-preview){background:#def4e8;color:#185d3e}
+.crm-admin #pdg-ops-panel .ops-warn{background:#fff0d4!important;border-color:#e4c78c;color:#79510e}
+.crm-admin #pdg-ops-panel .ops-warn :is(strong,span){color:#79510e}
+.crm-admin #pdg-ops-panel .ops-block th{background:#eef3f8;color:#415a75}
+.crm-admin #pdg-ops-panel .ops-block td{color:#172b45}
+.crm-admin #pdg-ops-panel .ops-block tbody tr:hover{background:#f2f6fb}
+.crm-admin #pdg-ops-panel .ops-lane-count{background:#e8effa;color:#244e99}
+.crm-admin #pdg-ops-panel .ops-order-card{background:#fff!important;border-color:#cdd8e5!important;color:#172b45!important}
+.crm-admin #pdg-ops-panel .ops-order-card:hover{background:#eef3f8!important;border-color:#285baf!important}
+.crm-admin #pdg-ops-panel .ops-order-card[aria-pressed=true]{background:#285baf!important;color:white!important;border-color:#285baf!important}
+.crm-admin #pdg-ops-panel .ops-order-card[aria-pressed=true] :is(small,span){color:white}
