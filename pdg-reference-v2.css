@@ -1,0 +1,87 @@
+/* Reference-locked prototype. Scope: visual, existing navigation and controls retained. */
+:root{--pdg-ref-bg:#f3f8fa;--pdg-ref-ink:#111e2b;--pdg-ref-amber:#f5a20a;--pdg-ref-line:#d7e0e5}
+.pdg-home,.pdg-view{color:var(--pdg-ref-ink);background:var(--pdg-ref-bg);font-family:Arial,system-ui,sans-serif}
+.pdg-reference-eyebrow{display:inline-block;background:#e8f0f5;padding:4px 10px;border-radius:20px;text-transform:uppercase;letter-spacing:.045em;font-size:10px;font-weight:650;color:#253b4c;margin-bottom:20px;line-height:1.35}
+:is(.pdg-home .pdg-business-intro,.pdg-view .clima-business-intro) h1{font-size:clamp(30px,2.7vw,36px);line-height:1.05;font-weight:730;letter-spacing:-.032em;color:#131f2c;margin:0 0 16px;max-width:480px}
+:is(.pdg-home .pdg-business-intro,.pdg-view .clima-business-intro) p{max-width:475px;font-size:15px;line-height:1.5;color:#354350;margin:0 0 24px}
+.pdg-home .pdg-business-actions .btn,.pdg-view .clima-business-actions :is(.primary,.outline){min-height:38px;padding:8px 17px;border-radius:7px;box-shadow:none;font-size:13px;font-weight:700}
+.pdg-home .pdg-business-actions .btn.primary,.pdg-view .clima-business-actions .primary,.pdg-home .top .desktop-cad-link{background:var(--pdg-ref-amber)!important;border-color:#e09b10!important;color:#17212b!important;box-shadow:0 2px 6px #dda63d20!important}
+.pdg-reference-shop-link{display:inline-flex;align-items:center;font-size:12px;color:#294a63;text-decoration:underline}
+.pdg-home .pdg-business-actions .btn:not(.primary),.pdg-view .clima-business-actions .outline{background:transparent!important;border:1px solid #bec9d0!important;color:#17212b!important}
+.pdg-home .pdg-business-intro,.pdg-view .clima-business-intro{grid-template-columns:minmax(0,47%) minmax(0,53%);grid-template-areas:"copy visual" "contact visual";column-gap:0;row-gap:12px;align-items:center;position:relative}
+.pdg-home .pdg-business-contact,.pdg-view .clima-business-contact{gap:7px 14px;padding:0;align-items:center;align-self:start;border:0;background:transparent;max-width:100%;font-size:12px}
+.pdg-reference-brands{width:100%;margin-bottom:5px}
+.pdg-reference-brands small{display:block;color:#54636a;font-size:11px;margin:0 0 7px}
+.pdg-reference-brands>div{display:flex;align-items:center;gap:clamp(13px,1.9vw,27px);flex-wrap:wrap}
+.pdg-reference-brands strong{font-size:19px;color:#4c5a65;letter-spacing:-.06em;line-height:1.2}
+.pdg-reference-brands strong:nth-child(3){font-style:italic}
+.pdg-reference-brands strong:nth-child(4){font-size:15px;letter-spacing:-.015em}
+.pdg-home .pdg-business-contact a,.pdg-view .clima-business-contact a{font-size:12px;font-weight:650;color:#344d63}
+.pdg-home .pdg-business-contact .pdg-business-finance img,.pdg-view .clima-business-contact .pdg-business-finance img{width:90px}
+.pdg-design-hero-media,.clima-design-media{position:relative;align-self:stretch;display:grid;align-items:center;padding:0;min-width:0;border:0;border-radius:0;background:none;box-shadow:none;margin:0}
+.pdg-design-hero-main,.clima-design-media img{width:100%;height:auto;aspect-ratio:4/3;object-fit:contain;display:block;border-radius:0;box-shadow:none;mix-blend-mode:multiply}
+.pdg-design-hero-inset{width:31%;height:43%;aspect-ratio:auto;object-fit:contain;position:absolute;left:2%;bottom:3%;z-index:2;background:#fff;border:9px solid white;border-radius:10px;box-shadow:0 5px 16px #2b3e4930}
+.pdg-design-hero-media .pdg-reference-callouts,.clima-design-media .pdg-reference-callouts{position:absolute;inset:0;margin:0;pointer-events:none;color:#273d4c;font-weight:500;z-index:3}
+.pdg-callout{position:absolute;white-space:nowrap;display:block;padding:6px 9px;border-radius:5px;background:#fff;border:1px solid #d5dfe6;box-shadow:0 2px 8px #13252a13;font-size:11px;line-height:1.2;text-align:left}
+.pdg-callout small{font-size:10px;color:#54636a}
+.callout-a{top:12%;left:10%}
+.callout-b{top:10%;right:10%}
+.callout-c{bottom:19%;right:1%}
+.callout-d{bottom:10%;right:10%}
+.clima-design-media .callout-a{top:25%;left:6%}
+.clima-design-media .callout-b{top:auto;bottom:15%;right:2%}
+.clima-design-media .callout-c{bottom:5%;right:24%}
+.pdg-home .quick-tools{gap:16px;margin-block:0 34px}
+.pdg-home .quick-tools>a{padding:0 0 0 16px!important;gap:10px;min-height:96px;max-height:96px;border-radius:12px!important;box-shadow:0 2px 4px #20364e15!important;align-items:center;justify-content:space-between}
+.pdg-home .quick-tools>a[href="roof-cad.php"]{order:-2}
+.pdg-home .quick-tools>a[href="electrical-cad.php"]{order:-1}
+.pdg-home .quick-tools>a .quick-icon,.pdg-home .quick-tools>a b{display:none}
+.pdg-home .quick-tools>a strong,.pdg-view .home-solution-title{font-size:15px;line-height:1.15;font-weight:650;letter-spacing:0;color:#142332}
+.pdg-home .quick-tools>a small{font-size:12px;line-height:1.45;max-width:174px;color:#344350}
+.pdg-home .quick-tools>a::after{flex:0 0 38%;align-self:stretch;border-radius:0;min-height:0;background-size:cover;background-position:center}
+.pdg-view .home-solutions{gap:16px;margin:0 0 34px}
+.pdg-view .home-solution{min-height:96px;max-height:96px;background:#fff;padding:0 16px;border:1px solid #d3dfe5;border-radius:12px;box-shadow:0 2px 4px #20364e15;align-items:center}
+.pdg-view .home-solution::before{inset:0 0 0 58%;background-size:cover;background-position:center}
+.pdg-view .home-solution-ac::before{background-image:url("/img/ac.webp")}
+.pdg-view .home-solution-pump::before{background-image:url("/img/heat.webp")}
+.pdg-view .home-solution-install::before{background-image:url("/img/ac1.webp")}
+.pdg-view .home-solution::after{background:linear-gradient(90deg,#fff 54%,#fff0 72%)}
+.pdg-view .home-solution-arrow{width:24px;font-size:17px}
+@media(min-width:1100px){
+  html{background:#e8edf0}
+  body.pdg-home,body.pdg-view{width:min(1210px,calc(100% - 80px));max-width:1210px;margin:56px auto 0;border-radius:16px 16px 0 0;box-shadow:0 12px 45px #26394418}
+  .pdg-home .wrap,.pdg-view main.wrap,.pdg-view #store-header .wrap{width:min(100%,1008px);max-width:1008px;padding-inline:0;margin-inline:auto}
+  .pdg-home header.top,.pdg-view #store-header{border-radius:16px 16px 0 0;background:#fff;border-bottom:1px solid #e1e6e9}
+  .pdg-home header.top .wrap{min-height:58px;gap:14px;flex-wrap:nowrap}
+  .pdg-home header.top .brand img{width:116px!important;max-width:116px!important}
+  .pdg-home header.top nav.site-navigation{display:flex;flex-wrap:nowrap;gap:15px;white-space:nowrap;align-items:center;justify-content:center;flex:1}
+  .pdg-home header.top nav.site-navigation a{font-size:11.5px;font-weight:550;color:#17212b;text-decoration:none}
+  .pdg-home header.top .btn{min-height:30px;font-size:11px;font-weight:650;padding:7px 10px;border-radius:6px;white-space:nowrap}
+  .pdg-home header.top .account-link{border:0!important;background:transparent!important;color:#1c2732!important}
+  .pdg-home .pdg-business-intro{min-height:488px;padding:48px 0 40px;grid-template-columns:47% 53%}
+  .pdg-home .pdg-design-hero-media{margin-right:-45px;margin-left:10px}
+  .pdg-view #store-header .top{min-height:58px;gap:19px;grid-template-columns:auto minmax(160px,1fr) auto auto auto}
+  .pdg-view #store-header .brand{font-size:20px;gap:6px}
+  .pdg-view #store-header #search{max-width:460px;margin:0;}
+  .pdg-view #store-header #search input{padding:8px 10px 8px 0;font-size:13px}
+  .pdg-view #store-header #search button{padding:0 9px}
+  .pdg-view #store-header .contact{font-size:12px;font-weight:550}
+  .pdg-view #store-header #nav{min-height:30px;padding:0 0 9px;justify-content:space-between;gap:15px;font-size:12px;font-weight:550;overflow:visible}
+  .pdg-view .clima-business-intro{min-height:456px;padding:40px 0 35px}
+  .pdg-view .clima-design-media{margin-right:-35px;margin-left:10px}
+}
+@media(max-width:1099px){
+  .pdg-home .pdg-business-intro,.pdg-view .clima-business-intro{padding:30px 0;gap:14px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .pdg-home .pdg-business-intro{padding-inline:20px}
+  .pdg-home .quick-tools>a{padding:12px!important;min-height:96px;max-height:none}
+}
+@media(max-width:680px){
+  .pdg-home .pdg-business-intro,.pdg-view .clima-business-intro{grid-template-columns:minmax(0,1fr);grid-template-areas:"copy" "visual" "contact";gap:16px;padding-block:22px}
+  .pdg-reference-eyebrow{margin-bottom:12px;max-width:100%}
+  .pdg-home .pdg-business-intro h1,.pdg-view .clima-business-intro h1{font-size:32px;max-width:none}
+  .pdg-design-hero-media,.clima-design-media{width:100%;margin:auto}
+  .pdg-callout{font-size:9px;padding:4px 6px}
+  .pdg-callout small{font-size:8px}
+  .pdg-home .quick-tools>a,.pdg-view .home-solution{min-height:90px;max-height:none}
+  .pdg-home .pdg-business-actions .btn,.pdg-view .clima-business-actions :is(.primary,.outline){min-height:44px}
+}

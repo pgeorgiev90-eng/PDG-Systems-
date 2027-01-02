@@ -1,0 +1,36 @@
+name: PDG reference fidelity preview (no deploy)
+on:
+  push:
+    branches: ['preview/reference-fidelity-20270102']
+permissions:
+  contents: read
+jobs:
+  visual-preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          npm install --prefix /tmp/pdg-reference-browser --no-audit --no-fund playwright@1.56.1
+          browser=""
+          for candidate in google-chrome chromium chromium-browser; do
+            if command -v "$candidate" >/dev/null && "$candidate" --version; then
+              browser="$(command -v "$candidate")"; break
+            fi
+          done
+          if [ -z "$browser" ]; then
+            /tmp/pdg-reference-browser/node_modules/.bin/playwright install chromium
+            browser="$(NODE_PATH=/tmp/pdg-reference-browser/node_modules node -p "require('playwright').chromium.executablePath()")"
+          fi
+          test -x "$browser"
+          echo "CHROME_BIN=$browser" >> "$GITHUB_ENV"
+      - name: Render reference geometry in a network-isolated browser
+        env:
+          NODE_PATH: /tmp/pdg-reference-browser/node_modules
+        run: node reference_preview.cjs . systems
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pdg-reference-visual-preview
+          path: reference-preview/
+          if-no-files-found: warn
