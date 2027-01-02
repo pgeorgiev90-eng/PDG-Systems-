@@ -1,5 +1,5 @@
 {
-  "phase": "Isolated draft and preview services with transaction fixtures; not integrated/release-ready",
+  "phase": "Isolated authenticated feature-gated draft/list API and prior-price preview service; not integrated/release-ready",
   "issue": 50,
   "branch": "feature/qwen-promotions-20270102",
   "planned_total_units": 100,
@@ -157,6 +157,14 @@
       "units": 1,
       "accepted": true,
       "evidence": "1b4b1347629211dce464954e120fb9b9d5e1858b tests/promotion_draft.php; CI wiring 156aa4f342009c095008efa681349903a9e03c06; run 53349285717 Draft and preview fixture success. Qwen tests rejected (wrong schema/truncation), GPT independent fixture explicitly attributed."
+    },
+    {
+      "id": "be15cb82-c948-40b0-8490-ab097c42a295",
+      "author": "qwen",
+      "kind": "implementation",
+      "units": 1,
+      "accepted": true,
+      "evidence": "d8372d02959b0e320a8ee064be5d3ceefe1a3cce API; Qwen correction a8070f2d-b7c2-4d27-9dcf-f24ba00d93de; GPT independent loopback fixture 1ebe62b1753fd907cf4ac77ca731ee4b92bf8864, CI 53350771357 Admin API loopback fixture success. Auth, role, CSRF, default-off, draft create/list verified."
     }
   ],
   "rejected_attempts": [
@@ -213,5 +221,5 @@
       "reason": "wrong fixture schema and truncated; GPT fixture counted as GPT test"
     }
   ],
-  "remaining": "67 units; S5 admin allocation: draft 2, preview 1, fixture 1 accepted; authenticated route 1 and scheduling 6 pending; capture integration, UI, all channel and mobile regressions pending. No production migration/verified price history/RAG."
+  "remaining": "66 units; draft/list API accepted; scheduling 6 pending, plus public price capture integration, UI, all channel and mobile regressions. No production migration/verified price history/RAG."
 }
