@@ -27,3 +27,25 @@ foreach([[7001,2000,100,200],[7000,2000,100,201],[7000,9000,100,200],[7000,2000,
 }
 $db->rollBack();
 echo "DRAFT_PREVIEW_OK\n";
+
+require __DIR__.'/../api/promotion-schedule.php';
+function statusOf(PDO $db,int $id):string {
+ $s=$db->prepare('SELECT status FROM pdg_promotions WHERE id=?');$s->execute([$id]);return (string)$s->fetchColumn();
+}
+function rejected(callable $fn):void {$ok=false;try{$fn();}catch(RuntimeException $e){$ok=true;}check($ok,'expected rejection');}
+pdg_schedule_draft($db,$id,0);
+check(statusOf($db,$id)==='scheduled','schedule status');
+rejected(fn()=>pdg_schedule_draft($db,$id,0));
+pdg_stop_pending($db,$id,10);
+check(statusOf($db,$id)==='stopped','stop status');
+$s=$db->prepare("SELECT COUNT(*) FROM pdg_promotion_items WHERE promotion_id=? AND state='stopped' AND ended_at_ms=10");$s->execute([$id]);check((int)$s->fetchColumn()===2,'two stopped');
+rejected(fn()=>pdg_stop_pending($db,$id,11));
+$late=pdg_create_draft($db,$input,'fixture',0);
+rejected(fn()=>pdg_schedule_draft($db,$late,PHP_INT_MAX));
+check(statusOf($db,$late)==='draft','late rejection');
+$s=$db->prepare("UPDATE pdg_promotion_items SET state='failed' WHERE promotion_id=? AND product_id=1");$s->execute([$late]);
+rejected(fn()=>pdg_schedule_draft($db,$late,0));
+rejected(fn()=>pdg_stop_pending($db,$late,10));
+check(statusOf($db,$late)==='draft','mixed rejection');
+$db->beginTransaction();rejected(fn()=>pdg_schedule_draft($db,$late,0));check($db->inTransaction(),'outer transaction preserved');$db->rollBack();
+echo "SCHEDULE_PENDING_OK\n";
