@@ -12,6 +12,8 @@ on:
       - 'api/promotion-draft.php'
       - 'api/promotion-preview.php'
       - 'api/promotion-schedule.php'
+      - 'api/promotion-activation.php'
+      - 'tests/promotion_activation.php'
       - 'tests/promotion_draft.php'
       - 'api/admin-promotions-v2.php'
       - 'tests/promotion_admin_api.sh'
@@ -65,3 +67,9 @@ jobs:
         run: |
           php -l api/admin-promotions-v2.php
           bash tests/promotion_admin_api.sh
+      - name: Activation expiry and rollback fixture
+        env:
+          DB_PORT: ${{ job.services.mariadb.ports[3306] }}
+        run: |
+          php -l api/promotion-activation.php
+          php tests/promotion_activation.php
