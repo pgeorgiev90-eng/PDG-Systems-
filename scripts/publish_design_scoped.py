@@ -277,9 +277,71 @@ def release(remote, get, source, operation, backup):
             except Exception:
                 print("PDG_STAGING_CLEANUP_WARNING",tmp,flush=True)
 
+def cache_refresh(remote, get, source, backup):
+    """Only fix cache keys of two already-approved audit assets; no logic edits."""
+    old_html = source(TARGET,"catalog.html")
+    expected = old_html
+    new = {}
+    for original in ("catalog-filters.css","catalog-app.js"):
+        contents = source(BASE,original)
+        if contents != source(TARGET,original):
+            raise RuntimeError("Unexpected audited dependency change")
+        stem,ext = original.rsplit(".",1)
+        path=stem+"-"+digest(contents)[:12]+"."+ext
+        old_ref=(original+"?v=audit-20270101").encode()
+        if expected.count(old_ref) != 1:
+            raise RuntimeError("Unexpected cache reference in reviewed HTML")
+        expected=expected.replace(old_ref,path.encode())
+        if source("HEAD",path) != contents:
+            raise RuntimeError("Hashed dependency does not match approved bytes")
+        new[path]=contents
+    if source("HEAD","catalog.html") != expected:
+        raise RuntimeError("More than two cache URL revisions in catalog HTML")
+    new["catalog.html"]=expected
+    old={p:remote.read(p) for p in new}
+    backup.mkdir(parents=True,exist_ok=True)
+    for p,body in old.items():
+        if body is not None: (backup/p).write_bytes(body)
+    (backup/"manifest.json").write_text(json.dumps({p:{"live":digest(old[p]),"target":digest(new[p])} for p in new},indent=2))
+    if old["catalog.html"] not in (old_html,expected) or any(old[p] is not None and old[p]!=new[p] for p in new if p!="catalog.html"):
+        raise RuntimeError("Unreviewed production drift; no writes")
+    product_id=public_health(get)
+    changed=[p for p in new if old[p]!=new[p]]
+    staged=[]; published=[]
+    suffix=".pdg-cache-"+TARGET[:12]
+    try:
+        for p in changed:
+            tmp=p+suffix
+            if remote.read(tmp) is not None: raise RuntimeError("Existing staging path")
+            staged.append(tmp); remote.stage(tmp,new[p])
+        if any(remote.read(p)!=old[p] for p in new): raise RuntimeError("Concurrent writer")
+        for p in new:
+            if p in changed:
+                remote.replace(p+suffix,p);published.append(p)
+            if p!="catalog.html": expect_asset(get,p,new[p],p.endswith(".css"))
+        for route in ("catalog.html","catalog.html?page=2","catalog.html?page=10","catalog.html?page=14"):
+            code,body,_=get(route)
+            if code!=200 or not all(p.encode() in body for p in new if p!="catalog.html") or CSS[1].encode() not in body:
+                raise RuntimeError("Cache-refresh live check failed: "+route)
+        if any(remote.read(p)!=new[p] for p in new): raise RuntimeError("Final readback mismatch")
+        if public_health(get)!=product_id: print("PDG_CATALOG_FIRST_PRODUCT_CHANGED_DURING_READONLY_CHECK",flush=True)
+        print("PDG_CATALOG_IMMUTABLE_CACHE_REFRESH_COMPLETE", len(changed),flush=True)
+    except Exception:
+        for p in reversed(published):
+            if remote.read(p)!=new[p]: raise RuntimeError("Concurrent edit prevents automatic restoration "+p)
+            if old[p] is None: remote.delete(p)
+            else:
+                tmp=p+suffix+".restore";staged.append(tmp);remote.stage(tmp,old[p]);remote.replace(tmp,p)
+            if remote.read(p)!=old[p]: raise RuntimeError("Rollback failed "+p)
+        print("PDG_CACHE_ROLLBACK_COMPLETE",flush=True)
+        raise
+    finally:
+        for tmp in staged:
+            if remote.read(tmp) is not None: remote.delete(tmp)
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--operation",choices=["preflight","apply"],required=True)
+    parser.add_argument("--operation",choices=["preflight","apply","cache-refresh"],required=True)
     args = parser.parse_args()
     changes = set(subprocess.check_output(["git","diff","--name-only",BASE,TARGET],text=True).splitlines())
     if changes != set(CSS+PAGES+REVIEWED_CI_ONLY):
@@ -289,7 +351,10 @@ def main():
         ftp.login(os.environ["FTP_USER"],os.environ["FTP_PASSWORD"])
         ftp.prot_p()
         ftp.cwd("/")
-        release(FTP(ftp),http_get,git_source,args.operation,Path("production-backup/design"))
+        if args.operation=="cache-refresh":
+            cache_refresh(FTP(ftp),http_get,git_source,Path("production-backup/design"))
+        else:
+            release(FTP(ftp),http_get,git_source,args.operation,Path("production-backup/design"))
 
 if __name__ == "__main__":
     main()

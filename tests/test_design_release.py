@@ -88,4 +88,40 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaises(RuntimeError): self.run_release('apply')
         self.assertEqual(self.remote.records,self.old)
 
+class CacheRefreshTests(unittest.TestCase):
+    def setUp(self):
+        self.html=('<link href="catalog-filters.css?v=audit-20270101"><script src="catalog-app.js?v=audit-20270101"></script><link href="'+m.CSS[1]+'">').encode()
+        self.original={"catalog.html":self.html,"catalog-filters.css":b"approved-css","catalog-app.js":b"approved-js"}
+        self.current=self.original.copy()
+        for name in ("catalog-filters.css","catalog-app.js"):
+            stem,ext=name.rsplit(".",1)
+            hashed=stem+"-"+m.digest(self.original[name])[:12]+"."+ext
+            self.current[hashed]=self.original[name]
+            self.current["catalog.html"]=self.current["catalog.html"].replace((name+"?v=audit-20270101").encode(),hashed.encode())
+        self.remote=Remote({"catalog.html":self.html})
+        self.old_health=m.public_health;m.public_health=lambda get:7
+        self.temp=tempfile.TemporaryDirectory()
+    def tearDown(self):
+        m.public_health=self.old_health;self.temp.cleanup()
+    def source(self,ref,path):
+        return (self.current if ref=="HEAD" else self.original)[path]
+    def get(self,path):
+        data=self.remote.read(path.split("?")[0])
+        return (200 if data is not None else 404,data or b"","text/css" if path.endswith(".css") else "text/html")
+    def test_only_cache_urls_and_assets_first(self):
+        m.cache_refresh(self.remote,self.get,self.source,Path(self.temp.name))
+        published=[p for action,p in self.remote.events if action=="publish"]
+        self.assertEqual(published[-1],"catalog.html")
+        self.assertEqual(self.remote.read("catalog.html"),self.current["catalog.html"])
+    def test_cache_postflight_rollback(self):
+        def fail(path):
+            if path=="catalog.html?page=2": return 500,b"","text/html"
+            return self.get(path)
+        with self.assertRaises(RuntimeError):m.cache_refresh(self.remote,fail,self.source,Path(self.temp.name))
+        self.assertEqual(self.remote.records,{"catalog.html":self.html})
+    def test_cache_rejects_non_url_edits(self):
+        self.current["catalog.html"]+=b"unexpected edit"
+        with self.assertRaises(RuntimeError):m.cache_refresh(self.remote,self.get,self.source,Path(self.temp.name))
+        self.assertEqual(self.remote.events,[])
+
 if __name__=='__main__': unittest.main()

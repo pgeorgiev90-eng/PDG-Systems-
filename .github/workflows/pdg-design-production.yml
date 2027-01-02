@@ -37,7 +37,7 @@ jobs:
           import json,os
           p=json.load(open('docs/pdg-design-release.json'))
           assert p['target']=='d501ac49414225859221eab68064ffa6f7070568'
-          assert p['operation'] in ['preflight','apply']
+          assert p['operation'] in ['preflight','apply','cache-refresh']
           assert set(p)=={'target','operation'}
           with open(os.environ['GITHUB_OUTPUT'],'a') as f: f.write('operation='+p['operation']+'\n')
           PY
