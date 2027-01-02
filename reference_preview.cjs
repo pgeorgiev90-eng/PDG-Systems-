@@ -3,15 +3,16 @@ const {readFileSync,existsSync,mkdirSync}=require('fs');
 const {resolve,extname,join}=require('path');
 const [rootArg,kind]=process.argv.slice(2);
 const root=resolve(rootArg),clima=kind==='clima';
-const mime={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.webp':'image/webp','.jpg':'image/jpeg','.svg':'image/svg+xml','.png':'image/png','.ico':'image/x-icon'};
+const mime={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.webp':'image/webp','.jpg':'image/jpeg','.svg':'image/svg+xml','.png':'image/png','.ico':'image/x-icon','.js':'application/javascript'};
 (async()=>{
   const opt={headless:true,args:['--no-sandbox','--disable-dev-shm-usage']};if(process.env.CHROME_BIN)opt.executablePath=process.env.CHROME_BIN;
   const browser=await chromium.launch(opt);
   try{
-    const context=await browser.newContext({javaScriptEnabled:false,deviceScaleFactor:1});
+    const context=await browser.newContext({javaScriptEnabled:true,deviceScaleFactor:1,reducedMotion:'no-preference'});
     await context.route('**/*',async r=>{
       const u=new URL(r.request().url());if(u.hostname!=='pdg-fixture.test')return r.abort();
       const f=resolve(root,decodeURIComponent(u.pathname).replace(/^\//,'')||'index.html');
+      if(extname(f)==='.js'&&u.pathname!=='/pdg-energy-motion.js')return r.abort();
       if(!f.startsWith(root+'/')||!existsSync(f)||!mime[extname(f)])return r.fulfill({status:404,body:''});
       return r.fulfill({status:200,contentType:mime[extname(f)],body:readFileSync(f)});
     });
@@ -20,7 +21,8 @@ const mime={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8',
     for(const [w,h] of [[1344,756],[390,844],[320,760],[768,1024],[1440,900]]){
       await page.setViewportSize({width:w,height:h});
       await page.goto('http://pdg-fixture.test/index.html',{waitUntil:'load'});
-      await page.evaluate(async()=>{for(const n of document.querySelectorAll('.pdg-design-hero-media img,.clima-design-media img'))await n.decode();});
+      await page.locator('.pdg-energy-motion').waitFor({state:'visible'});
+      await page.evaluate(async()=>{await document.querySelector('.pdg-energy-image').decode();});
       const m=await page.evaluate(clima=>{
         const box=e=>{if(!e)return null;const b=e.getBoundingClientRect();return {x:Math.round(b.x),y:Math.round(b.y),width:Math.round(b.width),height:Math.round(b.height)}};
         const header=document.querySelector('header'),h=document.querySelector(clima?'#clima-business-title':'.pdg-business-intro h1'),hero=document.querySelector(clima?'.clima-business-intro':'.pdg-business-intro'),image=document.querySelector(clima?'.clima-design-media img':'.pdg-design-hero-main'),cards=document.querySelector(clima?'.home-solutions':'.quick-tools');
@@ -30,6 +32,42 @@ const mime={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8',
       if(w===1344||w===390)await page.screenshot({path:join('reference-preview',kind+'-'+w+'.png')});
     }
     require('fs').writeFileSync('reference-preview/geometry.json',JSON.stringify(result,null,2));
+    // Browser-level checks: actual pixels move; pause stops movement; reduced motion uses static SVG.
+    await page.setViewportSize({width:1344,height:756});
+    await page.goto('http://pdg-fixture.test/index.html',{waitUntil:'load'});
+    const img=page.locator('.pdg-energy-image'), button=page.locator('.pdg-energy-motion');
+    await button.waitFor({state:'visible'});
+    async function decoded(){await img.evaluate(n=>n.decode());}
+    async function frames(){
+      await decoded();
+      const one=await img.screenshot({animations:'allow'});
+      await page.waitForTimeout(470);
+      const two=await img.screenshot({animations:'allow'});
+      return !one.equals(two);
+    }
+    const checks={};
+    checks.animatedSource=(await img.getAttribute('src')).endsWith('pdg-energy-flow.svg');
+    checks.animationMoves=await frames();
+    await button.focus();await page.keyboard.press('Space');
+    await decoded();
+    checks.keyboardPause=(await button.getAttribute('aria-pressed'))==='true'&&(await img.getAttribute('src')).endsWith('-still.svg');
+    checks.pauseStatic=!(await frames());
+    await page.keyboard.press('Enter');await decoded();
+    checks.keyboardResume=(await button.getAttribute('aria-pressed'))==='false'&&(await frames());
+    await page.emulateMedia({reducedMotion:'reduce'});await page.waitForTimeout(150);await decoded();
+    checks.preferenceChange=(await img.getAttribute('src')).endsWith('-still.svg')&&!(await frames());
+    await page.reload({waitUntil:'load'});await button.waitFor({state:'visible'});await decoded();
+    checks.reducedMotionOnLoad=(await img.getAttribute('src')).endsWith('-still.svg')&&(await button.isDisabled())&&!(await frames());
+    await img.screenshot({path:join('reference-preview',kind+'-diagram.png')});
+    // Test the fallback when the enhancement script is absent.
+    await page.route('**/pdg-energy-motion.js',r=>r.abort());
+    await page.reload({waitUntil:'load'});
+    await decoded();
+    checks.noScriptFallback=(await img.getAttribute('src')).endsWith('-still.svg')&&!(await button.isVisible())&&!(await frames());
+    console.log('ENERGY_MOTION_CHECKS',JSON.stringify(checks));
+    require('fs').writeFileSync('reference-preview/motion.json',JSON.stringify(checks,null,2));
+    if(Object.values(checks).some(v=>!v))throw Error('Energy-motion checks failed: '+JSON.stringify(checks));
+
     if(result.some(m=>!m.heroImageLoaded||!m.cssLoaded||m.scrollWidth>m.width+2))throw Error('Preview visual geometry failed; inspect screenshots before approval');
   }finally{await browser.close()}
 })().catch(err=>{console.error(err);process.exit(1)});

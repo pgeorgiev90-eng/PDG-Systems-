@@ -91,3 +91,12 @@
  .pdg-view .clima-business-intro{min-height:459px;padding-bottom:19px}
  .pdg-view .clima-design-media img{max-height:400px}
 }
+
+/* Original energy-flow SVG; identical 4:3 geometry, static by default. */
+.pdg-energy-figure .pdg-energy-image{mix-blend-mode:normal;object-fit:contain}
+.pdg-energy-figure .pdg-energy-motion{position:absolute;z-index:5;right:7px;top:7px;width:44px;height:44px;padding:0;display:grid;place-items:center;min-height:44px;border:1px solid #c9d9e2;background:#fffc;border-radius:10px;color:#294a63;font-size:19px;font-weight:700;line-height:1;cursor:pointer;box-shadow:0 2px 6px #26394418}
+.pdg-energy-figure .pdg-energy-motion[hidden]{display:none!important}
+.pdg-energy-figure .pdg-energy-motion:focus-visible{outline:2px solid #dd9d17;outline-offset:3px}
+.pdg-energy-figure .pdg-energy-motion:hover{background:#fff}
+
+.pdg-energy-figure .pdg-energy-motion:disabled{opacity:.55;cursor:default}
