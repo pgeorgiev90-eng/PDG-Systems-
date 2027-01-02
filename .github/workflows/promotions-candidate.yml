@@ -13,3 +13,7 @@ jobs:
         run: |
           php -l api/promotion-math.php
           php tests/promotion_math.php
+          php -l api/promotion-history.php
+          php -l api/promotion-eligibility.php
+          php tests/promotion_history.php
+          php tests/promotion_eligibility.php
