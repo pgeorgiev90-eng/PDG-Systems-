@@ -1,0 +1,71 @@
+{
+  "scope": "Deye 10 kW roof quote required phone candidate only; no production",
+  "base_commit": "a19317c651847deaa1fa1080957af43a51c2ae54",
+  "plan_frozen_at_utc": "2027-01-02T15:21:47Z",
+  "tasks": [
+    {
+      "id": "QW-DEYE10-001",
+      "kind": "implementation",
+      "author": "qwen",
+      "units": 2,
+      "accepted": true,
+      "task_ids": [
+        "356896d5-37e9-4d31-b89a-d7cf30f6dd6d"
+      ],
+      "evidence": "4095d3d56218eec0554321d0b18af0d234ef4a40 gotov-komplekt-deye-10.html blob f2f3985da55993c796c59866d8ee68b6490b8b23: exact Qwen replacement of one line; local tests pass."
+    },
+    {
+      "id": "QW-DEYE10-002",
+      "kind": "test",
+      "author": "qwen",
+      "units": 3,
+      "accepted": true,
+      "task_ids": [
+        "d798625b-b473-4337-af89-0039410fb98d",
+        "a8065516-fd19-4e92-a8f5-56271b46dfb8"
+      ],
+      "evidence": "07f2f40177c74712a43f1c930698fc11ffc118d0 tests/deye10_phone_contract.py and 94a6fdfff32a8b2597d0cf7a3f0e265e451c4a15 tests/deye10_prefill_contract.py; both failed original and passed candidate."
+    },
+    {
+      "id": "QW-DEYE10-003",
+      "kind": "test",
+      "author": "qwen",
+      "units": 3,
+      "accepted": true,
+      "task_ids": [
+        "b4e9b80e-cd2d-4bcf-a3ed-35ec8f6b8ca8",
+        "7f1af7d3-dab0-4667-b198-5d037298df64"
+      ],
+      "evidence": "620d0cad4c23cbce64b735dafd3f9c1f259c9750 tests/deye10_contact_mock.cjs; Qwen authored code and exact Qwen correction; Node mocked client invalid phone focus/no reset, valid reference/reset, two JSON payloads PASS."
+    }
+  ],
+  "attempts_rejected": [
+    {
+      "task": "a5924442-2406-42e6-a60a-19bc9ebbb73d",
+      "reason": "truncated"
+    },
+    {
+      "task": "76c35181-6171-4758-b053-6100d96ee355",
+      "reason": "actual candidate assertion failed: textarea treated as input"
+    },
+    {
+      "task": "e84d0bbb-9701-469a-81da-00f913ab702e",
+      "reason": "actual candidate assertion failed: required boolean compared to empty string"
+    },
+    {
+      "task": "e9c19e90-089f-4dd3-a92c-aa30e001655b",
+      "reason": "truncated"
+    },
+    {
+      "task": "47a4b68e-af8d-44f9-b738-81ccc66c57e0",
+      "reason": "wrong /contact route, rejected in review"
+    },
+    {
+      "task": "b4e9b80e-cd2d-4bcf-a3ed-35ec8f6b8ca8",
+      "reason": "initial revision failed mock due wrong form id; then corrected by Qwen task 7f1af7d3-dab0-4667-b198-5d037298df64 and accepted as same unit"
+    }
+  ],
+  "gpt_contribution": "Preflight, task decomposition, feedback, exact application, local verification and isolated Git commits; no authored production code or accepted regression code.",
+  "verified": "2 static form regressions failed original and passed candidate; 1 mock client PASS. No live submission. Local 390px browser blocked by unavailable Chromium executable; must verify before merge/publish. Not RAG-ingested; no inferred learning.",
+  "exception_approved_by_petko": false
+}
