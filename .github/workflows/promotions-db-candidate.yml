@@ -1,0 +1,30 @@
+name: Promotions candidate database checks
+on:
+  push:
+    branches: [feature/qwen-promotions-20270102]
+    paths:
+      - 'api/migrations/promotions.sql'
+      - 'tests/promotion_schema.sh'
+      - '.github/workflows/promotions-db-candidate.yml'
+permissions:
+  contents: read
+jobs:
+  schema-fixture:
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_ROOT_PASSWORD: fixture
+          MARIADB_DATABASE: promotions_test
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Isolated migration fixture
+        env:
+          DB_CONTAINER: ${{ job.services.mariadb.id }}
+        run: bash tests/promotion_schema.sh
