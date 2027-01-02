@@ -22,10 +22,21 @@ jobs:
         run: |
           python3 tests/design_contract.py "$PDG_BASE_SHA"
           git worktree add --detach /tmp/pdg-design-base "$PDG_BASE_SHA"
-      - name: Install Chromium and Firefox-compatible Playwright framework
+      - name: Use verified installed Chromium and install Playwright framework
         run: |
           npm install --prefix /tmp/pdg-design-browser --no-audit --no-fund playwright@1.56.1
-          /tmp/pdg-design-browser/node_modules/.bin/playwright install --with-deps chromium
+          browser=""
+          for candidate in google-chrome chromium chromium-browser; do
+            if command -v "$candidate" >/dev/null && "$candidate" --version; then
+              browser="$(command -v "$candidate")"; break
+            fi
+          done
+          if [ -z "$browser" ]; then
+            /tmp/pdg-design-browser/node_modules/.bin/playwright install chromium
+            browser="$(NODE_PATH=/tmp/pdg-design-browser/node_modules node -p "require('playwright').chromium.executablePath()")"
+          fi
+          test -x "$browser"
+          echo "CHROME_BIN=$browser" >> "$GITHUB_ENV"
       - name: Compare 24 pages at 6 viewport widths in isolated browser
         env:
           NODE_PATH: /tmp/pdg-design-browser/node_modules
