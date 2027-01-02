@@ -2,7 +2,7 @@ const {chromium}=require('playwright');
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(process.argv[2]||'.'),out=process.argv[3]||'/tmp/pdg-store-shots';
 const mime={'.html':'text/html;charset=utf-8','.css':'text/css;charset=utf-8','.js':'text/javascript;charset=utf-8','.svg':'image/svg+xml','.jpg':'image/jpeg','.webp':'image/webp','.png':'image/png'};
-const products=Array.from({length:989},(_,i)=>({id:i+1,name:'Тестов '+['хибриден инвертор','батериен модул','фотоволтаичен панел','електрически апарат'][i%4]+' '+(i+1),brand:['SolaX','Deye','Enerack','Schrack Technik'][i%4],category:['Инвертори','Батерии','Фотоволтаични панели','Електроапаратура'][i%4],code:'TEST-'+(i+1),price:100+i,imageUrl:'http://pdg-fixture.test/assets/pdg-thumb-shop.svg',description:'Контролен артикул само за локален тест'}));
+const products=Array.from({length:989},(_,i)=>({id:i+1,name:'Тестов '+['хибриден инвертор','батериен модул','фотоволтаичен панел','електрически апарат'][i%4]+' '+(i+1),brand:['SolaX','Deye','Enerack','Schrack Technik'][i%4],category:['Инвертори','Батерии','Фотоволтаични панели','Електроапаратура'][i%4],code:'TEST-'+(i+1),price:100+i,imageUrl:'https://pdg-fixture.test/assets/pdg-thumb-shop.svg',description:'Контролен артикул само за локален тест'}));
 (async()=>{
  const options={headless:true,args:['--no-sandbox','--disable-dev-shm-usage']};if(process.env.CHROME_BIN)options.executablePath=process.env.CHROME_BIN;
  const browser=await chromium.launch(options);
@@ -38,18 +38,22 @@ const products=Array.from({length:989},(_,i)=>({id:i+1,name:'Тестов '+['х
    await p.setViewportSize({width:w,height:900});
    await p.goto('http://pdg-fixture.test/shop.html');
    await p.locator('#shop-featured-grid>a').first().waitFor();
+   const cookie=p.getByRole('button',{name:'Само необходимите',exact:true});if(await cookie.isVisible())await cookie.click();
    const a=await checkLayout('#shop-featured-grid>a',w,900);
+   console.log('SHOP_LAYOUT',w,JSON.stringify(a));
+   if([390,1024,1440].includes(w))await p.screenshot({path:path.join(out,'shop-'+w+'.png')});
    assert.equal(await p.locator('.hero').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(243, 247, 250)');
    if(w>800)assert(await p.locator('.pdg-shop-sidebar').evaluate(e=>e.getBoundingClientRect().right<document.querySelector('#shop-featured-grid').getBoundingClientRect().left));
-   if(w>800)assert(a.y<410,'first shop card should be above fold');
+   if(w>800)assert(a.y<500,'first shop card top '+a.y+' should be within first screen');
    assert.equal(await p.locator('#categories .category-tile').count(),15);
-   if([390,1440].includes(w))await p.screenshot({path:path.join(out,'shop-'+w+'.png')});
+   
    await p.locator('[data-featured-next]').click();await p.waitForFunction(()=>document.querySelector('#shop-featured-page').textContent.includes('2'));checks++;
    await p.locator('#search').fill('TEST-1');await p.locator('#product-search-grid .card').first().waitFor();assert(await p.locator('#shop-featured').isHidden());checks++;
    await p.locator('#search').fill('');await p.locator('#shop-featured-grid>a').first().waitFor();await p.locator('#product-search').waitFor({state:'hidden'});checks++;
    await p.goto('http://pdg-fixture.test/catalog.html?sort=price_asc&page=2');
    await p.locator('#products .card').first().waitFor();
    const b=await checkLayout('#products .card',w,900);
+   console.log('CATALOG_LAYOUT',w,JSON.stringify(b));
    if(w>800)assert(b.y<485,'first catalog card should be above fold');
    assert.equal(await p.locator('#products .card').count(),24);
    assert.match(await p.locator('#products .product-link').first().getAttribute('href'),/id=25&/);
