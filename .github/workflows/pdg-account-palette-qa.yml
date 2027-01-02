@@ -1,0 +1,15 @@
+name: PDG account pages approved palette regression
+on:
+  push:
+    branches: [release/account-palette-qa-20270102]
+permissions:
+  contents: read
+jobs:
+  account-pages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          npm install --prefix /tmp/pdg-account --no-audit --no-fund playwright@1.58.2
+          NODE_PATH=/tmp/pdg-account/node_modules /tmp/pdg-account/node_modules/.bin/playwright install --with-deps chromium
+          NODE_PATH=/tmp/pdg-account/node_modules node tests/account_pages_ui_test.cjs
