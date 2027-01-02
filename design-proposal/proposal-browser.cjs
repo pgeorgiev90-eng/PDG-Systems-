@@ -1,0 +1,8 @@
+const {chromium}=require('playwright');const fs=require('node:fs');const assert=require('node:assert/strict');const path=require('node:path');
+(async()=>{const browser=await chromium.launch({headless:true});fs.mkdirSync('proposal-preview',{recursive:true});try{
+ for(const width of [1440,390]){
+  const page=await browser.newPage({viewport:{width,height:960},reducedMotion:'reduce'});const errors=[];page.on('pageerror',e=>errors.push(String(e)));await page.goto('file://'+path.resolve('design-proposal/index.html'));
+  for(const s of ['s','c']){await page.locator('[data-select-site="'+s+'"]').click();for(const view of ['home','catalog','product','service']){await page.locator('[data-select-view="'+view+'"]').click();await page.locator('#preview h1').waitFor({state:'visible'});await page.evaluate(()=>Promise.all(Array.from(document.querySelectorAll('#preview img')).map(i=>{i.loading='eager';return i.decode().catch(()=>null)})));await page.evaluate(()=>document.fonts.ready);assert.equal(await page.locator('#preview h1').count(),1);const metrics=await page.evaluate(()=>({w:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,images:[...document.querySelectorAll('#preview img')].map(i=>({ok:i.complete&&i.naturalWidth>0,alt:i.alt}))}));assert.ok(metrics.scroll<=metrics.w+1,JSON.stringify({s,view,width,metrics}));assert.ok(metrics.images.every(i=>i.ok),JSON.stringify(metrics.images));assert.deepEqual(errors,[]);await page.screenshot({path:`proposal-preview/${s}-${view}-${width}.png`,fullPage:true});console.log('PDG_PROPOSAL_PREVIEW_PASS',s,view,width,metrics.images.length);}}
+  await page.close();
+ }
+}finally{await browser.close()}})().catch(e=>{console.error(e);process.exit(1)});
