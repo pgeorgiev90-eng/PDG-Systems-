@@ -117,6 +117,22 @@
       "units": 1,
       "accepted": true,
       "evidence": "3d9c407150d82ceb2b96ea3d20a1323c4f130faf tests/promotion_dates.php; CI 53347214928 success"
+    },
+    {
+      "id": "3af3fc7f-9c94-4d0f-9fb4-e94455d04042",
+      "author": "qwen",
+      "kind": "implementation",
+      "units": 2,
+      "accepted": true,
+      "evidence": "364c9e8eac2d14f73f437e5192460fcad56dca2b api/migrations/promotions-campaigns.sql; Qwen items task a3336e34-5853-4969-bb32-dbf443e36dcb; GPT aligned charset collation to existing schema; MariaDB CI 53347655685 success"
+    },
+    {
+      "id": "2d961edb-d3a8-49db-8fde-3b26a9f859d3",
+      "author": "qwen",
+      "kind": "test",
+      "units": 1,
+      "accepted": true,
+      "evidence": "e242d82a1f9654421d34d2f0a61c250488b0940d tests/promotion_campaigns.sh; Qwen patch 9143f25e-5f12-48b1-9fa7-94751072c934; MariaDB CI 53347655685 success"
     }
   ],
   "rejected_attempts": [
@@ -161,5 +177,5 @@
       "reason": "truncated and incorrect expected shape"
     }
   ],
-  "remaining": "74 units; date validation+tests accepted; campaign schema next; public-price write-path integration and integration tests remain pending. No production migration/verified price history/RAG."
+  "remaining": "71 units; C5/S5 date and campaign schema accepted; admin transactional operations, scheduler, public-price write-path integration, UI, all channel and mobile regressions pending. No production migration/verified price history/RAG."
 }
