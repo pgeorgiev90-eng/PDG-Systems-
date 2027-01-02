@@ -1,5 +1,5 @@
 {
-  "phase": "initial standalone math; not release-ready",
+  "phase": "standalone math, prior-price and margin eligibility; not release-ready",
   "issue": 50,
   "branch": "feature/qwen-promotions-20270102",
   "planned_total_units": 100,
@@ -29,13 +29,65 @@
       "units": 1,
       "accepted": true,
       "evidence": "fc0c49bacae1c64acaad74d3d9ee22de4207006e branch-only test workflow; read run/jobs success; identified and requested percent arithmetic correction"
+    },
+    {
+      "id": "a78d79b8-e24b-498a-8861-dcf65351a680",
+      "author": "qwen",
+      "kind": "implementation",
+      "units": 4,
+      "accepted": true,
+      "evidence": "3c0195dcee0dd1ed732e3856fe7c2f2c20a7c9e4 api/promotion-history.php; CI 53344891950 success; S3a"
+    },
+    {
+      "id": "805d1d13-75a8-44c6-881e-8e4edda4a960",
+      "author": "qwen",
+      "kind": "implementation",
+      "units": 3,
+      "accepted": true,
+      "evidence": "88d2cb7a1cdc79899ebca8965cb9178c5923f104 api/promotion-eligibility.php; CI 53344891950 success; S3b"
+    },
+    {
+      "id": "6e1dd50e-b240-4e67-9d30-2d37b0a639e5",
+      "author": "qwen",
+      "kind": "test",
+      "units": 2,
+      "accepted": true,
+      "evidence": "efea95b0849fc11469c6b5744455408170c1f2c1 tests/promotion_history.php; 7 cases CI 53344891950"
+    },
+    {
+      "id": "c60a6a57-be47-4e72-a80d-b5e6eef94751",
+      "author": "qwen",
+      "kind": "test",
+      "units": 1,
+      "accepted": true,
+      "evidence": "a1447314df1db67d8058f4c64444f94be0e4b86d tests/promotion_eligibility.php; 7 checks CI 53344891950"
     }
   ],
   "rejected_attempts": [
     {
       "id": "65a77608-45b9-41d0-a34a-42f03675af0c",
       "reason": "returned discount rather than final price for percent"
+    },
+    {
+      "id": "05aac48a-4d82-4b8c-a86f-4ace6be6c469",
+      "reason": "not robust for non-list input"
+    },
+    {
+      "id": "3e176718-0ac4-48d6-aae8-0d7c80695dc9",
+      "reason": "baseline min and nonnegative validation missing"
+    },
+    {
+      "id": "23d839cf-4595-4ffe-8995-0d0c46185fc9",
+      "reason": "truncated"
+    },
+    {
+      "id": "8727f2c1-6f16-43dc-8abf-affb99bfb803",
+      "reason": "truncated and incorrect fixture keys"
+    },
+    {
+      "id": "05d9dfef-db23-41a6-b4d5-b5f1a8e88520",
+      "reason": "wrong expectation in coverage test"
     }
   ],
-  "remaining": "94 planned units; no integration, migration, production, or RAG confirmation. See issue #50."
+  "remaining": "84 planned units; S3 complete; DB schema and history capture next. No verified production price history, integration, migrations, production or RAG confirmation. See issue #50."
 }
