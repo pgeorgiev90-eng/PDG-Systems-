@@ -163,7 +163,7 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8199/api/admin-financing.php)" = 401
           test "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8199/api/admin-financing-invoice.php)" = 401
   deploy:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && !contains(github.event.head_commit.message, '[pdg-continuation]')
     needs: test
     runs-on: ubuntu-latest
     environment: production
@@ -232,3 +232,4 @@ jobs:
               assert len(payload['request_key']) == 64 and 'financingApplications' in payload
           with urllib.request.urlopen(base + 'api/products.php', timeout=30) as response:
               assert json.load(response)['products']
+

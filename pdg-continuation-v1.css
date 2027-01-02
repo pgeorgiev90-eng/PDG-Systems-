@@ -1,0 +1,67 @@
+/* Approved PDG visual continuation. Presentation only, never alter [hidden] or action states. */
+:root{--pdg-cont-ink:#172b45;--pdg-cont-line:#dce5ed;--pdg-cont-pale:#f3f7fa;--pdg-cont-accent:#f4a61c}
+.pdg-home>section.section{padding-block:clamp(34px,4.6vw,66px)}
+.pdg-home>section#services,.pdg-home>section#cad,.pdg-home>section#contact{background:#fff}
+.pdg-home>section#home-projects,.pdg-home>section#shop,.pdg-home>section#about,.pdg-home>section#plans{background:#f3f7fa}
+.pdg-home>section#pdg-platforms{background:#fff;padding-top:0}
+.pdg-home :is(#services,#home-projects,#cad,#shop,#about,#plans) h2{color:#172b45;font-size:clamp(25px,2.4vw,36px);line-height:1.2;letter-spacing:-.035em;margin:0 0 12px}
+.pdg-home :is(#services,#home-projects,#cad,#shop,#about,#plans) h2::before{content:"";display:inline-block;width:24px;height:3px;border-radius:4px;background:#299d96;vertical-align:middle;margin-right:10px}
+.pdg-home :is(.grid.service-grid,.store){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.pdg-home #services .card,.pdg-home #shop .product{border:1px solid #dce5ed;border-radius:13px;overflow:hidden;box-shadow:0 2px 6px #2139530a;background:#fff;min-width:0}
+.pdg-home #services .card img{display:block;width:100%;height:auto;aspect-ratio:1.8;object-fit:cover;object-position:center}
+.pdg-home #services .cardBody,.pdg-home #shop .product>div{padding:18px;color:#34475c}
+.pdg-home #services .cardBody h3,.pdg-home #shop .product h3{margin:0 0 8px;font-size:19px;color:#172b45;line-height:1.25}
+.pdg-home #services .cardBody a,.pdg-home #shop .product h3 span{color:#285b91;font-weight:700}
+.pdg-cont-heading{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:12px}
+.pdg-cont-heading a{color:#285b91;font-weight:750}
+.pdg-cont-project-grid{display:grid;grid-template-columns:1.16fr 1fr;gap:18px}
+.pdg-cont-feature{display:block;position:relative;min-height:290px;aspect-ratio:1.8;overflow:hidden;border-radius:14px;color:#fff;text-decoration:none}
+.pdg-cont-feature img{width:100%;height:100%;object-fit:cover;display:block}
+.pdg-cont-feature span{position:absolute;inset:auto 0 0;padding:40px 22px 22px;background:linear-gradient(transparent,#0b2038e8);color:#fff}
+.pdg-cont-feature strong{display:block;font-size:clamp(18px,2vw,24px)}
+.pdg-cont-feature small,.pdg-cont-project-side small{display:block;margin-top:3px}
+.pdg-cont-project-side{display:grid;gap:15px;min-width:0}
+.pdg-cont-project-side a{display:grid;grid-template-columns:37% minmax(0,1fr);align-items:center;gap:15px;background:#fff;color:#172b45;border:1px solid #dce5ed;border-radius:13px;overflow:hidden;text-decoration:none;min-width:0}
+.pdg-cont-project-side img{width:100%;height:100%;min-height:125px;object-fit:cover;display:block}
+.pdg-cont-project-side span{padding:10px 12px 10px 0}
+.pdg-cont-project-side small{color:#285b91;font-weight:650}
+.pdg-home #cad .tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.pdg-home #cad .tool{display:flex;flex-direction:row-reverse;align-items:stretch;overflow:hidden;border:1px solid #dce5ed;border-radius:13px;background:#fff;min-width:0}
+.pdg-home #cad .tool>img{width:44%!important;height:auto!important;object-fit:contain;background:#f4f8fb;flex:none}
+.pdg-home #cad .tool .cardBody{padding:16px;flex:1;min-width:0}
+.pdg-home #cad .tool h3{font-size:18px;line-height:1.25}
+.pdg-home #cad .tool .btn{font-size:13px;white-space:normal}
+.pdg-home #pdg-platforms .pdg-platforms-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.pdg-home #pdg-platforms .card{padding:18px}
+.pdg-home #shop .product{display:block;text-decoration:none;color:#172b45;padding:0}
+.pdg-home #shop .product img{display:block;width:100%;height:auto;aspect-ratio:1.8;object-fit:contain;background:#e8f1f6}
+.pdg-home #shop .product[href="shop.html?type=solar"] img{object-fit:contain}
+.pdg-cont-quick{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:18px;padding:20px;border:1px solid #dce5ed;border-radius:13px;background:#eaf3f8;color:#172b45}
+.pdg-cont-quick p{margin:5px 0 0}
+.pdg-home #contact .contact{display:grid;grid-template-columns:.82fr 1.18fr;gap:30px}
+.pdg-home #contact #contactForm{padding:24px;background:#fff;border:1px solid #dce5ed;border-radius:13px;box-shadow:0 4px 16px #223a5109}
+.pdg-home .section .btn.primary,.pdg-cont-cta{background:#f4a61c!important;color:#172b45!important;border:1px solid #e89a10!important;border-radius:8px;font-weight:750;text-decoration:none;padding:11px 16px}
+.pdg-store :is(main,.wrap){max-width:1216px;min-width:0}
+.pdg-store-catalog main{padding-block:32px}
+.pdg-store-catalog main h1{font-size:clamp(30px,3vw,42px);letter-spacing:-.035em;color:#172b45}
+.pdg-store-catalog .catalog-filter-panel{border-color:#dce5ed;border-radius:13px;box-shadow:0 2px 9px #223a5108}
+.pdg-store-catalog .catalog-layout{gap:20px;grid-template-columns:clamp(205px,20vw,250px) minmax(0,1fr)}
+.pdg-store :is(.grid .card,.related-products .card){background:#fff;border:1px solid #dce5ed;border-radius:12px;box-shadow:0 2px 8px #223a510b;min-width:0}
+.pdg-store :is(.solax-photo,.product-image){display:block;max-width:100%;object-fit:contain;image-rendering:auto}
+.pdg-store .solax-photo{width:100%;height:clamp(130px,13vw,205px);padding:10px;background:#f4f8fb}
+.pdg-store .product-image{background:#f4f8fb;max-height:520px;object-fit:scale-down}
+.pdg-store .image-panel{background:#f4f8fb!important;border:1px solid #dce5ed;min-width:0}
+.pdg-store .product-layout{gap:clamp(18px,3vw,40px);align-items:start}
+.pdg-store .product-specification{border:1px solid #dce5ed;border-radius:12px;padding:18px;background:white}
+.pdg-store .product-specification tr:nth-child(odd){background:#f4f8fb}
+.pdg-store .product-prices .price{color:#172b45}
+@media(min-width:1050px){.pdg-store-catalog .catalog-content .grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:850px){.pdg-home #cad .tool{flex-direction:column}.pdg-home #cad .tool>img{width:100%!important;max-height:220px}.pdg-cont-project-grid{grid-template-columns:1fr}.pdg-home #contact .contact{grid-template-columns:1fr}}
+@media(max-width:680px){.pdg-home :is(.grid.service-grid,.store,#cad .tools,#pdg-platforms .pdg-platforms-grid){grid-template-columns:1fr}.pdg-cont-project-grid,.pdg-cont-project-side{gap:12px}.pdg-cont-feature{min-height:210px}.pdg-cont-quick{align-items:flex-start;flex-direction:column}.pdg-home #contact #contactForm{padding:16px}.pdg-cont-heading{align-items:flex-start}.pdg-store .product-layout{grid-template-columns:minmax(0,1fr)}}
+/* Full-resolution project photographs retain links and original aspect ratios. */
+.projects-grid picture,.service-project-grid picture{display:block;width:100%;min-width:0}
+.projects-grid picture img,.service-project-grid picture img{display:block;width:100%;height:auto;object-fit:contain;image-rendering:auto}
+.pdg-home main .design-hero{background:#edf4f8;padding-block:clamp(28px,4vw,60px)}
+.pdg-home main .design-hero img{display:block;max-width:100%;height:auto;object-fit:contain;border-radius:13px}
+.pdg-home main .service-copy>section{padding:clamp(18px,3vw,30px);margin:18px 0;border:1px solid #dce5ed;border-radius:13px;background:#fff}
+.pdg-home main .service-copy h2{color:#172b45;letter-spacing:-.025em}
