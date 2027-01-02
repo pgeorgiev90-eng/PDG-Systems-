@@ -1,0 +1,15 @@
+name: Promotions candidate checks
+on:
+  push:
+    branches: [feature/qwen-promotions-20270102]
+permissions:
+  contents: read
+jobs:
+  isolated-math:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pure pricing tests (no production access)
+        run: |
+          php -l api/promotion-math.php
+          php tests/promotion_math.php
