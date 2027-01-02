@@ -19,7 +19,7 @@ body.pdg-home, body.pdg-store, body.ems-page {
   column-gap:clamp(24px,5vw,80px); row-gap:20px; align-items:center;
 }
 .pdg-home .pdg-business-intro>div:first-child{grid-area:copy;min-width:0;align-self:end}
-.pdg-home .pdg-business-intro h1{font-size:clamp(32px,3.8vw,60px);line-height:1.07;max-width:16ch;margin:0 0 20px;color:#162a43;letter-spacing:-.045em}
+.pdg-home .pdg-business-intro h1{font-size:clamp(32px,3.55vw,54px);line-height:1.07;max-width:16ch;margin:0 0 20px;color:#162a43;letter-spacing:-.045em}
 .pdg-home .pdg-business-intro p{font-size:clamp(16px,1.3vw,19px);max-width:45ch;line-height:1.65;color:#40546c;margin:0 0 22px}
 .pdg-home .pdg-business-actions .btn{min-height:44px;border-radius:9px;padding:13px 20px;font-weight:700}
 .pdg-home .pdg-business-actions .btn.primary{background:#f5a623!important;border-color:#e09617!important;color:#17283d!important;box-shadow:0 5px 14px #f0a52628}
@@ -28,7 +28,7 @@ body.pdg-home, body.pdg-store, body.ems-page {
 .pdg-home .pdg-business-contact a{color:#244e7d;font-size:14px}
 .pdg-design-hero-media{grid-area:visual;position:relative;min-width:0;margin:0;padding:clamp(12px,2vw,24px);border:1px solid #dce6ef;border-radius:20px;background-color:#eaf1f7;background-image:linear-gradient(#cbd9e855 1px,transparent 1px),linear-gradient(90deg,#cbd9e855 1px,transparent 1px);background-size:35px 35px}
 .pdg-design-hero-main{display:block;width:100%;height:auto;aspect-ratio:1.2;object-fit:cover;border-radius:12px;box-shadow:0 12px 32px #263e5227}
-.pdg-design-hero-inset{position:absolute;left:8px;bottom:40px;width:29%;aspect-ratio:4/5;object-fit:cover;border:5px solid white;border-radius:12px;box-shadow:0 8px 26px #263e5233}
+.pdg-design-hero-inset{position:absolute;left:8px;bottom:60px;width:29%;aspect-ratio:4/5;object-fit:cover;border:5px solid white;border-radius:12px;box-shadow:0 8px 26px #263e5233}
 .pdg-design-hero-media figcaption{font-size:13px;font-weight:700;margin:14px 0 0;color:#304c69;text-align:right}
 .pdg-home .quick-tools{gap:16px;margin-block:0 30px}
 .pdg-home .quick-tools>a{position:relative;overflow:hidden;border:1px solid #dce4ec!important;border-radius:14px!important;background:#fff!important;box-shadow:0 5px 20px #263e5209!important;min-height:112px;padding:18px 16px!important;align-items:center}
@@ -52,7 +52,7 @@ body.pdg-home, body.pdg-store, body.ems-page {
 @media(max-width:680px){
   .pdg-home .pdg-business-intro{grid-template-columns:minmax(0,1fr);grid-template-areas:"copy" "visual" "contact";gap:18px;padding-block:22px}
   .pdg-home .pdg-business-intro h1{max-width:none;font-size:clamp(30px,8vw,43px)}
-  .pdg-design-hero-main{aspect-ratio:1.55}.pdg-design-hero-inset{width:24%;bottom:34px}
+  .pdg-design-hero-main{aspect-ratio:1.55}.pdg-design-hero-inset{width:24%;bottom:74px}
   .pdg-home .pdg-business-actions>a{flex:1 1 130px;text-align:center}
   .pdg-home .quick-tools>a::after{flex-basis:25%;min-height:55px}
   .pdg-home .quick-tools>a{min-height:80px}

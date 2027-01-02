@@ -26,6 +26,7 @@ const mime={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8',
  const measure=async(p,width,dir)=>{
    folder=dir;await page.setViewportSize({width,height:1000});
    await page.goto('http://pdg-fixture.test/'+p,{waitUntil:'load'});
+   await page.evaluate(async()=>{for(const img of document.querySelectorAll('.pdg-design-hero-media img,.clima-design-media img')) await img.decode();});
    if(!clima && p.startsWith('admin-'))await page.evaluate(()=>{
      // Test the post-login theme only; never simulate authentication in live app.
      document.body.classList.add('crm-admin');
@@ -39,9 +40,11 @@ const mime={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8',
       const controls=[...document.querySelectorAll('a[href],button,input:not([type=hidden]),select,textarea')].filter(isVisible).map(e=>[e.id,e.tagName,e.getAttribute('href'),e.getAttribute('name'),(e.textContent||'').trim().slice(0,40)]).filter(x=>x[0]||x[2]||x[3]||x[4]);
       const offenders=[...document.querySelectorAll('body *')].filter(e=>isVisible(e)&&!e.closest('[hidden],.scroll,.table-scroll,.featured-track,dialog:not([open])')&&e.getBoundingClientRect().right>root.clientWidth+2).slice(0,12).map(e=>[e.tagName,e.id,String(e.className),Math.round(e.getBoundingClientRect().right)]);
       const hero=document.querySelector('.pdg-design-hero-main,.clima-design-media img');
+      const inset=document.querySelector('.pdg-design-hero-inset'),caption=document.querySelector('.pdg-design-hero-media figcaption');
+      const overlaps=!!(inset&&caption&&inset.getBoundingClientRect().bottom>caption.getBoundingClientRect().top+1);
       const theme=document.querySelector('link[href*="pdg-design-"]');
       const h1=document.querySelector('h1');
-      return {scroll:root.scrollWidth,client:root.clientWidth,offenders,hiddenLeaks,controls,hero:hero?{complete:hero.complete&&hero.naturalWidth>0,visible:isVisible(hero),width:hero.getBoundingClientRect().width}:null,theme:theme?!!theme.sheet:null,h1:h1?getComputedStyle(h1).color:null,background:getComputedStyle(document.body).backgroundColor};
+      return {scroll:root.scrollWidth,client:root.clientWidth,offenders,hiddenLeaks,controls,overlaps,hero:hero?{complete:hero.complete&&hero.naturalWidth>0,visible:isVisible(hero),width:hero.getBoundingClientRect().width}:null,theme:theme?!!theme.sheet:null,h1:h1?getComputedStyle(h1).color:null,background:getComputedStyle(document.body).backgroundColor};
    });
  };
  try{
@@ -57,6 +60,7 @@ const mime={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8',
        const missing=old.controls.filter(x=>(x[0]||x[2]||x[3])&&!newKeys.has(JSON.stringify(x.slice(0,4))));
        if(missing.length)issue.push('lost visible control '+JSON.stringify(missing.slice(0,4)));
        if(p==='index.html'&&(!now.hero?.complete||!now.hero.visible||now.hero.width<100))issue.push('hero did not load');
+       if(now.overlaps) issue.push('inset overlaps caption');
        if(issue.length)failed.push({page:p,width:w,issue});
        if(out&&[390,1440].includes(w)&&['index.html','admin-dashboard.html','admin.html','shop.html','catalog.html'].includes(p)){
          mkdirSync(out,{recursive:true});await page.screenshot({path:join(out,p.replaceAll('/','-')+'-'+w+'.png'),fullPage:false});
