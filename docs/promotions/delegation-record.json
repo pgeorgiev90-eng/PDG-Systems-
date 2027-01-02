@@ -1,0 +1,41 @@
+{
+  "phase": "initial standalone math; not release-ready",
+  "issue": 50,
+  "branch": "feature/qwen-promotions-20270102",
+  "planned_total_units": 100,
+  "planned_qwen_units": 85,
+  "planned_gpt_units": 15,
+  "tasks": [
+    {
+      "id": "ac091613-a090-4a6c-af87-f3162a525be4",
+      "author": "qwen",
+      "kind": "implementation",
+      "units": 3,
+      "accepted": true,
+      "evidence": "9155a54ef49bbc013b565f71f9df2df6044bf2b8 api/promotion-math.php; candidate CI run 53343522694 success"
+    },
+    {
+      "id": "bef7eb5e-393d-423f-b9ac-27e1c30bf26a",
+      "author": "qwen",
+      "kind": "test",
+      "units": 3,
+      "accepted": true,
+      "evidence": "0df1131d3ba4c9eff2914fb5b3e4c119cd0b5202 tests/promotion_math.php; 11 assertions, CI run 53343522694 success; GPT provided expected cases"
+    },
+    {
+      "id": "gpt-ci-review-systems-20270102",
+      "author": "gpt",
+      "kind": "review",
+      "units": 1,
+      "accepted": true,
+      "evidence": "fc0c49bacae1c64acaad74d3d9ee22de4207006e branch-only test workflow; read run/jobs success; identified and requested percent arithmetic correction"
+    }
+  ],
+  "rejected_attempts": [
+    {
+      "id": "65a77608-45b9-41d0-a34a-42f03675af0c",
+      "reason": "returned discount rather than final price for percent"
+    }
+  ],
+  "remaining": "94 planned units; no integration, migration, production, or RAG confirmation. See issue #50."
+}
