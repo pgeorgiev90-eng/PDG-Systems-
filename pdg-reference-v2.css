@@ -85,3 +85,9 @@
   .pdg-home .quick-tools>a,.pdg-view .home-solution{min-height:90px;max-height:none}
   .pdg-home .pdg-business-actions .btn,.pdg-view .clima-business-actions :is(.primary,.outline){min-height:44px}
 }
+/* Match the reference card baseline at the 1344px review viewport. */
+@media(min-width:1100px){
+ .pdg-home .pdg-business-intro{padding-bottom:14px}
+ .pdg-view .clima-business-intro{min-height:459px;padding-bottom:19px}
+ .pdg-view .clima-design-media img{max-height:400px}
+}
