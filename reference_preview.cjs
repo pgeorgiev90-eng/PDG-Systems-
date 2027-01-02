@@ -64,6 +64,23 @@ const mime={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8',
     await page.reload({waitUntil:'load'});
     await decoded();
     checks.noScriptFallback=(await img.getAttribute('src')).endsWith('-still.svg')&&!(await button.isVisible())&&!(await frames());
+    // Inspect the SVG itself, including callout label bounds, at native vector size.
+    const vectorPage=await context.newPage();
+    await vectorPage.goto('http://pdg-fixture.test/'+(clima?'img':'assets')+'/pdg-energy-flow.svg');
+    const labels=await vectorPage.evaluate(()=>{
+      return [...document.querySelectorAll('.tag')].flatMap(rect=>{
+        const rb=rect.getBBox(),failures=[];let n=rect.nextElementSibling;
+        while(n&&(n.localName==='text'||n.localName==='circle')){
+          if(n.localName==='text'){
+            const b=n.getBBox();
+            if(b.x<rb.x-1||b.x+b.width>rb.x+rb.width-3||b.y<rb.y-1||b.y+b.height>rb.y+rb.height+1)failures.push({text:n.textContent,box:{x:b.x,width:b.width},frame:{x:rb.x,width:rb.width}});
+          }n=n.nextElementSibling;
+        }return failures;
+      });
+    });
+    checks.labelBounds=labels.length===0;
+    console.log('ENERGY_LABEL_BOUNDS',JSON.stringify(labels));
+    await vectorPage.close();
     console.log('ENERGY_MOTION_CHECKS',JSON.stringify(checks));
     require('fs').writeFileSync('reference-preview/motion.json',JSON.stringify(checks,null,2));
     if(Object.values(checks).some(v=>!v))throw Error('Energy-motion checks failed: '+JSON.stringify(checks));

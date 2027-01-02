@@ -100,3 +100,8 @@
 .pdg-energy-figure .pdg-energy-motion:hover{background:#fff}
 
 .pdg-energy-figure .pdg-energy-motion:disabled{opacity:.55;cursor:default}
+
+.pdg-energy-mobile-caption{display:none}
+@media(max-width:680px){
+ .pdg-energy-figure .pdg-energy-mobile-caption{display:block;color:#344d63;font-size:12px;font-weight:550;line-height:1.55;padding:7px 10px 0;margin:0;text-align:center}
+}
