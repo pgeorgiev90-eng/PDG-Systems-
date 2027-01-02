@@ -11,6 +11,7 @@ on:
       - 'api/promotion-capture.php'
       - 'api/promotion-draft.php'
       - 'api/promotion-preview.php'
+      - 'api/promotion-schedule.php'
       - 'tests/promotion_draft.php'
       - 'api/admin-promotions-v2.php'
       - 'tests/promotion_admin_api.sh'
@@ -56,6 +57,7 @@ jobs:
         run: |
           php -l api/promotion-draft.php
           php -l api/promotion-preview.php
+          php -l api/promotion-schedule.php
           php tests/promotion_draft.php
       - name: Admin API loopback fixture
         env:
