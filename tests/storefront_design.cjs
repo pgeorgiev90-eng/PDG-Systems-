@@ -46,7 +46,7 @@ const products=Array.from({length:989},(_,i)=>({id:i+1,name:'Тестов '+['х
    if([390,1440].includes(w))await p.screenshot({path:path.join(out,'shop-'+w+'.png')});
    await p.locator('[data-featured-next]').click();await p.waitForFunction(()=>document.querySelector('#shop-featured-page').textContent.includes('2'));checks++;
    await p.locator('#search').fill('TEST-1');await p.locator('#product-search-grid .card').first().waitFor();assert(await p.locator('#shop-featured').isHidden());checks++;
-   await p.locator('#search').fill('');await p.locator('#shop-featured-grid>a').first().waitFor();assert(await p.locator('#product-search').isHidden());checks++;
+   await p.locator('#search').fill('');await p.locator('#shop-featured-grid>a').first().waitFor();await p.locator('#product-search').waitFor({state:'hidden'});checks++;
    await p.goto('http://pdg-fixture.test/catalog.html?sort=price_asc&page=2');
    await p.locator('#products .card').first().waitFor();
    const b=await checkLayout('#products .card',w,900);
