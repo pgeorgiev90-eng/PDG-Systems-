@@ -134,3 +134,9 @@ body:is(.pdg-store-shop,.pdg-store-catalog,.pdg-store-product){
  .pdg-store-catalog .pdg-cont-heading{gap:8px}
  .pdg-store-catalog .pdg-cont-cta{width:100%;padding:8px 12px;font-size:13px}
 }
+/* Override legacy inline shop geometry at its original specificity. */
+body.pdg-store:is(.pdg-store-shop,.pdg-store-catalog,.pdg-store-product)>main{width:100%;max-width:1280px;padding-inline:clamp(16px,3vw,32px)}
+.pdg-store-shop>main>.hero{background:#f3f7fa;max-width:none}
+.pdg-store-shop .main{background:#fff;border-radius:12px;padding:18px clamp(8px,1.3vw,16px) 25px;margin-top:12px}
+.pdg-store-catalog .pdg-catalog-body{background:#fff;border:1px solid #e3ebf1;border-radius:12px;padding:14px}
+@media(max-width:800px){.pdg-store-shop .main{padding:10px 0;background:transparent}.pdg-store-catalog .pdg-catalog-body{padding:8px}}

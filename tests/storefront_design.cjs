@@ -39,6 +39,8 @@ const products=Array.from({length:989},(_,i)=>({id:i+1,name:'Тестов '+['х
    await p.goto('http://pdg-fixture.test/shop.html');
    await p.locator('#shop-featured-grid>a').first().waitFor();
    const a=await checkLayout('#shop-featured-grid>a',w,900);
+   assert.equal(await p.locator('.hero').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(243, 247, 250)');
+   if(w>800)assert(await p.locator('.pdg-shop-sidebar').evaluate(e=>e.getBoundingClientRect().right<document.querySelector('#shop-featured-grid').getBoundingClientRect().left));
    if(w>800)assert(a.y<410,'first shop card should be above fold');
    assert.equal(await p.locator('#categories .category-tile').count(),15);
    if([390,1440].includes(w))await p.screenshot({path:path.join(out,'shop-'+w+'.png')});
