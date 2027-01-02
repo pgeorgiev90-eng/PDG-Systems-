@@ -1,5 +1,5 @@
 {
-  "phase": "standalone math, prior-price and margin eligibility; not release-ready",
+  "phase": "standalone math, prior-price, margin eligibility and isolated DDL; not integrated/release-ready",
   "issue": 50,
   "branch": "feature/qwen-promotions-20270102",
   "planned_total_units": 100,
@@ -61,6 +61,22 @@
       "units": 1,
       "accepted": true,
       "evidence": "a1447314df1db67d8058f4c64444f94be0e4b86d tests/promotion_eligibility.php; 7 checks CI 53344891950"
+    },
+    {
+      "id": "da1a8786-bcb9-42be-8ce0-0acb2187c2c7",
+      "author": "qwen",
+      "kind": "implementation",
+      "units": 4,
+      "accepted": true,
+      "evidence": "a333ff6f589c919e466a8f57cbf2b9d099cce865 api/migrations/promotions.sql; Qwen trigger task 2ae7d23c-4d41-47ea-9691-49cb6f818323; MariaDB CI 53345516711 passed"
+    },
+    {
+      "id": "a6c59140-1504-4590-a0f9-bb72705ca813",
+      "author": "qwen",
+      "kind": "test",
+      "units": 1,
+      "accepted": true,
+      "evidence": "5eec724c2a7285e3946799a9ae65d27630af7bca tests/promotion_schema.sh; corrected lines by Qwen 7c4e2789-65af-4f52-a834-18e566e34c74; disposable MariaDB CI 53345516711 success; S4c schema fixture 1 of 3 units"
     }
   ],
   "rejected_attempts": [
@@ -87,7 +103,11 @@
     {
       "id": "05d9dfef-db23-41a6-b4d5-b5f1a8e88520",
       "reason": "wrong expectation in coverage test"
+    },
+    {
+      "id": "569f34cb-2407-434a-bd74-4215241af7f2",
+      "reason": "wrong SQL table/column names"
     }
   ],
-  "remaining": "84 planned units; S3 complete; DB schema and history capture next. No verified production price history, integration, migrations, production or RAG confirmation. See issue #50."
+  "remaining": "79 planned units; S4a schema + S4c schema fixture accepted; capture 5 units and capture tests 2 units still outstanding. Migration not applied to production. No RAG confirmation. See issue #50."
 }
